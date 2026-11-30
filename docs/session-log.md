@@ -2576,3 +2576,23 @@ edcap_data_access_group (DAG) và chuẩn hóa số nguyên mã TCV (bỏ số 0
 3. **Phát hành & Triển khai (1.8.3)**:
    - Nâng tag Git SemVer 1.8.3 và đồng bộ lên origin/TUANTM_BVTL_V1.0.
    - Đóng gói BVTL_WebApp_Publish_v1.8.3.rar, upload FTP và triển khai đồng bộ 100% lên DEV và PROD.
+---
+
+## Phiên 58: 01/12/2026 | Thực hiện bởi: Antigravity
+
+### Mục tiêu & Bối cảnh phiên:
+1. **Nâng cấp Báo cáo Chỉ số Dự án DREAMH (CD45) Phiên bản 2.0 (1.9.0)**:
+   - **CSDL (SQL_CD45_BaoCaoChiSo_v2.sql)**:
+     - Seed 18 tham số CFG_KQ1_3_{TINH}_{GT} (6 Tỉnh x 3 Giới tính) và CFG_KQ5_2.
+     - Cập nhật SP_CD45_GetBaoCaoChiSo & mở rộng SP_CD45_GetBaoCaoChiSo_DrillDown theo chuẩn 5 nhóm tuổi (18-24, 25-35, 36-45, 46-55, 56+, N/A), 6 Tỉnh và loại can thiệp.
+     - Tạo mới SP_CD45_GetBaoCaoChiSo_Breakdown trả về ma trận chi tiết đối chiếu theo mẫu Bao_cao_chi_so_v2.0.xlsx.
+     - Đã thực thi đồng bộ trên cả CSDL DEV và CSDL PROD (BVTL_REPORTING_PROD, kiểm thử thực thi SP đạt 142 dòng).
+   - **Backend & Excel (BaoCaoChiSoCD45DA.cs, BaoCaoChiSoCD45Controller.cs, BaoCaoChiSoCD45ExcelBuilder.cs, ReportValidatorHelper.cs)**:
+     - Bổ sung xuất Excel 6 sheets có công thức tự động đối chiếu số học (BaoCaoChiSoCD45ExcelBuilder), đối soát breakdown và drill-down mở rộng.
+   - **Frontend (Views/BaoCaoChiSoCD45/Index.cshtml, AlpineBaoCaoChiSoCD45Controller.js)**:
+     - Cập nhật giao diện Báo cáo Chỉ số v2.0 (chế độ xem Breakdown 6 Tỉnh, 5 nhóm tuổi, cấu hình 18 tham số KQ1.3 và Drill-down chi tiết).
+2. **Kiểm thử tự động (BVTL.Tests.dll)**:
+   - Chạy lọc BaoCaoChiSoCD45Tests và DataValidationP1Tests: **31/31 tests PASSED** (100%, bao gồm Excel 6 sheets, Breakdown reconciliation và Drill-down v2).
+3. **Phát hành & Triển khai (1.9.0)**:
+   - Nâng tag Git SemVer 1.9.0 và đồng bộ lên origin/TUANTM_BVTL_V1.0.
+   - Đóng gói BVTL_WebApp_Publish_v1.9.0.rar, upload FTP và triển khai đồng bộ 100% lên DEV và PROD.
