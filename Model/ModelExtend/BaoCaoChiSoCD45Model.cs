@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Model.ModelExtend
 {
@@ -58,8 +59,38 @@ namespace Model.ModelExtend
         public string TEN_THAM_SO { get; set; }
         public int? GIA_TRI { get; set; }
         public string GHI_CHU { get; set; }
-        public int SORT_ORDER { get; set; }
+        public int? SORT_ORDER { get; set; }
         public DateTime? UPDATED_AT { get; set; }
         public string UPDATED_BY { get; set; }
+    }
+
+    public class BaoCaoChiSoBreakdownRowModel
+    {
+        public string ChiSoCode { get; set; }
+        public string BreakdownType { get; set; }
+        public string ProvinceCode { get; set; }
+        public string ProvinceName { get; set; }
+        public string AgeGroup { get; set; }
+        public string CategoryCode { get; set; }
+        public string CategoryName { get; set; }
+        public int SortOrder { get; set; }
+
+        public int? Nam { get; set; }
+        public int? Nu { get; set; }
+        public int? Khac { get; set; }
+        public int? GioiNA { get; set; }
+        public int? Tong { get; set; }
+
+        public int? Denom_Nam { get; set; }
+        public int? Denom_Nu { get; set; }
+        public int? Denom_Khac { get; set; }
+        public int? Denom_GioiNA { get; set; }
+        public int? Denom_Tong { get; set; }
+    }
+
+    public class BaoCaoChiSoV2ResultModel
+    {
+        public List<BaoCaoChiSoCD45Model> SummaryRows { get; set; }
+        public List<BaoCaoChiSoBreakdownRowModel> BreakdownRows { get; set; }
     }
 }

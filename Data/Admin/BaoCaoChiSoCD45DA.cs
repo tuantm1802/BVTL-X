@@ -41,7 +41,40 @@ namespace Data.Admin
             ).ToList();
         }
 
+        public List<BaoCaoChiSoBreakdownRowModel> GetBaoCaoChiSoBreakdown(string fromDate, string toDate, string cityCode, string maNhom, bool isCumulative, int? nam, string maKy)
+        {
+            var pFromDate = string.IsNullOrWhiteSpace(fromDate)
+                ? new SqlParameter("@FromDate", DBNull.Value)
+                : new SqlParameter("@FromDate", DateTime.ParseExact(fromDate.Trim(), "dd/MM/yyyy", CultureInfo.InvariantCulture));
+
+            var pToDate = string.IsNullOrWhiteSpace(toDate)
+                ? new SqlParameter("@ToDate", DBNull.Value)
+                : new SqlParameter("@ToDate", DateTime.ParseExact(toDate.Trim(), "dd/MM/yyyy", CultureInfo.InvariantCulture));
+
+            var pCityCode = string.IsNullOrWhiteSpace(cityCode)
+                ? new SqlParameter("@CityCode", DBNull.Value)
+                : new SqlParameter("@CityCode", cityCode.Trim());
+
+            var pMaNhom = string.IsNullOrWhiteSpace(maNhom)
+                ? new SqlParameter("@MaNhom", DBNull.Value)
+                : new SqlParameter("@MaNhom", maNhom.Trim());
+
+            var pIsCumulative = new SqlParameter("@IsCumulative", isCumulative);
+            var pNam = nam.HasValue ? new SqlParameter("@Nam", nam.Value) : new SqlParameter("@Nam", DBNull.Value);
+            var pMaKy = string.IsNullOrWhiteSpace(maKy) ? new SqlParameter("@MaKy", DBNull.Value) : new SqlParameter("@MaKy", maKy.Trim());
+
+            return db.Database.SqlQuery<BaoCaoChiSoBreakdownRowModel>(
+                "EXEC dbo.SP_CD45_GetBaoCaoChiSo_Breakdown @FromDate, @ToDate, @CityCode, @MaNhom, @IsCumulative, @Nam, @MaKy",
+                pFromDate, pToDate, pCityCode, pMaNhom, pIsCumulative, pNam, pMaKy
+            ).ToList();
+        }
+
         public List<CD45_DrillDown_ItemModel> GetDrillDown(string chiTieuCode, string fromDate, string toDate, string cityCode, string maNhom, bool isCumulative, int? doiTuong, int? gioiTinh, int? nhomTuoi)
+        {
+            return GetDrillDown(chiTieuCode, fromDate, toDate, cityCode, maNhom, isCumulative, doiTuong, gioiTinh, nhomTuoi, null, null);
+        }
+
+        public List<CD45_DrillDown_ItemModel> GetDrillDown(string chiTieuCode, string fromDate, string toDate, string cityCode, string maNhom, bool isCumulative, int? doiTuong, int? gioiTinh, int? nhomTuoi, string prov6, string subType)
         {
             var pChiTieu = new SqlParameter("@ChiTieuCode", chiTieuCode ?? "");
             var pFromDate = string.IsNullOrWhiteSpace(fromDate)
@@ -60,10 +93,12 @@ namespace Data.Admin
             var pDoiTuong = doiTuong.HasValue ? new SqlParameter("@DoiTuong", doiTuong.Value) : new SqlParameter("@DoiTuong", DBNull.Value);
             var pGioiTinh = gioiTinh.HasValue ? new SqlParameter("@GioiTinh", gioiTinh.Value) : new SqlParameter("@GioiTinh", DBNull.Value);
             var pNhomTuoi = nhomTuoi.HasValue ? new SqlParameter("@NhomTuoi", nhomTuoi.Value) : new SqlParameter("@NhomTuoi", DBNull.Value);
+            var pProv6 = string.IsNullOrWhiteSpace(prov6) ? new SqlParameter("@Prov6", DBNull.Value) : new SqlParameter("@Prov6", prov6.Trim());
+            var pSubType = string.IsNullOrWhiteSpace(subType) ? new SqlParameter("@SubType", DBNull.Value) : new SqlParameter("@SubType", subType.Trim());
 
             var list = db.Database.SqlQuery<CD45_DrillDown_ItemModel>(
-                "EXEC dbo.SP_CD45_GetBaoCaoChiSo_DrillDown @ChiTieuCode, @FromDate, @ToDate, @CityCode, @MaNhom, @IsCumulative, @DoiTuong, @GioiTinh, @NhomTuoi",
-                pChiTieu, pFromDate, pToDate, pCityCode, pMaNhom, pIsCumulative, pDoiTuong, pGioiTinh, pNhomTuoi
+                "EXEC dbo.SP_CD45_GetBaoCaoChiSo_DrillDown @ChiTieuCode, @FromDate, @ToDate, @CityCode, @MaNhom, @IsCumulative, @DoiTuong, @GioiTinh, @NhomTuoi, @Prov6, @SubType",
+                pChiTieu, pFromDate, pToDate, pCityCode, pMaNhom, pIsCumulative, pDoiTuong, pGioiTinh, pNhomTuoi, pProv6, pSubType
             ).ToList();
 
             EnrichDrillDown(list);
@@ -148,27 +183,19 @@ namespace Data.Admin
 
         private void EnsureConfigRowsForPeriod(int nam, string maKy)
         {
-            int count = db.Database.SqlQuery<int>(
-                "SELECT COUNT(1) FROM dbo.CD45_CHI_SO_DU_AN_CONFIG WHERE NAM = @p0 AND MA_KY = @p1",
+            // Tự động bổ sung các tham số còn thiếu từ bản seed mới nhất (hỗ trợ cả các năm đã tạo từ v1.0)
+            db.Database.ExecuteSqlCommand(
+                @"INSERT INTO dbo.CD45_CHI_SO_DU_AN_CONFIG (NAM, MA_KY, MA_THAM_SO, CHI_SO_CODE, TEN_THAM_SO, GIA_TRI, GHI_CHU, SORT_ORDER, UPDATED_AT, UPDATED_BY)
+                  SELECT @p0, @p1, MA_THAM_SO, CHI_SO_CODE, TEN_THAM_SO, GIA_TRI, GHI_CHU, SORT_ORDER, GETDATE(), 'AUTO_INIT'
+                  FROM dbo.CD45_CHI_SO_DU_AN_CONFIG t
+                  WHERE t.NAM = (SELECT TOP 1 NAM FROM dbo.CD45_CHI_SO_DU_AN_CONFIG WHERE MA_KY = @p1 ORDER BY CASE WHEN NAM = 2026 THEN 0 ELSE 1 END, NAM DESC)
+                    AND t.MA_KY = @p1
+                    AND NOT EXISTS (
+                        SELECT 1 FROM dbo.CD45_CHI_SO_DU_AN_CONFIG ex
+                        WHERE ex.NAM = @p0 AND ex.MA_KY = @p1 AND ex.MA_THAM_SO = t.MA_THAM_SO
+                    )",
                 nam, maKy
-            ).FirstOrDefault();
-
-            if (count == 0)
-            {
-                // Copy template từ kỳ gần nhất hoặc bản seed 2026
-                db.Database.ExecuteSqlCommand(
-                    @"INSERT INTO dbo.CD45_CHI_SO_DU_AN_CONFIG (NAM, MA_KY, MA_THAM_SO, CHI_SO_CODE, TEN_THAM_SO, GIA_TRI, GHI_CHU, SORT_ORDER, UPDATED_AT, UPDATED_BY)
-                      SELECT @p0, @p1, MA_THAM_SO, CHI_SO_CODE, TEN_THAM_SO, GIA_TRI, GHI_CHU, SORT_ORDER, GETDATE(), 'AUTO_INIT'
-                      FROM dbo.CD45_CHI_SO_DU_AN_CONFIG t
-                      WHERE t.NAM = (SELECT TOP 1 NAM FROM dbo.CD45_CHI_SO_DU_AN_CONFIG WHERE MA_KY = @p1 ORDER BY NAM DESC)
-                        AND t.MA_KY = @p1
-                        AND NOT EXISTS (
-                            SELECT 1 FROM dbo.CD45_CHI_SO_DU_AN_CONFIG ex
-                            WHERE ex.NAM = @p0 AND ex.MA_KY = @p1 AND ex.MA_THAM_SO = t.MA_THAM_SO
-                        )",
-                    nam, maKy
-                );
-            }
+            );
         }
 
         private void EnrichDrillDown(List<CD45_DrillDown_ItemModel> list)

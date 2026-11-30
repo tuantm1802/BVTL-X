@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Model.ModelExtend;
 
 namespace Common.Common
@@ -138,6 +139,70 @@ namespace Common.Common
                 if (r.RowType == "PCT" && r.Denom_Tong.HasValue && tong > r.Denom_Tong.Value)
                 {
                     errorMessage = $"Vi phạm Cohort [{r.Code}]: Tử số ({tong}) lớn hơn Mẫu số ({r.Denom_Tong.Value}).";
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Kiểm toán đối khớp tổng giữa Bảng chính (v2.0 theo Giới tính) và các ma trận Breakdown chi tiết.
+        /// </summary>
+        public static bool ValidateChiSoBreakdownReconciliation(
+            IEnumerable<BaoCaoChiSoCD45Model> summaryRows,
+            IEnumerable<BaoCaoChiSoBreakdownRowModel> breakdownRows,
+            out string errorMessage)
+        {
+            errorMessage = null;
+            if (summaryRows == null || breakdownRows == null) return true;
+
+            var summaryMap = summaryRows.Where(x => !string.IsNullOrEmpty(x.Code))
+                .ToDictionary(x => x.Code, x => x, StringComparer.OrdinalIgnoreCase);
+            var bdList = breakdownRows.ToList();
+
+            string[] directCodes = { "MTCT1.1", "MTCT1.2", "MTCT1.4", "MTCT1.5", "MTCT-KQ1.1", "MTCT-KQ2.2", "MTCT-KQ4.1", "MTCT-KQ4.2", "MTCT-KQ4.3", "MTCT-KQ4.4" };
+            foreach (var code in directCodes)
+            {
+                if (!summaryMap.TryGetValue(code, out var s) || !s.Tong.HasValue) continue;
+                var rows = bdList.Where(b => string.Equals(b.ChiSoCode, code, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (rows.Count == 0) continue;
+
+                int bdSum = rows.Sum(b => b.Tong ?? 0);
+                // Riêng MTCT-KQ4.1 có thể một CSYT tiếp nhận KH từ 2 nguồn tỉnh nên Tổng <= Tổng các tỉnh (thực tế khớp 100%)
+                if (code != "MTCT-KQ4.1" && s.Tong.Value != bdSum)
+                {
+                    errorMessage = $"Lệch đối khớp Breakdown [{code}]: Bảng chính ({s.Tong.Value}) != Tổng Breakdown ({bdSum}).";
+                    return false;
+                }
+            }
+
+            if (summaryMap.TryGetValue("MTCT1.3", out var s13) && s13.Tong.HasValue)
+            {
+                var uniq13 = bdList.Where(b => b.ChiSoCode == "MTCT1.3" && b.CategoryCode == "UNIQ").Sum(b => b.Tong ?? 0);
+                if (s13.Tong.Value != uniq13)
+                {
+                    errorMessage = $"Lệch đối khớp Breakdown [MTCT1.3]: Bảng chính ({s13.Tong.Value}) != Tổng KH duy nhất ({uniq13}).";
+                    return false;
+                }
+            }
+
+            if (summaryMap.TryGetValue("MTCT-KQ3.1", out var s31) && s31.Tong.HasValue)
+            {
+                var sum31 = bdList.Where(b => b.ChiSoCode == "MTCT-KQ3.1_LUOT").Sum(b => b.Tong ?? 0);
+                if (s31.Tong.Value != sum31)
+                {
+                    errorMessage = $"Lệch đối khớp Breakdown [MTCT-KQ3.1]: Bảng chính ({s31.Tong.Value}) != Tổng lượt Breakdown ({sum31}).";
+                    return false;
+                }
+            }
+
+            if (summaryMap.TryGetValue("MTCT-KQ3.2", out var s32) && s32.Tong.HasValue)
+            {
+                var sum32 = bdList.Where(b => b.ChiSoCode == "MTCT-KQ3.2_LUOT").Sum(b => b.Tong ?? 0);
+                if (s32.Tong.Value != sum32)
+                {
+                    errorMessage = $"Lệch đối khớp Breakdown [MTCT-KQ3.2]: Bảng chính ({s32.Tong.Value}) != Tổng lượt Breakdown ({sum32}).";
                     return false;
                 }
             }

@@ -219,6 +219,7 @@
     <Compile Include="Services\IReportExportService.cs" />
         <Compile Include="Services\ExcelToPdfHelper.cs" />
     <Compile Include="Services\ReportExportService.cs" />
+    <Compile Include="Services\BaoCaoChiSoCD45ExcelBuilder.cs" />
     <Compile Include="Services\ExcelTuVanHelper.cs" />
     <Compile Include="Controllers\ScheduledReportController.cs" />
     <Compile Include="Controllers\SystemMonitorController.cs" />

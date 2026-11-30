@@ -1,157 +1,265 @@
 ﻿@{
     ViewBag.Title = "Báo cáo Chỉ số Dự án DREAMH (CD45)";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    bool isAdmin = ViewBag.IsAdmin != null && (bool)ViewBag.IsAdmin;
 }
 
 <style>
-    .chiso-table th, .chiso-table td {
-        vertical-align: middle !important;
-        font-size: 0.82rem;
+    .chiso-kpi-card {
+        border-left: 4px solid #4e73df;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
-    .chiso-table .row-sec {
+    .chiso-kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 .35rem 1rem rgba(58,59,69,.15) !important;
+    }
+    .chiso-kpi-card.kpi-1 { border-left-color: #4e73df; }
+    .chiso-kpi-card.kpi-2 { border-left-color: #1cc88a; }
+    .chiso-kpi-card.kpi-3 { border-left-color: #36b9cc; }
+    .chiso-kpi-card.kpi-4 { border-left-color: #f6c23e; }
+    .chiso-kpi-card.kpi-5 { border-left-color: #e74a3b; }
+
+    .chiso-table-wrap {
+        max-height: 74vh;
+        overflow: auto;
+        border: 1px solid #e3e6f0;
+        border-radius: 0.35rem;
+    }
+    #tblBaoCaoChiSo thead th {
+        position: sticky;
+        top: 0;
+        z-index: 6;
+        vertical-align: middle;
+        white-space: nowrap;
+        font-size: 0.82rem;
+        background-color: #f8f9fc;
+    }
+    #tblBaoCaoChiSo td {
+        vertical-align: middle;
+        font-size: 0.85rem;
+    }
+    .row-sec {
         background-color: #eaecf4 !important;
         font-weight: 700;
         color: #2e59d9;
     }
-    .chiso-table .row-main td:nth-child(2) {
+    .row-pct {
+        background-color: #fffdf5;
+        font-weight: 700;
+    }
+    .row-main {
         font-weight: 600;
     }
-    .chiso-table .row-pct {
-        background-color: #f8f9fc;
-        font-style: italic;
-    }
-    .chiso-table .row-sub td:nth-child(2) {
+    .row-sub {
         color: #5a5c69;
+        background-color: #ffffff;
     }
-    .chiso-table .row-org {
-        background-color: #fdfdfe;
+    .row-org, .row-tcv {
+        background-color: #f8f9fc;
+        font-weight: 600;
+    }
+    .row-expanded {
+        background-color: #eef4ff !important;
+    }
+    .btn-expand {
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        line-height: 20px;
+        font-weight: 700;
+        border-radius: 4px;
     }
     .cell-clickable {
         cursor: pointer;
         color: #2e59d9;
         font-weight: 600;
-        text-decoration: underline dotted;
     }
     .cell-clickable:hover {
-        background-color: #eef2ff !important;
-        color: #1d4ed8;
+        background-color: rgba(78, 115, 223, 0.14) !important;
+        text-decoration: underline;
+    }
+    .bd-panel {
+        background-color: #f4f7fb;
+        padding: 12px 16px;
+        border-left: 4px solid #4e73df;
+    }
+    .bd-subtable {
+        background: #ffffff;
+        font-size: 0.8rem;
+        margin-bottom: 0;
+    }
+    .bd-subtable th {
+        background-color: #e9eef7;
+        color: #1f4e78;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .bd-sticky-left {
+        position: sticky;
+        left: 0;
+        z-index: 3;
+        background: #ffffff;
+    }
+    .bd-subtable thead .bd-sticky-left {
+        background-color: #e9eef7;
+        z-index: 4;
+    }
+    .bd-total-row td {
+        background-color: #eef1f6 !important;
+        font-weight: 700;
+    }
+    .pct-val {
+        color: #c0392b;
+        font-weight: 700;
+    }
+    .ratio-sub {
+        font-size: 0.72rem;
+        color: #6c757d;
+        font-weight: 400;
     }
 </style>
 
-<div class="container-fluid" x-data="alpineBaoCaoChiSoCD45()">
-    <!-- Page Heading -->
-    <div class="d-sm-flex align-items-center justify-content-between mb-3">
-        <h1 class="h3 mb-0 text-gray-800 font-weight-bold">
-            <i class="fas fa-chart-bar text-primary mr-2"></i>BÁO CÁO CHỈ SỐ DỰ ÁN DREAMH (CD45)
-        </h1>
-        <div class="d-flex align-items-center" style="gap: 8px;">
-            <template x-if="isAdmin">
-                <button type="button" class="btn btn-sm btn-outline-primary shadow-sm" x-on:click="openConfigModal()">
-                    <i class="fas fa-sliders-h mr-1"></i> Cấu hình chỉ tiêu / Tham số
+<div class="container-fluid py-2" x-data="alpineBaoCaoChiSoCD45()" x-init="init()" x-cloak>
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <h1 class="h4 mb-0 text-gray-800 fw-bold">
+                <i class="fas fa-chart-line text-primary me-2"></i>Báo cáo Chỉ số Dự án DREAMH (CD45)
+                <span class="badge bg-primary ms-1" style="font-size: 0.65rem;">v2.0</span>
+            </h1>
+            <small class="text-muted">Hiển thị theo Giới tính &amp; Breakdown chi tiết từng chỉ số khớp chuẩn Cổng nhà tài trợ (<code>24SANIC211</code>)</small>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            @if (isAdmin)
+            {
+                <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" @@click="openConfigModal()">
+                    <i class="fas fa-sliders-h me-1"></i>Cấu hình Chỉ số Dự án
                 </button>
-            </template>
-            <button type="button" class="btn btn-sm btn-success shadow-sm" x-on:click="exportExcel()" :disabled="isLoading || rows.length === 0">
-                <i class="fas fa-file-excel mr-1"></i> Xuất Excel
+            }
+            <button type="button" class="btn btn-success btn-sm shadow-sm" @@click="exportExcel()" :disabled="isLoading || !rows.length">
+                <i class="fas fa-file-excel me-1"></i>Xuất Excel (6 Sheets Breakdown)
             </button>
         </div>
     </div>
 
-    <!-- Filter Card -->
-    <div class="card shadow mb-3">
-        <div class="card-header py-2 bg-gradient-primary text-white d-flex justify-content-between align-items-center">
-            <h6 class="m-0 font-weight-bold"><i class="fas fa-filter mr-1"></i> Bộ lọc báo cáo chỉ số</h6>
-            <span class="small" x-show="filters.isCumulative">Đang xem số liệu: <strong>Lũy kế</strong></span>
+    <!-- Filter Card (No KP/Age Tabs - Unified Gender + Expandable Breakdown) -->
+    <div class="card shadow-sm mb-3">
+        <div class="card-header py-2 bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-bold text-primary small text-uppercase">
+                <i class="fas fa-filter me-1"></i>Bộ lọc kỳ báo cáo &amp; Chế độ hiển thị Breakdown
+            </span>
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="chkCumulative" x-model="filters.isCumulative" @@change="search()">
+                    <label class="form-check-label small fw-semibold" for="chkCumulative">
+                        <span x-text="filters.isCumulative ? 'Lũy kế đến cuối kỳ' : 'Phát sinh trong kỳ'"></span>
+                    </label>
+                </div>
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="chkPortalOrder" x-model="viewOptions.portalOrder">
+                    <label class="form-check-label small" for="chkPortalOrder">
+                        Thứ tự Portal (<span class="text-primary fw-semibold" x-text="viewOptions.portalOrder ? 'Khác / Nữ / Nam' : 'Nam / Nữ / Khác'"></span>)
+                    </label>
+                </div>
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="chkShowNA" x-model="viewOptions.showNA">
+                    <label class="form-check-label small" for="chkShowNA">Hiện N/A</label>
+                </div>
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="chkMetaCols" x-model="viewOptions.showMetaCols">
+                    <label class="form-check-label small" for="chkMetaCols">Hiện Nguồn &amp; Ghi chú</label>
+                </div>
+            </div>
         </div>
         <div class="card-body py-3">
-            <div class="row">
-                <div class="col-md-2 mb-2">
-                    <label class="font-weight-bold small">Kỳ báo cáo</label>
-                    <select class="form-control form-control-sm" x-model="filters.periodType" x-on:change="onPeriodChange()">
-                        <option value="12T">12 Tháng (Cả năm)</option>
-                        <option value="6T">6 Tháng</option>
-                        <option value="ALL">Toàn dự án</option>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-2 col-sm-6">
+                    <label class="form-label small fw-semibold mb-1">Loại kỳ</label>
+                    <select class="form-select form-select-sm" x-model="filters.periodType" @@change="onPeriodChange()">
+                        <option value="12T">Theo năm (12T)</option>
+                        <option value="6T">Theo kỳ 6 tháng (6T)</option>
+                        <option value="ALL">Toàn dự án (ALL)</option>
                         <option value="TuyChon">Tùy chọn ngày</option>
                     </select>
                 </div>
 
-                <div class="col-md-1 mb-2" x-show="filters.periodType === '12T' || filters.periodType === '6T'">
-                    <label class="font-weight-bold small">Năm</label>
-                    <select class="form-control form-control-sm" x-model="filters.nam" x-on:change="onPeriodChange()">
+                <div class="col-md-1 col-sm-3" x-show="filters.periodType === '12T' || filters.periodType === '6T'">
+                    <label class="form-label small fw-semibold mb-1">Năm</label>
+                    <select class="form-select form-select-sm" x-model.number="filters.nam" @@change="onPeriodChange()">
                         <template x-for="y in yearOptions" :key="y">
                             <option :value="y" x-text="y"></option>
                         </template>
                     </select>
                 </div>
 
-                <div class="col-md-2 mb-2" x-show="filters.periodType === '6T'">
-                    <label class="font-weight-bold small">Kỳ 6 tháng</label>
-                    <select class="form-control form-control-sm" x-model="filters.halfYear" x-on:change="onPeriodChange()">
-                        <option value="H1">6 Tháng đầu năm (H1)</option>
-                        <option value="H2">6 Tháng cuối năm (H2)</option>
+                <div class="col-md-2 col-sm-3" x-show="filters.periodType === '6T'">
+                    <label class="form-label small fw-semibold mb-1">Kỳ 6 tháng</label>
+                    <select class="form-select form-select-sm" x-model="filters.halfYear" @@change="onPeriodChange()">
+                        <option value="H1">6 tháng đầu năm (01/01 - 30/06)</option>
+                        <option value="H2">6 tháng cuối năm (01/07 - 31/12)</option>
                     </select>
                 </div>
 
-                <div class="col-md-2 mb-2">
-                    <label class="font-weight-bold small">Từ ngày</label>
-                    <input type="text" id="txtFromDate" class="form-control form-control-sm datepicker smart-date"
-                           x-model="filters.fromDate" :readonly="filters.periodType !== 'TuyChon'"
-                           autocomplete="off" placeholder="dd/mm/yyyy" />
+                <div class="col-md-2 col-sm-6">
+                    <label class="form-label small fw-semibold mb-1">Từ ngày</label>
+                    <input type="text" class="form-control form-control-sm smart-date" id="txtFromDate"
+                           x-model="filters.fromDate" placeholder="dd/MM/yyyy"
+                           :disabled="filters.periodType !== 'TuyChon'">
                 </div>
 
-                <div class="col-md-2 mb-2">
-                    <label class="font-weight-bold small">Đến ngày</label>
-                    <input type="text" id="txtToDate" class="form-control form-control-sm datepicker smart-date"
-                           x-model="filters.toDate" :readonly="filters.periodType !== 'TuyChon'"
-                           autocomplete="off" placeholder="dd/mm/yyyy" />
+                <div class="col-md-2 col-sm-6">
+                    <label class="form-label small fw-semibold mb-1">Đến ngày</label>
+                    <input type="text" class="form-control form-control-sm smart-date" id="txtToDate"
+                           x-model="filters.toDate" placeholder="dd/MM/yyyy"
+                           :disabled="filters.periodType !== 'TuyChon'">
                 </div>
 
-                <div class="col-md-3 mb-2">
+                <div class="col-md-3 col-sm-6">
                     <div class="d-flex justify-content-between align-items-center mb-1">
-                        <label class="font-weight-bold small mb-0">Tỉnh/TP</label>
-                        <div class="btn-group btn-group-sm" role="group">
-                            <button type="button" class="btn btn-xs px-1 py-0 font-weight-bold"
-                                    :class="filters.cityMode === 'NEW34' ? 'btn-primary text-white' : 'btn-light border text-muted'"
-                                    x-on:click="switchCityMode('NEW34')" title="34 Tỉnh mới (NQ 202)">34 mới</button>
-                            <button type="button" class="btn btn-xs px-1 py-0 font-weight-bold"
-                                    :class="filters.cityMode === 'OLD63' ? 'btn-primary text-white' : 'btn-light border text-muted'"
-                                    x-on:click="switchCityMode('OLD63')" title="63 Tỉnh cũ lịch sử">63 cũ</button>
+                        <label class="form-label small fw-semibold mb-0">Tỉnh / Thành phố</label>
+                        <div class="btn-group btn-group-xs" role="group">
+                            <button type="button" class="btn btn-xs py-0 px-2"
+                                    :class="filters.cityMode === 'NEW34' ? 'btn-primary' : 'btn-outline-secondary'"
+                                    @@click="switchCityMode('NEW34')">34 mới</button>
+                            <button type="button" class="btn btn-xs py-0 px-2"
+                                    :class="filters.cityMode === 'OLD63' ? 'btn-primary' : 'btn-outline-secondary'"
+                                    @@click="switchCityMode('OLD63')">63 cũ</button>
                         </div>
                     </div>
-                    <select class="form-control form-control-sm" x-model="filters.maTinh" x-on:change="onCityChange()">
-                        <option value="" x-text="isAdmin ? '-- Toàn dự án --' : '-- Tất cả tỉnh được phân quyền --'">-- Toàn dự án --</option>
+                    <select class="form-select form-select-sm" x-model="filters.maTinh" @@change="onCityChange()">
+                        <option value="">-- Tất cả 6 Tỉnh/TP dự án --</option>
                         <template x-for="c in cities" :key="c.CityCode">
                             <option :value="c.CityCode" x-text="c.CityName"></option>
                         </template>
                     </select>
                 </div>
 
-                <div class="col-md-3 mb-2">
-                    <label class="font-weight-bold small">Nhóm CBO</label>
-                    <select class="form-control form-control-sm" x-model="filters.maNhom">
-                        <option value="">-- Tất cả nhóm --</option>
+                <div class="col-md-2 col-sm-6">
+                    <label class="form-label small fw-semibold mb-1">Nhóm CBO</label>
+                    <select class="form-select form-select-sm" x-model="filters.maNhom">
+                        <option value="">-- Tất cả Nhóm CBO --</option>
                         <template x-for="n in filteredNhoms" :key="n.manhom_tbh">
-                            <option :value="n.manhom_tbh" x-text="n.tennhom_tbh + ' (' + n.manhom_tbh + ')'"></option>
+                            <option :value="n.manhom_tbh" x-text="n.tennhom_tbh"></option>
                         </template>
                     </select>
                 </div>
 
-                <div class="col-md-3 mb-2 d-flex align-items-end">
-                    <div class="form-check mb-1">
-                        <input class="form-check-input" type="checkbox" id="chkIsCumulative" x-model="filters.isCumulative">
-                        <label class="form-check-label small font-weight-bold" for="chkIsCumulative">
-                            Tính lũy kế đến ngày kết thúc
-                        </label>
-                    </div>
+                <div class="col-md-2 col-sm-6">
+                    <label class="form-label small fw-semibold mb-1">Kiểu hiện Tử/Mẫu</label>
+                    <select class="form-select form-select-sm" x-model="viewOptions.ratioMode">
+                        <option value="compact">Gọn: % + (Tử/Mẫu)</option>
+                        <option value="split">Tách dòng % / Tử / Mẫu</option>
+                        <option value="pctOnly">Chỉ hiện %</option>
+                    </select>
                 </div>
 
-                <div class="col-md-6 mb-2 d-flex align-items-end justify-content-end" style="gap: 8px;">
-                    <button type="button" class="btn btn-sm btn-primary px-3" x-on:click="search()" :disabled="isLoading">
-                        <i class="fas fa-search mr-1" x-show="!isLoading"></i>
-                        <i class="fas fa-spinner fa-spin mr-1" x-show="isLoading"></i>
-                        Tra cứu báo cáo
+                <div class="col-md-auto ms-auto d-flex gap-2">
+                    <button type="button" class="btn btn-primary btn-sm px-3" @@click="search()" :disabled="isLoading">
+                        <i class="fas me-1" :class="isLoading ? 'fa-spin fa-spinner' : 'fa-search'"></i>
+                        <span x-text="isLoading ? 'Đang tải...' : 'Tìm kiếm'"></span>
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="resetFilters()" :disabled="isLoading">
-                        <i class="fas fa-undo mr-1"></i> Đặt lại
+                    <button type="button" class="btn btn-outline-secondary btn-sm" title="Khôi phục bộ lọc" @@click="resetFilters()">
+                        <i class="fas fa-undo"></i>
                     </button>
                 </div>
             </div>
@@ -159,199 +267,667 @@
     </div>
 
     <!-- Warning Banner -->
-    <div class="alert alert-warning py-2 small shadow-sm" x-show="warningMsg" x-cloak>
-        <i class="fas fa-exclamation-triangle mr-1"></i>
-        <span x-text="warningMsg"></span>
-    </div>
+    <div class="alert alert-warning py-2 small mb-3" x-show="warningMsg" x-text="warningMsg"></div>
 
-    <!-- KPI Cards -->
-    <div class="row mb-3" x-show="rows.length > 0">
-        <template x-for="card in kpiCards" :key="card.Code">
-            <div class="col-xl col-md-4 col-sm-6 mb-2">
-                <div class="card border-left-primary shadow-sm h-100 py-1">
+    <!-- KPI Cards (MTCT1.1 - MTCT1.5) -->
+    <div class="row g-2 mb-3">
+        <template x-for="(kpi, idx) in kpiCards" :key="kpi.Code">
+            <div class="col-xl col-md-4 col-sm-6">
+                <div class="card shadow-sm h-100 chiso-kpi-card" :class="'kpi-' + (idx + 1)">
                     <div class="card-body py-2 px-3">
-                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1" x-text="card.Code + ' - ' + card.Title"></div>
-                        <div class="h5 mb-0 font-weight-bold text-gray-800" x-text="card.PctText"></div>
-                        <div class="text-xs text-muted mt-1" x-text="card.RatioText"></div>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge bg-light text-dark border fw-bold" x-text="kpi.Code"></span>
+                            <small class="text-muted" x-text="kpi.RatioText"></small>
+                        </div>
+                        <div class="h4 mb-1 fw-bold text-gray-800" x-text="kpi.PctText"></div>
+                        <div class="small text-muted text-truncate" :title="kpi.Title" x-text="kpi.Title"></div>
                     </div>
                 </div>
             </div>
         </template>
     </div>
 
-    <!-- Report Table Card -->
-    <div class="card shadow mb-4">
-        <div class="card-header py-2 bg-white d-flex flex-wrap justify-content-between align-items-center" style="gap: 8px;">
-            <div class="btn-group btn-group-sm" role="group">
-                <button type="button" class="btn" :class="viewOptions.colMode === 'ALL' ? 'btn-primary' : 'btn-outline-secondary'" x-on:click="viewOptions.colMode = 'ALL'">Tất cả cột</button>
-                <button type="button" class="btn" :class="viewOptions.colMode === 'KP' ? 'btn-primary' : 'btn-outline-secondary'" x-on:click="viewOptions.colMode = 'KP'">Theo Nhóm ĐT</button>
-                <button type="button" class="btn" :class="viewOptions.colMode === 'GT' ? 'btn-primary' : 'btn-outline-secondary'" x-on:click="viewOptions.colMode = 'GT'">Theo Giới tính</button>
-                <button type="button" class="btn" :class="viewOptions.colMode === 'AGE' ? 'btn-primary' : 'btn-outline-secondary'" x-on:click="viewOptions.colMode = 'AGE'">Theo Nhóm tuổi</button>
+    <!-- Report Master Table (ONLY Gender columns + Expandable Breakdown) -->
+    <div class="card shadow-sm">
+        <div class="card-header py-2 bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <span class="fw-bold text-gray-800 small">
+                    <i class="fas fa-table text-primary me-1"></i>Bảng tổng hợp theo Giới tính
+                </span>
+                <span class="badge bg-info text-dark" x-text="filters.isCumulative ? 'Lũy kế' : 'Trong kỳ'"></span>
             </div>
-            <div class="d-flex align-items-center" style="gap: 16px;">
-                <div class="form-check mb-0">
-                    <input class="form-check-input" type="checkbox" id="chkShowSubRows" x-model="viewOptions.showSubRows">
-                    <label class="form-check-label small" for="chkShowSubRows">Hiện dòng con (SUB)</label>
-                </div>
-                <div class="form-check mb-0">
-                    <input class="form-check-input" type="checkbox" id="chkShowMetaCols" x-model="viewOptions.showMetaCols">
-                    <label class="form-check-label small" for="chkShowMetaCols">Hiện Nguồn &amp; Ghi chú</label>
-                </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" style="font-size: 0.78rem;" @@click="expandAll()">
+                    <i class="fas fa-plus-square me-1"></i>Mở rộng tất cả
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" @@click="collapseAll()">
+                    <i class="fas fa-minus-square me-1"></i>Thu gọn tất cả
+                </button>
+                <small class="text-muted ms-2 d-none d-md-inline">Bấm <strong>[+]</strong> để xem Breakdown chi tiết; bấm số xanh để Drill-down hồ sơ</small>
             </div>
         </div>
-
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-bordered table-hover table-sm mb-0 chiso-table">
-                    <thead class="thead-light text-center">
-                        <tr>
-                            <th rowspan="2" style="min-width: 90px;">Mã chỉ số</th>
-                            <th rowspan="2" style="min-width: 300px;">Tên chỉ số / Hoạt động</th>
-                            <th rowspan="2" style="min-width: 75px;">ĐVT</th>
-                            <th rowspan="2" style="min-width: 85px;">Tổng</th>
-                            <th colspan="5" x-show="showGroup('KP')">Nhóm đối tượng</th>
-                            <th colspan="3" x-show="showGroup('GT')">Giới tính</th>
-                            <th colspan="3" x-show="showGroup('AGE')">Nhóm tuổi</th>
-                            <th rowspan="2" x-show="viewOptions.showMetaCols" style="min-width: 150px;">Nguồn dữ liệu</th>
-                            <th rowspan="2" x-show="viewOptions.showMetaCols" style="min-width: 160px;">Ghi chú</th>
-                        </tr>
-                        <tr>
-                            <th x-show="showGroup('KP')" style="min-width: 65px;">PUD</th>
-                            <th x-show="showGroup('KP')" style="min-width: 65px;">PLHIV</th>
-                            <th x-show="showGroup('KP')" style="min-width: 65px;">TG</th>
-                            <th x-show="showGroup('KP')" style="min-width: 65px;">MSM</th>
-                            <th x-show="showGroup('KP')" style="min-width: 65px;">SW</th>
-                            <th x-show="showGroup('GT')" style="min-width: 65px;">Nam</th>
-                            <th x-show="showGroup('GT')" style="min-width: 65px;">Nữ</th>
-                            <th x-show="showGroup('GT')" style="min-width: 65px;">Khác</th>
-                            <th x-show="showGroup('AGE')" style="min-width: 70px;">18-25</th>
-                            <th x-show="showGroup('AGE')" style="min-width: 70px;">26-35</th>
-                            <th x-show="showGroup('AGE')" style="min-width: 70px;">&gt;35</th>
+        <div class="card-body p-2">
+            <div class="chiso-table-wrap">
+                <table class="table table-bordered table-hover table-sm mb-0" id="tblBaoCaoChiSo">
+                    <thead>
+                        <tr class="text-center">
+                            <th style="width: 42px;">Mở</th>
+                            <th style="min-width: 110px;">Mã chỉ số</th>
+                            <th class="text-start" style="min-width: 320px;">Tên chỉ tiêu</th>
+                            <th style="width: 75px;">ĐVT</th>
+                            <template x-for="gc in genderCols" :key="'h_' + gc.key">
+                                <th class="text-end" style="min-width: 105px;" x-text="gc.label"></th>
+                            </template>
+                            <th class="text-end bg-primary text-white" style="min-width: 115px;">Tổng (Total)</th>
+                            <th class="text-start" x-show="viewOptions.showMetaCols" style="min-width: 170px;">Nguồn dữ liệu</th>
+                            <th class="text-start" x-show="viewOptions.showMetaCols" style="min-width: 190px;">Ghi chú</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-if="isLoading">
-                            <tr>
-                                <td :colspan="tableColSpan()" class="text-center py-5 text-primary">
-                                    <i class="fas fa-spinner fa-spin fa-2x d-block mb-2"></i>
-                                    Đang tổng hợp số liệu báo cáo chỉ số...
-                                </td>
-                            </tr>
-                        </template>
-                        <template x-if="!isLoading && visibleRows.length === 0">
-                            <tr>
-                                <td :colspan="tableColSpan()" class="text-center py-4 text-muted">
-                                    Chưa có dữ liệu cho kỳ báo cáo đã chọn.
-                                </td>
-                            </tr>
-                        </template>
-                        <template x-for="(item, idx) in visibleRows" :key="item.Code + '_' + idx">
-                            <tr :class="rowClass(item)">
-                                <td class="text-center font-weight-bold" x-text="item.Code"></td>
-                                <td :style="'padding-left: ' + ((item.IndentLevel || 0) * 16 + 8) + 'px;'"
-                                    :class="{ 'font-weight-bold': item.IsBold }"
-                                    x-text="item.ChiTieu"></td>
-                                <td class="text-center" x-text="item.DonVi"></td>
-                                <td class="text-right" :class="{ 'cell-clickable': canClickCell(item, 'Tong'), 'font-weight-bold': item.IsBold }"
-                                    x-on:click="handleCellClick(item, 'Tong', 'Tổng')"
-                                    x-text="formatCell(item, 'Tong')"></td>
-
-                                <!-- KP -->
-                                <td class="text-right" x-show="showGroup('KP')" :class="{ 'cell-clickable': canClickCell(item, 'PUD') }"
-                                    x-on:click="handleCellClick(item, 'PUD', 'PUD')" x-text="formatCell(item, 'PUD')"></td>
-                                <td class="text-right" x-show="showGroup('KP')" :class="{ 'cell-clickable': canClickCell(item, 'PLHIV') }"
-                                    x-on:click="handleCellClick(item, 'PLHIV', 'PLHIV')" x-text="formatCell(item, 'PLHIV')"></td>
-                                <td class="text-right" x-show="showGroup('KP')" :class="{ 'cell-clickable': canClickCell(item, 'TG') }"
-                                    x-on:click="handleCellClick(item, 'TG', 'TG')" x-text="formatCell(item, 'TG')"></td>
-                                <td class="text-right" x-show="showGroup('KP')" :class="{ 'cell-clickable': canClickCell(item, 'MSM') }"
-                                    x-on:click="handleCellClick(item, 'MSM', 'MSM')" x-text="formatCell(item, 'MSM')"></td>
-                                <td class="text-right" x-show="showGroup('KP')" :class="{ 'cell-clickable': canClickCell(item, 'SW') }"
-                                    x-on:click="handleCellClick(item, 'SW', 'SW')" x-text="formatCell(item, 'SW')"></td>
-
-                                <!-- GT -->
-                                <td class="text-right" x-show="showGroup('GT')" :class="{ 'cell-clickable': canClickCell(item, 'Nam') }"
-                                    x-on:click="handleCellClick(item, 'Nam', 'Nam')" x-text="formatCell(item, 'Nam')"></td>
-                                <td class="text-right" x-show="showGroup('GT')" :class="{ 'cell-clickable': canClickCell(item, 'Nu') }"
-                                    x-on:click="handleCellClick(item, 'Nu', 'Nữ')" x-text="formatCell(item, 'Nu')"></td>
-                                <td class="text-right" x-show="showGroup('GT')" :class="{ 'cell-clickable': canClickCell(item, 'Khac') }"
-                                    x-on:click="handleCellClick(item, 'Khac', 'Khác')" x-text="formatCell(item, 'Khac')"></td>
-
-                                <!-- AGE -->
-                                <td class="text-right" x-show="showGroup('AGE')" :class="{ 'cell-clickable': canClickCell(item, 'Tuoi_18_25') }"
-                                    x-on:click="handleCellClick(item, 'Tuoi_18_25', '18-25 tuổi')" x-text="formatCell(item, 'Tuoi_18_25')"></td>
-                                <td class="text-right" x-show="showGroup('AGE')" :class="{ 'cell-clickable': canClickCell(item, 'Tuoi_26_35') }"
-                                    x-on:click="handleCellClick(item, 'Tuoi_26_35', '26-35 tuổi')" x-text="formatCell(item, 'Tuoi_26_35')"></td>
-                                <td class="text-right" x-show="showGroup('AGE')" :class="{ 'cell-clickable': canClickCell(item, 'Tuoi_Tren35') }"
-                                    x-on:click="handleCellClick(item, 'Tuoi_Tren35', '>35 tuổi')" x-text="formatCell(item, 'Tuoi_Tren35')"></td>
-
-                                <!-- Meta -->
-                                <td class="small text-muted" x-show="viewOptions.showMetaCols" x-text="item.NguonDuLieu"></td>
-                                <td class="small text-muted" x-show="viewOptions.showMetaCols" x-text="item.GhiChu"></td>
-                            </tr>
-                        </template>
+                        <tr x-show="isLoading">
+                            <td :colspan="tableColSpan()" class="text-center py-4 text-muted">
+                                <i class="fas fa-spinner fa-spin me-2"></i>Đang tổng hợp dữ liệu báo cáo chỉ số v2.0...
+                            </td>
+                        </tr>
+                        <tr x-show="!isLoading && visibleRows.length === 0">
+                            <td :colspan="tableColSpan()" class="text-center py-4 text-muted">
+                                Không có dữ liệu hiển thị cho kỳ báo cáo đã chọn.
+                            </td>
+                        </tr>
                     </tbody>
+                    <template x-for="(item, idx) in visibleRows" :key="item.Code + '_' + idx">
+                        <tbody>
+                            <!-- Section Header Row -->
+                            <tr x-show="item.RowType === 'SEC'" class="row-sec">
+                                <td :colspan="tableColSpan()" class="px-3 py-2 fw-bold text-primary" x-text="item.ChiTieu"></td>
+                            </tr>
+
+                            <!-- Normal Indicator Row -->
+                            <tr x-show="item.RowType !== 'SEC'" :class="[rowClass(item), isExpanded(item.Code) ? 'row-expanded' : '']">
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-outline-primary btn-expand"
+                                            x-show="hasBreakdown(item.Code)"
+                                            @@click="toggleExpand(item.Code)"
+                                            :title="isExpanded(item.Code) ? 'Thu gọn Breakdown' : 'Mở rộng Breakdown'">
+                                        <span x-text="isExpanded(item.Code) ? '−' : '+'"></span>
+                                    </button>
+                                    <span class="text-muted small" x-show="!hasBreakdown(item.Code)">•</span>
+                                </td>
+                                <td class="text-nowrap">
+                                    <div class="fw-bold" x-text="item.Code"></div>
+                                    <div class="text-muted" style="font-size: 0.7rem;" x-show="breakdownSubtitle(item.Code)" x-text="breakdownSubtitle(item.Code)"></div>
+                                </td>
+                                <td x-text="item.ChiTieu"></td>
+                                <td class="text-center text-muted" x-text="item.DonVi || ''"></td>
+
+                                <!-- 3 Gender Columns -->
+                                <template x-for="gc in genderCols" :key="'c_' + item.Code + '_' + gc.key">
+                                    <td class="text-end"
+                                        :class="canClickCell(item, gc.field) ? 'cell-clickable' : ''"
+                                        @@click="handleMainCellClick(item, gc)">
+                                        <div class="lh-sm" x-show="item.RowType === 'PCT'">
+                                            <div class="pct-val" x-text="formatPctOnly(item[gc.field], item['Denom_' + gc.field])"></div>
+                                            <div class="ratio-sub" x-show="viewOptions.ratioMode !== 'pctOnly'"
+                                                 x-text="formatRatioOnly(item[gc.field], item['Denom_' + gc.field])"></div>
+                                        </div>
+                                        <span x-show="item.RowType !== 'PCT'" x-text="formatInt(item[gc.field])"></span>
+                                    </td>
+                                </template>
+
+                                <!-- Tổng -->
+                                <td class="text-end fw-bold" style="background-color: rgba(78, 115, 223, 0.06);"
+                                    :class="canClickCell(item, 'Tong') ? 'cell-clickable' : ''"
+                                    @@click="handleMainCellClick(item, { field: 'Tong', label: 'Tổng', gtId: null })">
+                                    <div class="lh-sm" x-show="item.RowType === 'PCT'">
+                                        <div class="pct-val" x-text="formatPctOnly(item.Tong, item.Denom_Tong)"></div>
+                                        <div class="ratio-sub" x-show="viewOptions.ratioMode !== 'pctOnly'"
+                                             x-text="formatRatioOnly(item.Tong, item.Denom_Tong)"></div>
+                                    </div>
+                                    <span x-show="item.RowType !== 'PCT'" x-text="formatInt(item.Tong)"></span>
+                                </td>
+
+                                <!-- Meta Cols -->
+                                <td class="small text-muted" x-show="viewOptions.showMetaCols" x-text="item.NguonDuLieu || ''"></td>
+                                <td class="small text-muted" x-show="viewOptions.showMetaCols" x-text="item.GhiChu || ''"></td>
+                            </tr>
+
+                            <!-- Expandable Breakdown Row -->
+                            <tr x-show="item.RowType !== 'SEC' && hasBreakdown(item.Code) && isExpanded(item.Code)">
+                                <td :colspan="tableColSpan()" class="p-0">
+                                    <template x-if="item.RowType !== 'SEC' && hasBreakdown(item.Code) && isExpanded(item.Code)">
+                                        <div class="bd-panel">
+
+                                            <!-- 1. AGE_GENDER_PCT: MTCT1.1, MTCT1.4, MTCT1.5 -->
+                                            <template x-if="breakdownKind(item.Code) === 'AGE_GENDER_PCT'">
+                                                <div>
+                                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                                        <span class="fw-bold text-primary small">
+                                                            ↳ Breakdown <span x-text="item.Code"></span>: 5 Nhóm tuổi (24SANIC211) × Giới tính
+                                                        </span>
+                                                        <small class="text-muted">Mỗi ô hiển thị Tỷ lệ (%) và Tử số / Mẫu số • Nhấp vào ô để xem danh sách KH</small>
+                                                    </div>
+                                                    <div class="table-responsive">
+                                                        <table class="table table-bordered table-sm bd-subtable">
+                                                            <thead>
+                                                                <tr class="text-center">
+                                                                    <th class="text-start" style="min-width: 150px;">Nhóm tuổi (Age)</th>
+                                                                    <template x-for="gc in breakdownGenderCols" :key="'ah_' + item.Code + '_' + gc.key">
+                                                                        <th class="text-end" style="min-width: 115px;" x-text="gc.label"></th>
+                                                                    </template>
+                                                                    <th class="text-end" style="min-width: 120px;">Total</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <template x-for="agRow in getAgeGenderRows(item.Code)" :key="item.Code + '_ag_' + agRow.AgeGroup">
+                                                                <tbody>
+                                                                    <tr>
+                                                                        <td class="fw-semibold" x-text="agRow.AgeGroup + (viewOptions.ratioMode === 'split' ? ' (Tỷ lệ %)' : '')"></td>
+                                                                        <template x-for="gc in breakdownGenderCols" :key="agRow.AgeGroup + '_c_' + gc.key">
+                                                                            <td class="text-end" :class="(agRow[gc.field] || 0) > 0 ? 'cell-clickable' : ''"
+                                                                                @@click="drillCell(item.Code + '_NUM', `${item.Code} • ${agRow.AgeGroup} • ${gc.label}`, { nhomTuoi: ageCodeOf(agRow.AgeGroup), gioiTinh: gc.gtId })">
+                                                                                <div class="lh-sm">
+                                                                                    <div class="pct-val" x-text="formatPctOnly(agRow[gc.field], agRow['Denom_' + gc.field])"></div>
+                                                                                    <div class="ratio-sub" x-show="viewOptions.ratioMode === 'compact'"
+                                                                                         x-text="formatRatioOnly(agRow[gc.field], agRow['Denom_' + gc.field])"></div>
+                                                                                </div>
+                                                                            </td>
+                                                                        </template>
+                                                                        <td class="text-end fw-bold" style="background:#f8f9fc;"
+                                                                            :class="(agRow.Tong || 0) > 0 ? 'cell-clickable' : ''"
+                                                                            @@click="drillCell(item.Code + '_NUM', `${item.Code} • ${agRow.AgeGroup} • Total`, { nhomTuoi: ageCodeOf(agRow.AgeGroup) })">
+                                                                            <div class="lh-sm">
+                                                                                <div class="pct-val" x-text="formatPctOnly(agRow.Tong, agRow.Denom_Tong)"></div>
+                                                                                <div class="ratio-sub" x-show="viewOptions.ratioMode === 'compact'"
+                                                                                     x-text="formatRatioOnly(agRow.Tong, agRow.Denom_Tong)"></div>
+                                                                            </div>
+                                                                        </td>
+                                                                    </tr>
+                                                                    <tr x-show="viewOptions.ratioMode === 'split'">
+                                                                        <td class="ps-4 text-muted fst-italic">+ Tử số</td>
+                                                                        <template x-for="gc in breakdownGenderCols" :key="agRow.AgeGroup + '_n_' + gc.key">
+                                                                            <td class="text-end" :class="(agRow[gc.field] || 0) > 0 ? 'cell-clickable' : ''"
+                                                                                @@click="drillCell(item.Code + '_NUM', `${item.Code} Tử số • ${agRow.AgeGroup} • ${gc.label}`, { nhomTuoi: ageCodeOf(agRow.AgeGroup), gioiTinh: gc.gtId })"
+                                                                                x-text="formatInt(agRow[gc.field])"></td>
+                                                                        </template>
+                                                                        <td class="text-end fw-semibold" :class="(agRow.Tong || 0) > 0 ? 'cell-clickable' : ''"
+                                                                            @@click="drillCell(item.Code + '_NUM', `${item.Code} Tử số • ${agRow.AgeGroup} • Total`, { nhomTuoi: ageCodeOf(agRow.AgeGroup) })"
+                                                                            x-text="formatInt(agRow.Tong)"></td>
+                                                                    </tr>
+                                                                    <tr x-show="viewOptions.ratioMode === 'split'">
+                                                                        <td class="ps-4 text-muted fst-italic">+ Mẫu số</td>
+                                                                        <template x-for="gc in breakdownGenderCols" :key="agRow.AgeGroup + '_d_' + gc.key">
+                                                                            <td class="text-end" :class="(agRow['Denom_' + gc.field] || 0) > 0 ? 'cell-clickable' : ''"
+                                                                                @@click="drillCell(item.Code + '_DEN', `${item.Code} Mẫu số • ${agRow.AgeGroup} • ${gc.label}`, { nhomTuoi: ageCodeOf(agRow.AgeGroup), gioiTinh: gc.gtId })"
+                                                                                x-text="formatInt(agRow['Denom_' + gc.field])"></td>
+                                                                        </template>
+                                                                        <td class="text-end fw-semibold" :class="(agRow.Denom_Tong || 0) > 0 ? 'cell-clickable' : ''"
+                                                                            @@click="drillCell(item.Code + '_DEN', `${item.Code} Mẫu số • ${agRow.AgeGroup} • Total`, { nhomTuoi: ageCodeOf(agRow.AgeGroup) })"
+                                                                            x-text="formatInt(agRow.Denom_Tong)"></td>
+                                                                    </tr>
+                                                                </tbody>
+                                                            </template>
+                                                            <tbody>
+                                                                <tr class="bd-total-row">
+                                                                    <td>Total</td>
+                                                                    <template x-for="gc in breakdownGenderCols" :key="'agt_' + item.Code + '_' + gc.key">
+                                                                        <td class="text-end">
+                                                                            <div class="lh-sm">
+                                                                                <div class="pct-val" x-text="formatPctOnly(sumField(getAgeGenderRows(item.Code), gc.field), sumField(getAgeGenderRows(item.Code), 'Denom_' + gc.field))"></div>
+                                                                                <div class="ratio-sub" x-show="viewOptions.ratioMode !== 'pctOnly'"
+                                                                                     x-text="formatRatioOnly(sumField(getAgeGenderRows(item.Code), gc.field), sumField(getAgeGenderRows(item.Code), 'Denom_' + gc.field))"></div>
+                                                                            </div>
+                                                                        </td>
+                                                                    </template>
+                                                                    <td class="text-end">
+                                                                        <div class="lh-sm">
+                                                                            <div class="pct-val" x-text="formatPctOnly(sumField(getAgeGenderRows(item.Code), 'Tong'), sumField(getAgeGenderRows(item.Code), 'Denom_Tong'))"></div>
+                                                                            <div class="ratio-sub" x-show="viewOptions.ratioMode !== 'pctOnly'"
+                                                                                 x-text="formatRatioOnly(sumField(getAgeGenderRows(item.Code), 'Tong'), sumField(getAgeGenderRows(item.Code), 'Denom_Tong'))"></div>
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </div>
+                                            </template>
+
+                                            <!-- 2. PROV_AGE_GENDER_PCT: MTCT1.2 (6 Tỉnh x 5 Tuổi x Giới) -->
+                                            <template x-if="breakdownKind(item.Code) === 'PROV_AGE_GENDER_PCT'">
+                                                <div>
+                                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                                        <span class="fw-bold text-primary small">
+                                                            ↳ Breakdown MTCT1.2: 6 Tỉnh × 5 Nhóm tuổi (24SANIC211) × Giới tính
+                                                        </span>
+                                                        <div class="btn-group btn-group-sm" role="group">
+                                                            <button type="button" class="btn py-0 px-2" style="font-size:0.75rem;"
+                                                                    :class="mtct12AgeFilter === 'ALL' ? 'btn-primary' : 'btn-outline-primary'"
+                                                                    @@click="mtct12AgeFilter = 'ALL'">Tất cả 5 tuổi</button>
+                                                            <template x-for="ag in visibleAgeGroups" :key="'pill_' + ag">
+                                                                <button type="button" class="btn py-0 px-2" style="font-size:0.75rem;"
+                                                                        :class="mtct12AgeFilter === ag ? 'btn-primary' : 'btn-outline-primary'"
+                                                                        @@click="mtct12AgeFilter = ag" x-text="ag"></button>
+                                                            </template>
+                                                        </div>
+                                                    </div>
+                                                    <div class="table-responsive">
+                                                        <table class="table table-bordered table-sm bd-subtable">
+                                                            <thead>
+                                                                <tr class="text-center">
+                                                                    <th rowspan="2" class="text-start bd-sticky-left" style="min-width: 155px;">Tỉnh / TP</th>
+                                                                    <template x-for="ag in filteredMtct12Ages" :key="'m12h_' + ag">
+                                                                        <th :colspan="breakdownGenderCols.length" x-text="ag"></th>
+                                                                    </template>
+                                                                    <th rowspan="2" class="text-end" style="min-width: 105px;">Total</th>
+                                                                </tr>
+                                                                <tr class="text-center">
+                                                                    <template x-for="ag in filteredMtct12Ages" :key="'m12sub_' + ag">
+                                                                        <template x-for="gc in breakdownGenderCols" :key="ag + '_' + gc.key">
+                                                                            <th class="text-end" style="min-width: 78px;" x-text="gc.shortLabel"></th>
+                                                                        </template>
+                                                                    </template>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                <template x-for="prov in projectProvinces" :key="'m12p_' + prov.code">
+                                                                    <tr>
+                                                                        <td class="fw-semibold bd-sticky-left" x-text="prov.name"></td>
+                                                                        <template x-for="ag in filteredMtct12Ages" :key="prov.code + '_' + ag">
+                                                                            <template x-for="gc in breakdownGenderCols" :key="prov.code + '_' + ag + '_' + gc.key">
+                                                                                <td class="text-end"
+                                                                                    :class="(getMtct12Cell(prov.code, ag, gc.field) || 0) > 0 ? 'cell-clickable' : ''"
+                                                                                    @@click="drillCell('MTCT1.2_NUM', `MTCT1.2 • ${prov.name} • ${ag} • ${gc.label}`, { prov6: prov.code, nhomTuoi: ageCodeOf(ag), gioiTinh: gc.gtId })">
+                                                                                    <div class="lh-sm">
+                                                                                        <div class="pct-val" x-text="formatPctOnly(getMtct12Cell(prov.code, ag, gc.field), getMtct12Cell(prov.code, ag, 'Denom_' + gc.field))"></div>
+                                                                                        <div class="ratio-sub" x-show="viewOptions.ratioMode !== 'pctOnly'"
+                                                                                             x-text="formatRatioOnly(getMtct12Cell(prov.code, ag, gc.field), getMtct12Cell(prov.code, ag, 'Denom_' + gc.field))"></div>
+                                                                                    </div>
+                                                                                </td>
+                                                                            </template>
+                                                                        </template>
+                                                                        <td class="text-end fw-bold" style="background:#f8f9fc;"
+                                                                            :class="(getMtct12ProvTotal(prov.code, 'Tong') || 0) > 0 ? 'cell-clickable' : ''"
+                                                                            @@click="drillCell('MTCT1.2_NUM', `MTCT1.2 • ${prov.name} • Total`, { prov6: prov.code })">
+                                                                            <div class="lh-sm">
+                                                                                <div class="pct-val" x-text="formatPctOnly(getMtct12ProvTotal(prov.code, 'Tong'), getMtct12ProvTotal(prov.code, 'Denom_Tong'))"></div>
+                                                                                <div class="ratio-sub" x-show="viewOptions.ratioMode !== 'pctOnly'"
+                                                                                     x-text="formatRatioOnly(getMtct12ProvTotal(prov.code, 'Tong'), getMtct12ProvTotal(prov.code, 'Denom_Tong'))"></div>
+                                                                            </div>
+                                                                        </td>
+                                                                    </tr>
+                                                                </template>
+                                                                <tr class="bd-total-row">
+                                                                    <td class="bd-sticky-left">Total</td>
+                                                                    <template x-for="ag in filteredMtct12Ages" :key="'m12tot_' + ag">
+                                                                        <template x-for="gc in breakdownGenderCols" :key="'m12t_' + ag + '_' + gc.key">
+                                                                            <td class="text-end">
+                                                                                <div class="lh-sm">
+                                                                                    <div class="pct-val" x-text="formatPctOnly(getMtct12ColTotal(ag, gc.field), getMtct12ColTotal(ag, 'Denom_' + gc.field))"></div>
+                                                                                    <div class="ratio-sub" x-show="viewOptions.ratioMode !== 'pctOnly'"
+                                                                                         x-text="formatRatioOnly(getMtct12ColTotal(ag, gc.field), getMtct12ColTotal(ag, 'Denom_' + gc.field))"></div>
+                                                                                </div>
+                                                                            </td>
+                                                                        </template>
+                                                                    </template>
+                                                                    <td class="text-end">
+                                                                        <div class="lh-sm">
+                                                                            <div class="pct-val" x-text="formatPctOnly(getMtct12GrandTotal('Tong'), getMtct12GrandTotal('Denom_Tong'))"></div>
+                                                                            <div class="ratio-sub" x-show="viewOptions.ratioMode !== 'pctOnly'"
+                                                                                 x-text="formatRatioOnly(getMtct12GrandTotal('Tong'), getMtct12GrandTotal('Denom_Tong'))"></div>
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </div>
+                                            </template>
+
+                                            <!-- 3. AGE_INTERV_GENDER: MTCT1.3 -->
+                                            <template x-if="breakdownKind(item.Code) === 'AGE_INTERV_GENDER'">
+                                                <div>
+                                                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+                                                        <span class="fw-bold text-primary small">
+                                                            ↳ Breakdown MTCT1.3: 5 Nhóm tuổi × 4 Loại can thiệp × Giới tính
+                                                        </span>
+                                                        <small class="text-muted">Cột <strong>Tổng KH (≥1 CT)</strong> là số KH duy nhất (không trùng lặp giữa các loại can thiệp)</small>
+                                                    </div>
+                                                    <div class="table-responsive">
+                                                        <table class="table table-bordered table-sm bd-subtable">
+                                                            <thead>
+                                                                <tr class="text-center">
+                                                                    <th rowspan="2" class="text-start bd-sticky-left" style="min-width: 95px;">Nhóm tuổi</th>
+                                                                    <template x-for="iv in mtct13Intervs" :key="'m13iv_' + iv.code">
+                                                                        <th :colspan="breakdownGenderCols.length" x-text="iv.label"></th>
+                                                                    </template>
+                                                                    <th rowspan="2" class="text-end" style="min-width: 105px;">Tổng KH (≥1 CT)</th>
+                                                                </tr>
+                                                                <tr class="text-center">
+                                                                    <template x-for="iv in mtct13Intervs" :key="'m13sub_' + iv.code">
+                                                                        <template x-for="gc in breakdownGenderCols" :key="iv.code + '_' + gc.key">
+                                                                            <th class="text-end" style="min-width: 68px;" x-text="gc.shortLabel"></th>
+                                                                        </template>
+                                                                    </template>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                <template x-for="ag in visibleAgeGroups" :key="'m13ag_' + ag">
+                                                                    <tr>
+                                                                        <td class="fw-semibold bd-sticky-left" x-text="ag"></td>
+                                                                        <template x-for="iv in mtct13Intervs" :key="ag + '_' + iv.code">
+                                                                            <template x-for="gc in breakdownGenderCols" :key="ag + '_' + iv.code + '_' + gc.key">
+                                                                                <td class="text-end"
+                                                                                    :class="(getMtct13Cell(ag, iv.code, gc.field) || 0) > 0 ? 'cell-clickable' : ''"
+                                                                                    @@click="drillCell('MTCT1.3', `MTCT1.3 • ${ag} • ${iv.label} • ${gc.label}`, { nhomTuoi: ageCodeOf(ag), gioiTinh: gc.gtId, subType: iv.code })"
+                                                                                    x-text="formatInt(getMtct13Cell(ag, iv.code, gc.field))"></td>
+                                                                            </template>
+                                                                        </template>
+                                                                        <td class="text-end fw-bold" style="background:#f8f9fc;"
+                                                                            :class="(getMtct13Cell(ag, 'UNIQ', 'Tong') || 0) > 0 ? 'cell-clickable' : ''"
+                                                                            @@click="drillCell('MTCT1.3', `MTCT1.3 Tổng KH • ${ag}`, { nhomTuoi: ageCodeOf(ag), subType: 'UNIQ' })"
+                                                                            x-text="formatInt(getMtct13Cell(ag, 'UNIQ', 'Tong'))"></td>
+                                                                    </tr>
+                                                                </template>
+                                                                <tr class="bd-total-row">
+                                                                    <td class="bd-sticky-left">Total</td>
+                                                                    <template x-for="iv in mtct13Intervs" :key="'m13t_' + iv.code">
+                                                                        <template x-for="gc in breakdownGenderCols" :key="'m13t_' + iv.code + '_' + gc.key">
+                                                                            <td class="text-end" x-text="formatInt(getMtct13ColTotal(iv.code, gc.field))"></td>
+                                                                        </template>
+                                                                    </template>
+                                                                    <td class="text-end" x-text="formatInt(getMtct13ColTotal('UNIQ', 'Tong'))"></td>
+                                                                </tr>
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </div>
+                                            </template>
+
+                                            <!-- 4. PROV_ONLY: MTCT-KQ1.1, KQ2.2, KQ4.1 -->
+                                            <template x-if="breakdownKind(item.Code) === 'PROV_ONLY'">
+                                                <div style="max-width: 520px;">
+                                                    <div class="fw-bold text-primary small mb-2">
+                                                        ↳ Breakdown <span x-text="item.Code"></span>: Phân bổ theo 6 Tỉnh (chỉ số lượng)
+                                                    </div>
+                                                    <table class="table table-bordered table-sm bd-subtable">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Tỉnh / TP (Provinces 24SANIC211)</th>
+                                                                <th class="text-end" style="width: 130px;">Giá trị</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <template x-for="pr in getBreakdownByCode(item.Code)" :key="item.Code + '_' + pr.ProvinceCode">
+                                                                <tr>
+                                                                    <td x-text="pr.ProvinceName"></td>
+                                                                    <td class="text-end fw-semibold"
+                                                                        :class="(pr.Tong || 0) > 0 ? 'cell-clickable' : ''"
+                                                                        @@click="drillCell(item.Code, `${item.Code} • ${pr.ProvinceName}`, { prov6: pr.ProvinceCode })"
+                                                                        x-text="formatInt(pr.Tong)"></td>
+                                                                </tr>
+                                                            </template>
+                                                            <tr class="bd-total-row">
+                                                                <td>Total</td>
+                                                                <td class="text-end" x-text="formatInt(sumField(getBreakdownByCode(item.Code), 'Tong'))"></td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </template>
+
+                                            <!-- 5. PROV_GENDER: MTCT-KQ1.3 -->
+                                            <template x-if="breakdownKind(item.Code) === 'PROV_GENDER'">
+                                                <div style="max-width: 720px;">
+                                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                                        <span class="fw-bold text-primary small">↳ Breakdown MTCT-KQ1.3: 6 Tỉnh × Giới tính</span>
+                                                        @if (isAdmin)
+                                                        {
+                                                            <button type="button" class="btn btn-link btn-sm p-0" @@click="openConfigModal()">Chỉnh sửa ma trận trong Cấu hình</button>
+                                                        }
+                                                    </div>
+                                                    <table class="table table-bordered table-sm bd-subtable">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Tỉnh / TP</th>
+                                                                <template x-for="gc in genderCols" :key="'kq13h_' + gc.key">
+                                                                    <th class="text-end" x-text="gc.label"></th>
+                                                                </template>
+                                                                <th class="text-end" style="width: 100px;">Total</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <template x-for="pr in getBreakdownByCode('MTCT-KQ1.3')" :key="'kq13p_' + pr.ProvinceCode">
+                                                                <tr>
+                                                                    <td x-text="pr.ProvinceName"></td>
+                                                                    <template x-for="gc in genderCols" :key="pr.ProvinceCode + '_' + gc.key">
+                                                                        <td class="text-end" x-text="formatInt(pr[gc.field])"></td>
+                                                                    </template>
+                                                                    <td class="text-end fw-bold" style="background:#f8f9fc;" x-text="formatInt(pr.Tong)"></td>
+                                                                </tr>
+                                                            </template>
+                                                            <tr class="bd-total-row">
+                                                                <td>Total</td>
+                                                                <template x-for="gc in genderCols" :key="'kq13t_' + gc.key">
+                                                                    <td class="text-end" x-text="formatInt(sumField(getBreakdownByCode('MTCT-KQ1.3'), gc.field))"></td>
+                                                                </template>
+                                                                <td class="text-end" x-text="formatInt(sumField(getBreakdownByCode('MTCT-KQ1.3'), 'Tong'))"></td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </template>
+
+                                            <!-- 6. KQ31_INTERV: MTCT-KQ3.1 -->
+                                            <template x-if="breakdownKind(item.Code) === 'KQ31_INTERV'">
+                                                <div style="max-width: 820px;">
+                                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                                        <span class="fw-bold text-primary small">↳ Breakdown MTCT-KQ3.1: 5 Loại can thiệp TCV × Giới tính</span>
+                                                        <div class="btn-group btn-group-sm">
+                                                            <button type="button" class="btn py-0 px-2" style="font-size:0.75rem;"
+                                                                    :class="viewOptions.kq31Mode === 'LUOT' ? 'btn-primary' : 'btn-outline-primary'"
+                                                                    @@click="viewOptions.kq31Mode = 'LUOT'">Số lượt can thiệp</button>
+                                                            <button type="button" class="btn py-0 px-2" style="font-size:0.75rem;"
+                                                                    :class="viewOptions.kq31Mode === 'KH' ? 'btn-primary' : 'btn-outline-primary'"
+                                                                    @@click="viewOptions.kq31Mode = 'KH'">Số KH duy nhất</button>
+                                                        </div>
+                                                    </div>
+                                                    <table class="table table-bordered table-sm bd-subtable">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Loại can thiệp (MH interventions)</th>
+                                                                <template x-for="gc in genderCols" :key="'kq31h_' + gc.key">
+                                                                    <th class="text-end" x-text="gc.label"></th>
+                                                                </template>
+                                                                <th class="text-end" style="width: 110px;">Total</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <template x-for="iv in getKq31Rows()" :key="'kq31r_' + iv.CategoryCode">
+                                                                <tr>
+                                                                    <td class="fw-semibold" x-text="iv.CategoryName"></td>
+                                                                    <template x-for="gc in genderCols" :key="iv.CategoryCode + '_' + gc.key">
+                                                                        <td class="text-end"
+                                                                            :class="(iv[gc.field] || 0) > 0 ? 'cell-clickable' : ''"
+                                                                            @@click="drillCell('MTCT-KQ3.1_' + viewOptions.kq31Mode, `MTCT-KQ3.1 (${viewOptions.kq31Mode}) • ${iv.CategoryName} • ${gc.label}`, { gioiTinh: gc.gtId, subType: iv.CategoryCode })"
+                                                                            x-text="formatInt(iv[gc.field])"></td>
+                                                                    </template>
+                                                                    <td class="text-end fw-bold" style="background:#f8f9fc;"
+                                                                        :class="(iv.Tong || 0) > 0 ? 'cell-clickable' : ''"
+                                                                        @@click="drillCell('MTCT-KQ3.1_' + viewOptions.kq31Mode, `MTCT-KQ3.1 (${viewOptions.kq31Mode}) • ${iv.CategoryName} • Total`, { subType: iv.CategoryCode })"
+                                                                        x-text="formatInt(iv.Tong)"></td>
+                                                                </tr>
+                                                            </template>
+                                                            <tr class="bd-total-row">
+                                                                <td>Total</td>
+                                                                <template x-for="gc in genderCols" :key="'kq31t_' + gc.key">
+                                                                    <td class="text-end" x-text="formatInt(sumField(getKq31Rows(), gc.field))"></td>
+                                                                </template>
+                                                                <td class="text-end" x-text="formatInt(sumField(getKq31Rows(), 'Tong'))"></td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </template>
+
+                                            <!-- 7. KQ32_HEALING: MTCT-KQ3.2 (Gender Rows x 3 Healing Types Columns) -->
+                                            <template x-if="breakdownKind(item.Code) === 'KQ32_HEALING'">
+                                                <div style="max-width: 820px;">
+                                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                                        <span class="fw-bold text-primary small">↳ Breakdown MTCT-KQ3.2: Giới tính × 3 Loại can thiệp chữa lành</span>
+                                                        <div class="btn-group btn-group-sm">
+                                                            <button type="button" class="btn py-0 px-2" style="font-size:0.75rem;"
+                                                                    :class="viewOptions.kq32Mode === 'LUOT' ? 'btn-primary' : 'btn-outline-primary'"
+                                                                    @@click="viewOptions.kq32Mode = 'LUOT'">Số lượt</button>
+                                                            <button type="button" class="btn py-0 px-2" style="font-size:0.75rem;"
+                                                                    :class="viewOptions.kq32Mode === 'KH' ? 'btn-primary' : 'btn-outline-primary'"
+                                                                    @@click="viewOptions.kq32Mode = 'KH'">Số KH duy nhất</button>
+                                                        </div>
+                                                    </div>
+                                                    <table class="table table-bordered table-sm bd-subtable">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Giới tính (Gender)</th>
+                                                                <th class="text-end">Sinh hoạt nghệ thuật (Art-based)</th>
+                                                                <th class="text-end">Vòng tròn chia sẻ (Healing circles)</th>
+                                                                <th class="text-end">Các hình thức khác (Others)</th>
+                                                                <th class="text-end" style="width: 100px;">Total</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <template x-for="gc in genderCols" :key="'kq32g_' + gc.key">
+                                                                <tr>
+                                                                    <td class="fw-semibold" x-text="gc.label"></td>
+                                                                    <template x-for="hc in ['ART', 'HEAL', 'OTHER']" :key="gc.key + '_' + hc">
+                                                                        <td class="text-end"
+                                                                            :class="(getKq32Cell(hc, gc.field) || 0) > 0 ? 'cell-clickable' : ''"
+                                                                            @@click="drillCell('MTCT-KQ3.2_' + viewOptions.kq32Mode, `MTCT-KQ3.2 (${viewOptions.kq32Mode}) • ${hc} • ${gc.label}`, { gioiTinh: gc.gtId, subType: hc })"
+                                                                            x-text="formatInt(getKq32Cell(hc, gc.field))"></td>
+                                                                    </template>
+                                                                    <td class="text-end fw-bold" style="background:#f8f9fc;"
+                                                                        x-text="formatInt(getKq32RowTotal(gc.field))"></td>
+                                                                </tr>
+                                                            </template>
+                                                            <tr class="bd-total-row">
+                                                                <td>Total</td>
+                                                                <td class="text-end" x-text="formatInt(getKq32ColTotal('ART'))"></td>
+                                                                <td class="text-end" x-text="formatInt(getKq32ColTotal('HEAL'))"></td>
+                                                                <td class="text-end" x-text="formatInt(getKq32ColTotal('OTHER'))"></td>
+                                                                <td class="text-end" x-text="formatInt(getKq32ColTotal('ART') + getKq32ColTotal('HEAL') + getKq32ColTotal('OTHER'))"></td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </template>
+
+                                            <!-- 8. AGE_GENDER_NUM: MTCT-KQ4.2, KQ4.3, KQ4.4 -->
+                                            <template x-if="breakdownKind(item.Code) === 'AGE_GENDER_NUM'">
+                                                <div style="max-width: 680px;">
+                                                    <div class="fw-bold text-primary small mb-2">
+                                                        ↳ Breakdown <span x-text="item.Code"></span>: 5 Nhóm tuổi (24SANIC211) × Giới tính (Số khách hàng)
+                                                    </div>
+                                                    <table class="table table-bordered table-sm bd-subtable">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Nhóm tuổi (Age)</th>
+                                                                <template x-for="gc in breakdownGenderCols" :key="'n4h_' + gc.key">
+                                                                    <th class="text-end" x-text="gc.label"></th>
+                                                                </template>
+                                                                <th class="text-end" style="width: 100px;">Total</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <template x-for="agRow in getAgeGenderRows(item.Code)" :key="item.Code + '_n_' + agRow.AgeGroup">
+                                                                <tr>
+                                                                    <td class="fw-semibold" x-text="agRow.AgeGroup"></td>
+                                                                    <template x-for="gc in breakdownGenderCols" :key="agRow.AgeGroup + '_' + gc.key">
+                                                                        <td class="text-end"
+                                                                            :class="(agRow[gc.field] || 0) > 0 ? 'cell-clickable' : ''"
+                                                                            @@click="drillCell(item.Code, `${item.Code} • ${agRow.AgeGroup} • ${gc.label}`, { nhomTuoi: ageCodeOf(agRow.AgeGroup), gioiTinh: gc.gtId })"
+                                                                            x-text="formatInt(agRow[gc.field])"></td>
+                                                                    </template>
+                                                                    <td class="text-end fw-bold" style="background:#f8f9fc;"
+                                                                        :class="(agRow.Tong || 0) > 0 ? 'cell-clickable' : ''"
+                                                                        @@click="drillCell(item.Code, `${item.Code} • ${agRow.AgeGroup} • Total`, { nhomTuoi: ageCodeOf(agRow.AgeGroup) })"
+                                                                        x-text="formatInt(agRow.Tong)"></td>
+                                                                </tr>
+                                                            </template>
+                                                            <tr class="bd-total-row">
+                                                                <td>Total</td>
+                                                                <template x-for="gc in breakdownGenderCols" :key="'n4t_' + item.Code + '_' + gc.key">
+                                                                    <td class="text-end" x-text="formatInt(sumField(getAgeGenderRows(item.Code), gc.field))"></td>
+                                                                </template>
+                                                                <td class="text-end" x-text="formatInt(sumField(getAgeGenderRows(item.Code), 'Tong'))"></td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </template>
+
+                                        </div>
+                                    </template>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </template>
                 </table>
             </div>
         </div>
     </div>
 
-    <!-- Modal Drill-Down -->
-    <div class="modal fade" id="modalChiSoDrillDown" tabindex="-1" role="dialog" aria-hidden="true">
-        <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
+    <!-- Modal DrillDown -->
+    <div class="modal fade" id="modalChiSoDrillDown" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
             <div class="modal-content">
-                <div class="modal-header py-2 bg-primary text-white">
-                    <h6 class="modal-title font-weight-bold" x-text="drillDown.title">Chi tiết chỉ số</h6>
-                    <button type="button" class="close text-white" data-dismiss="modal" data-bs-dismiss="modal" x-on:click="closeModal('#modalChiSoDrillDown')">
-                        <span>&times;</span>
-                    </button>
+                <div class="modal-header bg-primary text-white py-2">
+                    <h5 class="modal-title fs-6 mb-0">
+                        <i class="fas fa-list-ul me-2"></i>Chi tiết hồ sơ: <span x-text="drillDown.title"></span>
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white close" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close" @@click="closeModal('#modalChiSoDrillDown')"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2" style="gap: 8px;">
-                        <input type="text" class="form-control form-control-sm" style="max-width: 340px;"
-                               placeholder="Tìm nhanh mã KH, tỉnh, nhóm, TCV, chi tiết..."
-                               x-model="drillDown.searchText" />
-                        <div class="d-flex align-items-center" style="gap: 8px;">
-                            <span class="badge badge-info py-1 px-2" x-text="'Hiển thị: ' + filteredDrillDown.length + ' / ' + drillDown.items.length + ' bản ghi'"></span>
-                            <button type="button" class="btn btn-sm btn-success" x-on:click="exportDrillDownExcel()" :disabled="drillDown.items.length === 0">
-                                <i class="fas fa-file-excel mr-1"></i> Xuất danh sách
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+                        <div class="input-group input-group-sm" style="max-width: 340px;">
+                            <span class="input-group-text"><i class="fas fa-search"></i></span>
+                            <input type="text" class="form-control" x-model="drillDown.searchText" placeholder="Lọc theo Record ID, Nhóm, TCV, Cơ sở...">
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-secondary" x-text="'Tổng: ' + filteredDrillDown.length + ' bản ghi'"></span>
+                            <button type="button" class="btn btn-success btn-sm" @@click="exportDrillDownExcel()" :disabled="!drillDown.items.length">
+                                <i class="fas fa-file-excel me-1"></i>Xuất Excel chi tiết
                             </button>
                         </div>
                     </div>
 
-                    <div class="table-responsive" style="max-height: 60vh;">
-                        <table class="table table-bordered table-sm table-hover mb-0 small">
-                            <thead class="thead-light">
+                    <div class="table-responsive" style="max-height: 55vh;">
+                        <table class="table table-bordered table-sm table-hover mb-0">
+                            <thead class="table-light">
                                 <tr>
-                                    <th class="text-center" style="width: 45px;">STT</th>
-                                    <th>Mã KH / Bản ghi</th>
-                                    <th>Ngày thực hiện</th>
-                                    <th>Tỉnh/TP</th>
+                                    <th class="text-center" style="width: 50px;">STT</th>
+                                    <th>Mã KH / Đối tượng</th>
+                                    <th>Tỉnh / Thành</th>
                                     <th>Nhóm CBO</th>
                                     <th>Tiếp cận viên</th>
-                                    <th>Đối tượng</th>
+                                    <th>Nhóm KP / Phân loại</th>
+                                    <th class="text-center">Ngày thực hiện</th>
                                     <th>Chi tiết</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr x-show="drillDown.isLoading">
-                                    <td colspan="8" class="text-center py-4 text-primary">
-                                        <i class="fas fa-spinner fa-spin fa-2x d-block mb-2"></i>
-                                        Đang tải danh sách chi tiết...
-                                    </td>
-                                </tr>
-                                <tr x-show="!drillDown.isLoading && filteredDrillDown.length === 0">
-                                    <td colspan="8" class="text-center py-4 text-muted">Không có bản ghi nào phù hợp.</td>
-                                </tr>
-                                <template x-for="(d, idx) in filteredDrillDown" :key="idx">
+                                <template x-if="drillDown.isLoading">
+                                    <tr><td colspan="8" class="text-center py-4"><i class="fas fa-spinner fa-spin me-2"></i>Đang tải danh sách...</td></tr>
+                                </template>
+                                <template x-if="!drillDown.isLoading && filteredDrillDown.length === 0">
+                                    <tr><td colspan="8" class="text-center py-4 text-muted">Không có dữ liệu chi tiết.</td></tr>
+                                </template>
+                                <template x-for="(d, i) in filteredDrillDown" :key="(d.RECORD_ID || '') + '_' + i">
                                     <tr>
-                                        <td class="text-center" x-text="idx + 1"></td>
-                                        <td class="font-weight-bold" x-text="d.RECORD_ID"></td>
-                                        <td class="text-center" x-text="d.NGAY_THUC_HIEN"></td>
-                                        <td x-text="d.TEN_TINH"></td>
-                                        <td x-text="d.TEN_NHOM"></td>
-                                        <td x-text="d.TEN_TCV"></td>
+                                        <td class="text-center" x-text="i + 1"></td>
+                                        <td class="fw-semibold" x-text="d.RECORD_ID"></td>
+                                        <td x-text="d.TEN_TINH || d.CITY_CODE"></td>
+                                        <td x-text="d.TEN_NHOM || d.MA_NHOM"></td>
+                                        <td x-text="d.TEN_TCV || d.MA_TCV || '-'"></td>
                                         <td x-text="d.DOI_TUONG_TEXT"></td>
-                                        <td x-text="d.CHI_TIET"></td>
+                                        <td class="text-center" x-text="d.NGAY_THUC_HIEN"></td>
+                                        <td class="small" x-text="d.CHI_TIET"></td>
                                     </tr>
                                 </template>
                             </tbody>
@@ -359,81 +935,118 @@
                     </div>
                 </div>
                 <div class="modal-footer py-2">
-                    <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal" data-bs-dismiss="modal" x-on:click="closeModal('#modalChiSoDrillDown')">Đóng</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal" data-bs-dismiss="modal" @@click="closeModal('#modalChiSoDrillDown')">Đóng</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Modal Cấu hình chỉ tiêu / Tham số -->
-    <div class="modal fade" id="modalChiSoConfig" tabindex="-1" role="dialog" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+    <!-- Modal Cấu hình Chỉ số Dự án v2.0 (Hỗ trợ ma trận 6 Tỉnh x Giới cho MTCT-KQ1.3 + KQ5.x) -->
+    <div class="modal fade" id="modalChiSoConfig" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content">
-                <div class="modal-header py-2 bg-primary text-white">
-                    <h6 class="modal-title font-weight-bold"><i class="fas fa-sliders-h mr-1"></i> Cấu hình tham số Báo cáo Chỉ số DREAMH</h6>
-                    <button type="button" class="close text-white" data-dismiss="modal" data-bs-dismiss="modal" x-on:click="closeModal('#modalChiSoConfig')">
-                        <span>&times;</span>
-                    </button>
+                <div class="modal-header bg-dark text-white py-2">
+                    <h5 class="modal-title fs-6 mb-0">
+                        <i class="fas fa-sliders-h me-2"></i>Cấu hình tham số Chỉ số Dự án v2.0 (MTCT-KQ1.3 &amp; MTCT-KQ5.1 – 5.3)
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white close" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close" @@click="closeModal('#modalChiSoConfig')"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="row mb-3">
-                        <div class="col-md-4">
-                            <label class="small font-weight-bold">Năm</label>
-                            <select class="form-control form-control-sm" x-model="configModal.nam" x-on:change="loadConfig()">
-                                <template x-for="y in yearOptions" :key="y">
+                    <div class="row g-2 mb-3 align-items-end">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold mb-1">Năm áp dụng</label>
+                            <select class="form-select form-select-sm" x-model.number="configModal.nam" @@change="loadConfig()">
+                                <template x-for="y in yearOptions" :key="'cfg_' + y">
                                     <option :value="y" x-text="y"></option>
                                 </template>
                             </select>
                         </div>
-                        <div class="col-md-4">
-                            <label class="small font-weight-bold">Kỳ báo cáo</label>
-                            <select class="form-control form-control-sm" x-model="configModal.maKy" x-on:change="loadConfig()">
-                                <option value="12T">12 Tháng (Cả năm)</option>
-                                <option value="6T">6 Tháng</option>
-                                <option value="ALL">Toàn dự án</option>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold mb-1">Kỳ</label>
+                            <select class="form-select form-select-sm" x-model="configModal.maKy" @@change="loadConfig()">
+                                <option value="12T">12 tháng (12T)</option>
+                                <option value="6T">6 tháng (6T)</option>
+                                <option value="ALL">Toàn dự án (ALL)</option>
                             </select>
+                        </div>
+                        <div class="col-md-6 text-muted small">
+                            Tổng <strong>MTCT-KQ1.3</strong> trên bảng chính &amp; Excel được tự động cộng từ ma trận 6 Tỉnh × Giới tính dưới đây.
                         </div>
                     </div>
 
-                    <div class="table-responsive">
-                        <table class="table table-bordered table-sm mb-0 small">
-                            <thead class="thead-light">
-                                <tr>
-                                    <th>Mã tham số</th>
-                                    <th>Chỉ số</th>
-                                    <th>Tên tham số</th>
-                                    <th style="width: 120px;">Giá trị</th>
-                                    <th>Ghi chú</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr x-show="configModal.isLoading">
-                                    <td colspan="5" class="text-center py-3 text-primary">
-                                        <i class="fas fa-spinner fa-spin mr-1"></i> Đang tải cấu hình...
-                                    </td>
-                                </tr>
-                                <template x-for="(cfg, idx) in configModal.items" :key="cfg.MA_THAM_SO + '_' + idx">
+                    <div x-show="configModal.isLoading" class="text-center py-4 text-muted">
+                        <i class="fas fa-spinner fa-spin me-2"></i>Đang tải cấu hình...
+                    </div>
+
+                    <div x-show="!configModal.isLoading" class="space-y-3">
+                        <!-- Lưới MTCT-KQ1.3: 6 Tỉnh x 3 Giới tính -->
+                        <h6 class="fw-bold text-primary small text-uppercase mb-2">
+                            1. MTCT-KQ1.3 — Số lượng chuyên gia y tế (6 Tỉnh × Giới tính)
+                        </h6>
+                        <div class="table-responsive mb-3">
+                            <table class="table table-bordered table-sm mb-0">
+                                <thead class="table-light text-center">
                                     <tr>
-                                        <td class="font-monospace" x-text="cfg.MA_THAM_SO"></td>
-                                        <td class="text-center font-weight-bold" x-text="cfg.CHI_SO_CODE"></td>
-                                        <td x-text="cfg.TEN_THAM_SO"></td>
-                                        <td>
-                                            <input type="number" class="form-control form-control-sm text-right" x-model.number="cfg.GIA_TRI" />
-                                        </td>
-                                        <td>
-                                            <input type="text" class="form-control form-control-sm" x-model="cfg.GHI_CHU" />
-                                        </td>
+                                        <th class="text-start">Tỉnh / TP</th>
+                                        <th style="width: 110px;">Khác (Autre)</th>
+                                        <th style="width: 110px;">Nữ (Female)</th>
+                                        <th style="width: 110px;">Nam (Male)</th>
+                                        <th style="width: 90px;">Total</th>
                                     </tr>
-                                </template>
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    <template x-for="prov in projectProvinces" :key="'cfgp_' + prov.code">
+                                        <tr>
+                                            <td class="align-middle fw-semibold" x-text="prov.name"></td>
+                                            <td><input type="number" min="0" class="form-control form-control-sm text-end" :value="getCfgVal(`CFG_KQ1_3_${prov.code}_KHAC`)" @@input="setCfgVal(`CFG_KQ1_3_${prov.code}_KHAC`, $event.target.value)"></td>
+                                            <td><input type="number" min="0" class="form-control form-control-sm text-end" :value="getCfgVal(`CFG_KQ1_3_${prov.code}_NU`)" @@input="setCfgVal(`CFG_KQ1_3_${prov.code}_NU`, $event.target.value)"></td>
+                                            <td><input type="number" min="0" class="form-control form-control-sm text-end" :value="getCfgVal(`CFG_KQ1_3_${prov.code}_NAM`)" @@input="setCfgVal(`CFG_KQ1_3_${prov.code}_NAM`, $event.target.value)"></td>
+                                            <td class="align-middle text-end fw-bold bg-light" x-text="getCfgVal(`CFG_KQ1_3_${prov.code}_KHAC`) + getCfgVal(`CFG_KQ1_3_${prov.code}_NU`) + getCfgVal(`CFG_KQ1_3_${prov.code}_NAM`)"></td>
+                                        </tr>
+                                    </template>
+                                    <tr class="table-secondary fw-bold">
+                                        <td>Tổng cộng (MTCT-KQ1.3)</td>
+                                        <td class="text-end" x-text="sumCfgProv('KHAC')"></td>
+                                        <td class="text-end" x-text="sumCfgProv('NU')"></td>
+                                        <td class="text-end" x-text="sumCfgProv('NAM')"></td>
+                                        <td class="text-end text-primary" x-text="sumCfgProv('KHAC') + sumCfgProv('NU') + sumCfgProv('NAM')"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Tham số Tổng MTCT-KQ5.x & Cấu hình khác -->
+                        <h6 class="fw-bold text-primary small text-uppercase mb-2">
+                            2. Các chỉ số quản trị dự án (Chỉ nhập số Tổng) &amp; Tham số khác
+                        </h6>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 110px;">Chỉ số</th>
+                                        <th>Tên tham số</th>
+                                        <th style="width: 105px;">Giá trị</th>
+                                        <th>Ghi chú</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="(cfg, idx) in nonMatrixConfigItems" :key="cfg.MA_THAM_SO + '_' + idx">
+                                        <tr>
+                                            <td class="fw-bold align-middle" x-text="cfg.CHI_SO_CODE"></td>
+                                            <td class="align-middle small" x-text="cfg.TEN_THAM_SO"></td>
+                                            <td><input type="number" min="0" class="form-control form-control-sm text-end fw-bold" x-model.number="cfg.GIA_TRI"></td>
+                                            <td><input type="text" class="form-control form-control-sm" x-model="cfg.GHI_CHU" placeholder="Ghi chú..."></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer py-2">
-                    <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal" data-bs-dismiss="modal" x-on:click="closeModal('#modalChiSoConfig')">Đóng</button>
-                    <button type="button" class="btn btn-primary btn-sm" x-on:click="saveConfig()" :disabled="configModal.isSaving">
-                        <i class="fas fa-save mr-1"></i>
-                        <span x-text="configModal.isSaving ? 'Đang lưu...' : 'Lưu cấu hình'"></span>
+                    <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal" data-bs-dismiss="modal" @@click="closeModal('#modalChiSoConfig')">Đóng</button>
+                    <button type="button" class="btn btn-primary btn-sm" @@click="saveConfig()" :disabled="configModal.isSaving">
+                        <i class="fas fa-save me-1"></i><span x-text="configModal.isSaving ? 'Đang lưu...' : 'Lưu cấu hình'"></span>
                     </button>
                 </div>
             </div>
@@ -443,9 +1056,4 @@
 
 @section scripts {
     <script src="~/app/Controller/AlpineBaoCaoChiSoCD45Controller.js?v=@DateTime.Now.Ticks"></script>
-    <script>
-        $(document).ready(function () {
-            if (window.initSmartDateInputs) window.initSmartDateInputs();
-        });
-    </script>
 }
