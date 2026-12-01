@@ -2596,3 +2596,7 @@ edcap_data_access_group (DAG) và chuẩn hóa số nguyên mã TCV (bỏ số 0
 3. **Phát hành & Triển khai (1.9.0)**:
    - Nâng tag Git SemVer 1.9.0 và đồng bộ lên origin/TUANTM_BVTL_V1.0.
    - Đóng gói BVTL_WebApp_Publish_v1.9.0.rar, upload FTP và triển khai đồng bộ 100% lên DEV và PROD.
+
+### Bổ sung Phiên 58 (v1.9.1 - 01/12/2026): Tinh chỉnh tiêu đề hiển thị trên BaoCaoChiSoCD45
+- Lược bỏ tiền tố tiếng Anh Breakdown tại 8 tiêu đề bảng chi tiết phân tổ trên WebApp/Views/BaoCaoChiSoCD45/Index.cshtml để giao diện gọn gàng và thuần Việt hơn.
+- Phát hành v1.9.1, đóng gói BVTL_WebApp_Publish_v1.9.1.rar, đồng bộ Git và triển khai lên DEV & PROD.
