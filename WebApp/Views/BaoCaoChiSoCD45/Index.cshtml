@@ -402,7 +402,7 @@
                                                 <div>
                                                     <div class="d-flex justify-content-between align-items-center mb-2">
                                                         <span class="fw-bold text-primary small">
-                                                            ↳ Breakdown <span x-text="item.Code"></span>: 5 Nhóm tuổi (24SANIC211) × Giới tính
+                                                            ↳ <span x-text="item.Code"></span>: 5 Nhóm tuổi (24SANIC211) × Giới tính
                                                         </span>
                                                         <small class="text-muted">Mỗi ô hiển thị Tỷ lệ (%) và Tử số / Mẫu số • Nhấp vào ô để xem danh sách KH</small>
                                                     </div>
@@ -496,7 +496,7 @@
                                                 <div>
                                                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                                                         <span class="fw-bold text-primary small">
-                                                            ↳ Breakdown MTCT1.2: 6 Tỉnh × 5 Nhóm tuổi (24SANIC211) × Giới tính
+                                                            ↳ MTCT1.2: 6 Tỉnh × 5 Nhóm tuổi (24SANIC211) × Giới tính
                                                         </span>
                                                         <div class="btn-group btn-group-sm" role="group">
                                                             <button type="button" class="btn py-0 px-2" style="font-size:0.75rem;"
@@ -587,7 +587,7 @@
                                                 <div>
                                                     <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
                                                         <span class="fw-bold text-primary small">
-                                                            ↳ Breakdown MTCT1.3: 5 Nhóm tuổi × 4 Loại can thiệp × Giới tính
+                                                            ↳ MTCT1.3: 5 Nhóm tuổi × 4 Loại can thiệp × Giới tính
                                                         </span>
                                                         <small class="text-muted">Cột <strong>Tổng KH (≥1 CT)</strong> là số KH duy nhất (không trùng lặp giữa các loại can thiệp)</small>
                                                     </div>
@@ -646,7 +646,7 @@
                                             <template x-if="breakdownKind(item.Code) === 'PROV_ONLY'">
                                                 <div style="max-width: 520px;">
                                                     <div class="fw-bold text-primary small mb-2">
-                                                        ↳ Breakdown <span x-text="item.Code"></span>: Phân bổ theo 6 Tỉnh (chỉ số lượng)
+                                                        ↳ <span x-text="item.Code"></span>: Phân bổ theo 6 Tỉnh (chỉ số lượng)
                                                     </div>
                                                     <table class="table table-bordered table-sm bd-subtable">
                                                         <thead>
@@ -678,7 +678,7 @@
                                             <template x-if="breakdownKind(item.Code) === 'PROV_GENDER'">
                                                 <div style="max-width: 720px;">
                                                     <div class="d-flex justify-content-between align-items-center mb-2">
-                                                        <span class="fw-bold text-primary small">↳ Breakdown MTCT-KQ1.3: 6 Tỉnh × Giới tính</span>
+                                                        <span class="fw-bold text-primary small">↳ MTCT-KQ1.3: 6 Tỉnh × Giới tính</span>
                                                         @if (isAdmin)
                                                         {
                                                             <button type="button" class="btn btn-link btn-sm p-0" @@click="openConfigModal()">Chỉnh sửa ma trận trong Cấu hình</button>
@@ -720,7 +720,7 @@
                                             <template x-if="breakdownKind(item.Code) === 'KQ31_INTERV'">
                                                 <div style="max-width: 820px;">
                                                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                                                        <span class="fw-bold text-primary small">↳ Breakdown MTCT-KQ3.1: 5 Loại can thiệp TCV × Giới tính</span>
+                                                        <span class="fw-bold text-primary small">↳ MTCT-KQ3.1: 5 Loại can thiệp TCV × Giới tính</span>
                                                         <div class="btn-group btn-group-sm">
                                                             <button type="button" class="btn py-0 px-2" style="font-size:0.75rem;"
                                                                     :class="viewOptions.kq31Mode === 'LUOT' ? 'btn-primary' : 'btn-outline-primary'"
@@ -772,7 +772,7 @@
                                             <template x-if="breakdownKind(item.Code) === 'KQ32_HEALING'">
                                                 <div style="max-width: 820px;">
                                                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                                                        <span class="fw-bold text-primary small">↳ Breakdown MTCT-KQ3.2: Giới tính × 3 Loại can thiệp chữa lành</span>
+                                                        <span class="fw-bold text-primary small">↳ MTCT-KQ3.2: Giới tính × 3 Loại can thiệp chữa lành</span>
                                                         <div class="btn-group btn-group-sm">
                                                             <button type="button" class="btn py-0 px-2" style="font-size:0.75rem;"
                                                                     :class="viewOptions.kq32Mode === 'LUOT' ? 'btn-primary' : 'btn-outline-primary'"
@@ -822,7 +822,7 @@
                                             <template x-if="breakdownKind(item.Code) === 'AGE_GENDER_NUM'">
                                                 <div style="max-width: 680px;">
                                                     <div class="fw-bold text-primary small mb-2">
-                                                        ↳ Breakdown <span x-text="item.Code"></span>: 5 Nhóm tuổi (24SANIC211) × Giới tính (Số khách hàng)
+                                                        ↳ <span x-text="item.Code"></span>: 5 Nhóm tuổi (24SANIC211) × Giới tính (Số khách hàng)
                                                     </div>
                                                     <table class="table table-bordered table-sm bd-subtable">
                                                         <thead>
