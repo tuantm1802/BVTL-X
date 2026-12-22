@@ -7,7 +7,7 @@
 > - Scheduler: duy nhất `WebApp` (IIS); đóng băng/deprecated `SyncApp`; cờ DB `GlobalAutoSyncEnabled = false` mặc định (giữ `PeriodicReportExportJob`).
 > - Dự án hết hạn (`Expired` sau `GracePeriodDays = 30`): **Mode A** — user thường xem chỉ đọc / tải báo cáo khóa sổ (Frozen Snapshot + watermark + `ArchiveAccessUntil` + tùy chọn `MaskPiiAfterExpiry` default `false`).
 > - Dự án mới (P2+): **Hybrid 3 tầng** — `REDCAP_RAW_RECORD` + `REDCAP_DATA_DICTIONARY` (`content=metadata`) + `GenericRedcapSyncHandler` (giữ 100% `CD45_*`).
-> - Secrets: `DAS-01` xử lý Telegram Token (4 file) + FTP password (`deploy-ftp.ps1`); chủ dự án tự rotate cả 2 secret.
+> - Secrets: `DAS-01` xử lý Telegram Token (4 file + file deprecated thứ 5) + FTP password (`deploy-ftp.ps1`); chủ dự án tự rotate cả 2 secret.
 
 ---
 
@@ -15,11 +15,11 @@
 
 | Wave | Task ID | Lane / Risk | Kênh chạy | Phụ thuộc | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|---|
-| **0** | `CP-PREP` | S / P0 | Project `CrossPact` | — | `IN_PROGRESS` | Chờ merge `v0.1.1` (`:4201`) → `main` & restart `:4200` |
-| **0** | `DAS-00` | S / P0 | AGY Direct | — | `DONE` | Fast-forward `staging`, commit meta, push `origin/staging`, verify Hash config DEV & Toolchain |
-| **0** | `DAS-01` | M / **P0** | **CrossPact** | `CP-PREP`, `DAS-00` | `READY_TO_DISPATCH` | Task Packet bên dưới |
-| **0** | `DAS-02` | M / **P0** | **CrossPact** | `CP-PREP`, `DAS-00` | `READY_TO_DISPATCH` | Có thể chạy song song `DAS-01` |
-| **1** | `DAS-03` | L / **P0** | **CrossPact** | `DAS-01`, `DAS-02` | `TODO` | Schema SQL v2 + `REDCAP_RAW_RECORD` + `REDCAP_DATA_DICTIONARY` + `BVTL_QT_NGUOI_DUNG_DU_AN` + `BVTL_DU_AN_GIA_HAN_LOG` + `BVTL_API_SYNC_LOG` + `BVTL_AUDIT_LOG` + `BVTL_SYS_SETTING` (`GlobalAutoSyncEnabled=false`) |
+| **0** | `CP-PREP` | S / P0 | Project `CrossPact` | — | `DONE` (`:4200` chạy `v0.1.1` + Telegram; cần commit/merge `develop`→`main` sau) | Restarted `14:10:45` (PID `34272`), `extra_copy_files` đã lưu cho `bvtl-x` |
+| **0** | `DAS-00` | S / P0 | AGY Direct | — | `DONE` | Fast-forward `staging`, commit meta, push `origin/staging` (`b44c2ba`) |
+| **0** | `DAS-01` | M / **P0** | **CrossPact** | `CP-PREP`, `DAS-00` | `GATE_PLAN` (`TASK-MXY7MMV7-904B`) | Chờ duyệt `/approve` trên Telegram / `:4200` |
+| **0** | `DAS-02` | M / **P0** | **CrossPact** | `CP-PREP`, `DAS-00` | `MERGED_STAGING` (`1075920`) | `codex` APPROVED, MSBuild 0 lỗi, 31/31 tests mới PASS (1 lỗi cũ DB DEV `ScheduledReportTests.cs:166`) |
+| **1** | `DAS-03` | L / **P0** | **CrossPact** | `DAS-01`, `DAS-02` | `READY_PACKET` | Schema SQL v2 — đã kiểm chứng DEV SQL 2019 (bắt buộc nới `TokenApi`→512, `Password`→256!) |
 | **1** | `DAS-04` | M / **P0** | **CrossPact** | `DAS-03` | `TODO` | `IProjectValidityService` + `IProjectAccessService` + `[RequireActiveProject]` + unit tests |
 | **2** | `DAS-05` | M / P1 | AGY Direct / CP | `DAS-04` | `TODO` | `ControlProjectController` + `DuAnDA` (CRUD, gói 6/12/24th, gia hạn, tạm dừng, Archive, `MaskPiiAfterExpiry`, `ArchiveAccessUntil`, Feature Flags) |
 | **2** | `DAS-06` | M / P1 | AGY Direct / CP | `DAS-04` | `TODO` | `ApiController` + `ApiDA` + `ApiBase` (CRUD, mask token, `TestConnection`, `content=metadata` / Schema Drift, bỏ hardcode `2507`) |
@@ -35,9 +35,10 @@
 
 ---
 
-## 2. Task Packets Sẵn Sàng Cho Wave 0 (Copy-Paste vào CrossPact `:4200`)
+## 2. Task Packets (Wave 0 & Wave 1)
 
 ### Packet `DAS-01` — Vá Bảo Mật P0 (Auth Fail-Closed, SQL Whitelist & Gỡ Secret Hardcode)
+*(Đã tạo trên CrossPact: `TASK-MXY7MMV7-904B` — đang ở `GATE_PLAN`)*
 ```text
 Mục tiêu: Vá các lỗ hổng bảo mật P0 trước khi triển khai đa dự án: fail-closed cho BaseController, khôi phục đủ JWT claims, chặn nối chuỗi SQL trong SyncDataDA.DeleteData(), gỡ Telegram Bot Token hardcode (4 file) và mật khẩu FTP hardcode (deploy-ftp.ps1).
 Phạm vi file dự kiến:
@@ -47,46 +48,64 @@ Phạm vi file dự kiến:
 - WebApp/Services/TelegramNotifier.cs
 - Data/API/GetDataFromAPI.cs
 - SyncApp/ScheduleTasks/JobScheduler.cs
+- SyncApp/Jobs/TelegramNotifier.cs
 - deploy-ftp.ps1
 - BVTL.Tests/AuthorizationTests.cs (và test mới nếu cần)
-Yêu cầu chi tiết & ca biên:
-- BaseController.IsCurrentUserAdmin(): đổi catch { return true; } thành catch { return false; } (giữ Unit Test fallback rõ ràng nhưng không fail-open khi HttpContext tồn tại).
-- BaseController.OnActionExecuting (nhánh restore từ cookie UserToken): nạp đủ IsAdmin, GroupId, CityCodes, MaDuAn vào UserLogin session.
-- Chưa ép cứng menu check cho toàn bộ controller ngoài User trong task này (chỉ lập TODO/allowlist comment rõ ràng để tránh chặn nhầm endpoint AJAX hiện hành).
-- SyncDataDA.DeleteData(string tableName): bắt buộc validate theo whitelist Regex + allowlist bảng an toàn (hoặc đánh dấu Obsolete/chặn bảng hệ thống) và ghi log rõ; không nối chuỗi tự do.
-- Gỡ literal Telegram Bot Token khỏi 4 file trên và chuyển sang đọc ConfigurationManager.AppSettings["TelegramBotToken"] / ["TelegramDefaultChatIds"]; nếu thiếu config thì log warn và bỏ qua an toàn (không crash sync).
-- Gỡ literal mật khẩu FTP khỏi deploy-ftp.ps1: đọc từ $env:BVTL_FTP_PASS (bắt buộc truyền hoặc biến môi trường), giữ UTF-8 BOM (utf-8-sig) cho file .ps1.
-- Kiểm tra SyncDataController: thêm kiểm tra quyền IsAdmin/session hợp lệ cho TriggerJobNow, SyncDataFromApi, GetSchedulerStatus (tránh user thường xem/trigger job dự án khác).
-Tiêu chí nghiệm thu (kiểm chứng được):
-- MSBuild WebApp.sln thành công (0 lỗi).
-- vstest.console.exe chạy pass AuthorizationTests, LoginGuardTests và các unit test mới cho IsCurrentUserAdmin fail-closed, SyncDataDA whitelist, Telegram config missing fallback.
-- Quét repo không còn literal Telegram Bot Token cũ hay FTP password cũ trong 7 file đã sửa; deploy-ftp.ps1 giữ đúng BOM EF BB BF.
-Out-of-scope (không được đụng):
-- Không thay đổi schema SQL Server hay EDMX.
-- Không đọc/sửa/commit connectionStrings.config hay appSettings.config.
-- Không sửa logic báo cáo CD45_* hoặc tạo bảng mới.
 ```
 
 ### Packet `DAS-02` — `ISecretProtector` Mã Hóa `TokenApi`, Masking Log & Nâng Chuẩn PBKDF2
+*(Đã tạo trên CrossPact: `TASK-MXY7NWOS-B756` — **`MERGED_STAGING` @ `1075920`**)*
+
+### Packet `DAS-03` — Schema SQL v2 (Đa Dự Án, Hiệu Lực 6/12/24th, Hybrid REDCap 3 Tầng)
+> **Kiểm chứng thực tế `BVTL_REPORTING_DEV` (22/12/2026):** SQL Server 2019 (`compatibility_level = 150`, `ISJSON = 1`, hỗ trợ đầy đủ `OPENJSON` & `sp_getapplock`). Baseline: 5 dự án (`CD45` active), 106 API (`BVTL:63, CD43:11, CD45:10, CH07:10, VIIV:12`), 40 users (39 có `MaDuAn`, 3 roles).
+> **⚠️ 2 phát hiện sống còn đã đưa vào scope:** `BVTL_API.TokenApi` đang là **`VARCHAR(100)`** (không chứa nổi chuỗi `enc:v1:...` ~115–150 ký tự!) và `BVTL_QT_NGUOI_DUNG.Password` đang là **`VARCHAR(32)`** (không chứa nổi PBKDF2-v1 48 ký tự lẫn PBKDF2-v2 ~86 ký tự!).
 ```text
-Mục tiêu: Xây tiện ích mã hóa/giải mã an toàn (ISecretProtector) để bảo vệ TokenApi REDCap trong CSDL, helper che giấu secret trong log/JSON, và nâng số vòng lặp PBKDF2 cho hash mật khẩu mới mà vẫn tương thích ngược 100% hash cũ.
+Mục tiêu: Viết script SQL migration additive + idempotent (UTF-8 BOM) nâng cấp CSDL sang kiến trúc Đa Dự Án v2 (hiệu lực 6/12/24 tháng, cô lập người dùng & API REDCap, Hybrid 3 tầng REDCap JSON + Data Dictionary cho dự án mới, giữ nguyên 100% CD45) kèm cập nhật Model/DTO tương ứng (chưa chạy trên PROD DB).
 Phạm vi file dự kiến:
-- Common/ICommon/ISecretProtector.cs (mới)
-- Common/Common/SecretProtector.cs (mới)
-- Common/Common/Encryptor.cs
-- Common/Common.csproj
-- BVTL.Tests/EncryptorTests.cs
-- BVTL.Tests/BVTL.Tests.csproj
+- SQL_MultiProject_v2_Schema.sql (mới, BẮT BUỘC UTF-8 with BOM utf-8-sig, chạy idempotent nhiều lần an toàn)
+- SQL_MultiProject_v2_Rollback_Notes.md (mới, ghi chú rollback an toàn)
+- Model/ModelExtend/MultiProject/ (các DTO/Entity sạch dùng với ADO.NET/SqlQuery, tránh sửa tay file EDMX auto-gen phức tạp nếu không bắt buộc)
+- Model/Model.csproj (nếu thêm file mới)
+- BVTL.Tests/MultiProjectSchemaTests.cs (test SQL script guardrails & kiểm chứng schema trên DEV DB)
 Yêu cầu chi tiết & ca biên:
-- ISecretProtector: Protect(plaintext, out keyVersion), Unprotect(ciphertext, keyVersion), Mask(secret) (VD: "••••A1B2", chuỗi ngắn trả "••••"), RedactText(input) (che token/password/Bearer/token=... trong log).
-- Hỗ trợ mã hóa xác thực tương thích .NET Framework 4.7.2 (AES-256-CBC + HMAC-SHA256 Encrypt-then-MAC hoặc DPAPI fallback cấu hình rõ ràng), master key đọc từ AppSettings["SecretMasterKeyBase64"] (không hardcode key thật!). Hỗ trợ prefix version (VD: "enc:v1:...") để nhận diện chuỗi đã mã hóa vs chuỗi rõ cũ trong giai đoạn migration.
-- Khi thiếu key hoặc dữ liệu hỏng/bị chỉnh sửa (HMAC mismatch): fail rõ ràng (throw CryptographicException hoặc InvalidOperationException có thông điệp sạch, không lộ key/plaintext).
-- Encryptor.HashPassword(): hash mật khẩu mới dùng định dạng có version prefix (VD: "$pbkdf2-v2$100000$...") với ≥ 100.000 iterations; VerifyPassword() vẫn xác minh đúng cả format cũ (36 bytes Base64 10.000 vòng) lẫn MD5 cũ để zero-downtime.
-- Khai báo đầy đủ file mới vào Common.csproj và BVTL.Tests.csproj.
+1. Mở rộng cột hiện có (dùng IF COL_LENGTH IS NULL / kiểm tra độ dài cột, additive, không phá FK cũ):
+   - BVTL_API.TokenApi: nới VARCHAR(100) -> VARCHAR(512) (bắt buộc để chứa enc:v1:...).
+   - BVTL_QT_NGUOI_DUNG.Password: nới VARCHAR(32) -> VARCHAR(256) (bắt buộc để chứa PBKDF2-v1 & v2).
+   - BVTL_QT_NGUOI_DUNG.MaDuAn: nới VARCHAR(50) -> VARCHAR(250) (tương thích ngược CSV).
+   - BVTL_DU_AN: bổ sung IsActive (nếu chưa có), ProjectType ('DREAMH'|'LEGACY'|'GENERIC_REDCAP'), StartDate, EndDate, DurationMonths, GracePeriodDays (DEFAULT 30), LifecycleStatus ('Draft'|'Active'|'ExpiringSoon'|'GracePeriod'|'Expired'|'Archived'|'Suspended'), AutoPauseSyncOnExpire (DEFAULT 1), ReadOnlyOnExpire (DEFAULT 1), ArchiveAccessUntil, MaskPiiAfterExpiry (DEFAULT 0), UnitMappingMode ('DAG'|'FieldName'|'None'), UnitMappingField, ThemeColor, LogoUrl, OwnerUserId, Description, CreatedBy/Date, UpdatedBy/Date, ArchivedAt.
+   - BVTL_API: bổ sung BaseServerUrl, FormNames, FilterLogic, ExportDataAccessGroups (DEFAULT 0), TimeoutSeconds (DEFAULT 120), MaxRetries (DEFAULT 3), IsTokenEncrypted (DEFAULT 0), TokenKeyVersion, TokenLastUpdatedAt, TokenMaskedPreview, LastSyncStatus, LastRecordCount.
+2. Tạo các bảng mới (IF OBJECT_ID IS NULL):
+   - BVTL_SYS_SETTING (SettingKey PK, SettingValue, Description, UpdatedBy, UpdatedDate) -> seed GlobalAutoSyncEnabled = 'false', SchedulerHostMode = 'WebApp'.
+   - BVTL_DU_AN_GIA_HAN_LOG (lịch sử gia hạn 6/12/24th/custom, số QĐ/lý do, từ ngày -> đến ngày).
+   - BVTL_DU_AN_FEATURE_FLAG (MaDuAn, FlagCode, IsEnabled) -> seed đủ cờ cho CD45 (BAO_CAO_CHI_SO, BAO_CAO_BAC_SI, BAO_CAO_TU_VAN, DATA_QUALITY, NHOM_TCV, SCHEDULED_REPORT, KHO_VAT_PHAM).
+   - BVTL_DU_AN_NOTIFY_CFG (MaDuAn, Channel, TargetRef, SecretRefKey, IsEnabled, CooldownMinutes, LastSentAt).
+   - BVTL_QT_NGUOI_DUNG_DU_AN (Id PK, NguoiDungId FK, MaDuAn FK, RoleId FK BVTL_QT_QUYEN, CityScopeMode 'Inherit'|'Custom', CustomCityCodes, ValidFrom, ValidTo, IsDefault, IsActive, AssignedBy/Date, UpdatedBy/Date, UQ NguoiDungId+MaDuAn).
+   - BVTL_API_SYNC_LOG (lịch sử sync: Api_Id, Api_Code, MaDuAn, TriggerType, TriggeredBy, StartedAt, EndedAt, HttpStatus, RecordsFetched/Inserted/Updated/DqWarnings/DqErrors, Status, MessageRedacted).
+   - BVTL_API_FIELD_MAPPING (tùy chọn cho project projection tùy biến).
+   - REDCAP_RAW_RECORD (Hybrid Tầng 1: MaDuAn, Api_Id, RecordId, RepeatInstrument, RepeatInstance, Dag, FormCompleteStatus, PayloadJson NVARCHAR(MAX) CHECK ISJSON, PayloadHash VARCHAR(64), IsDeletedInSource, SyncedAt + index UQ trên MaDuAn+Api_Id+RecordId+RepeatInstrument+RepeatInstance).
+   - REDCAP_DATA_DICTIONARY (Hybrid Tầng 2: MaDuAn, Api_Id, DictVersion, FieldName, FormName, FieldType, FieldLabel, ChoicesJson, ValidationType, TextMin, TextMax, IsRequired, BranchingLogic, SyncedAt).
+   - REDCAP_INDICATOR_DEF (định nghĩa chỉ số đếm/phân tổ cơ bản cho dự án mới).
+   - BVTL_AUDIT_LOG (UserId, UserName, MaDuAn, ActionCode, TargetType, TargetId, DetailRedacted, IpAddress, CreatedDate).
+   - BVTL_DU_AN_SNAPSHOT (lưu metadata bản chụp khóa sổ Frozen Snapshot + FilePath + Sha256Hash + CreatedAt/By).
+3. Backfill idempotent (không mất dữ liệu CD45):
+   - CD45 -> ProjectType='DREAMH', LifecycleStatus='Active', IsActive=1, UnitMappingMode='DAG', DurationMonths/StartDate/EndDate hợp lý (nếu chưa rõ ngày kết thúc đặt mặc định +12 tháng tính từ ngày backfill và ghi rõ note để Admin chỉnh lại).
+   - BVTL, CD43, CH07, VIIV -> ProjectType='LEGACY', LifecycleStatus='Archived', IsActive=0.
+   - BVTL_API reportId='2507' -> ExportDataAccessGroups=1 (chuẩn bị bỏ hardcode trong ApiBase.cs ở DAS-06).
+   - Backfill BVTL_QT_NGUOI_DUNG_DU_AN từ chuỗi CSV BVTL_QT_NGUOI_DUNG.MaDuAn (dùng STRING_SPLIT) + RoleId = u.GroupID.
 Tiêu chí nghiệm thu (kiểm chứng được):
+- SQL_MultiProject_v2_Schema.sql giữ UTF-8 BOM (EF BB BF), 0 mojibake, không chứa USE [BVTL_REPORTING_PROD] hay DROP TABLE.
+- Chạy script 2 lần liên tiếp trên BVTL_REPORTING_DEV đều thành công (idempotent), giữ nguyên số dòng BVTL_DU_AN (5), BVTL_API (106), BVTL_QT_NGUOI_DUNG (40), và toàn bộ dữ liệu CD45_*.
 - MSBuild WebApp.sln thành công (0 lỗi).
-- vstest.console.exe pass toàn bộ EncryptorTests (bao gồm round-trip encrypt/decrypt, tamper detection, wrong key, masking edge cases, verify password cả 3 format MD5 / PBKDF2-v1 / PBKDF2-v2).
 Out-of-scope (không được đụng):
-- Không sửa schema SQL hay mã hóa dữ liệu live trong DB ở task này (sẽ chạy ở Wave 1/2).
-- Không sửa BaseController, LoginController, UserDA hay ApiController.
+- Tuyệt đối KHÔNG chạy trên BVTL_REPORTING_PROD.
+- KHÔNG sửa stored procedure SP_CD45_* hay các bảng CD45_*.
+- KHÔNG mã hóa live TokenApi ở task này (để DAS-06 / migration riêng).
 ```
+
+---
+
+## 3. Ghi Chú Retro & Nợ Kỹ Thuật Nhỏ (Phát Hiện Từ Thực Thi)
+- **Test dữ liệu DEV (`ScheduledReportTests.cs:166`):** `ReportExportService_ExportTCVCD45ZipAsync_ForHCM_ShouldExportCityAndGroupSummaries` đang assert cứng `tcvFileCount == 0`, nhưng DB DEV đã có dữ liệu TCV HCM kỳ 08/2026 (`Actual: 4`). Nên tách 1 Quick fix (`DAS-FIX-TEST`) để cập nhật assertion động theo DB thay vì hardcode 0 (tránh CrossPact QA báo FAIL giả cho các task sau!).
+- **`DAS-02` P2 follow-up:** `RedactText` regex chưa xử lý escaped quote JSON (`\"`); `Encryptor.VerifyPassword` nên giới hạn biên trên `iterations <= 1_000_000` (chống DoS hash giả); `SecretProtector` v2 tương lai nên đưa prefix `"enc:v2:"` vào MAC input.
+- **CrossPact môi trường Reviewer (codex):** Sandbox của Reviewer không có sẵn `MSBuild`/`vstest` (chỉ bước `QA_SCRIPT` của CrossPact chạy được thật) → giữ quy tắc kiểm chứng chéo trong Decision Card.
+- **CrossPact `:4200`:** Đã restart lúc `14:10:45` (PID `34272`). Cần rà commit/merge nhánh `develop` → `main` bên `D:\dev\crosspact` sau đợt này.
