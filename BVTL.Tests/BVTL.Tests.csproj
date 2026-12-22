@@ -93,6 +93,7 @@
     <Compile Include="BaseControllerAuthTests.cs" />
     <Compile Include="SyncDataValidationTests.cs" />
     <Compile Include="TelegramConfigTests.cs" />
+    <Compile Include="TelegramNotifierTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config">

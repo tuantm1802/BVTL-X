@@ -10,9 +10,17 @@ namespace Common.Common
     {
         private static readonly ILog log = LogManager.GetLogger(typeof(TelegramConfig));
 
+        // Overload không tham số — dùng ConfigurationManager.AppSettings (production)
         public static bool TryGetBotToken(out string botToken)
         {
-            botToken = ConfigurationManager.AppSettings["TelegramBotToken"];
+            return TryGetBotToken(out botToken, null);
+        }
+
+        // Overload nhận reader — dùng cho unit test (truyền in-memory dictionary)
+        public static bool TryGetBotToken(out string botToken, Func<string, string> reader)
+        {
+            var readSetting = reader ?? (key => ConfigurationManager.AppSettings[key]);
+            botToken = readSetting("TelegramBotToken");
             if (string.IsNullOrWhiteSpace(botToken))
             {
                 log.Warn("TelegramBotToken chưa được cấu hình trong appSettings. Bỏ qua gửi Telegram.");
@@ -22,9 +30,17 @@ namespace Common.Common
             return true;
         }
 
+        // Overload không tham số — dùng ConfigurationManager.AppSettings (production)
         public static List<string> GetDefaultChatIds()
         {
-            var raw = ConfigurationManager.AppSettings["TelegramDefaultChatIds"];
+            return GetDefaultChatIds(null);
+        }
+
+        // Overload nhận reader — dùng cho unit test
+        public static List<string> GetDefaultChatIds(Func<string, string> reader)
+        {
+            var readSetting = reader ?? (key => ConfigurationManager.AppSettings[key]);
+            var raw = readSetting("TelegramDefaultChatIds");
             if (string.IsNullOrWhiteSpace(raw))
             {
                 log.Warn("TelegramDefaultChatIds chưa được cấu hình trong appSettings. Danh sách chat rỗng.");

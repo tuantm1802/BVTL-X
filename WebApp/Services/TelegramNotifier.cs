@@ -1,6 +1,7 @@
 using Common.Common;
 using log4net;
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading.Tasks;
 
@@ -21,15 +22,37 @@ namespace WebApp.Services
 
         public async Task SendMessageAsync(string message)
         {
-            if (!_enabled || string.IsNullOrWhiteSpace(_chatId))
+            if (!_enabled)
             {
-                log.Warn("TelegramNotifier: Bỏ qua gửi thông báo do chưa cấu hình TelegramBotToken hoặc chatId.");
+                log.Warn("TelegramNotifier: Bỏ qua gửi thông báo do chưa cấu hình TelegramBotToken.");
                 return;
             }
 
+            if (!string.IsNullOrWhiteSpace(_chatId))
+            {
+                await SendToSingleChatAsync(_chatId, message);
+            }
+            else
+            {
+                // Fallback: gửi lần lượt tới tất cả chatId mặc định từ TelegramConfig
+                var chatIds = TelegramConfig.GetDefaultChatIds();
+                if (chatIds.Count == 0)
+                {
+                    log.Warn("TelegramNotifier: Không có chatId và TelegramDefaultChatIds chưa được cấu hình. Bỏ qua gửi.");
+                    return;
+                }
+                foreach (var id in chatIds)
+                {
+                    await SendToSingleChatAsync(id, message);
+                }
+            }
+        }
+
+        private async Task SendToSingleChatAsync(string chatId, string message)
+        {
             using (HttpClient client = new HttpClient())
             {
-                string url = $"https://api.telegram.org/bot{_botToken}/sendMessage?chat_id={_chatId}&text={Uri.EscapeDataString(message)}";
+                string url = $"https://api.telegram.org/bot{_botToken}/sendMessage?chat_id={chatId}&text={Uri.EscapeDataString(message)}";
                 try
                 {
                     HttpResponseMessage response = await client.GetAsync(url);
@@ -41,7 +64,7 @@ namespace WebApp.Services
                 }
                 catch (Exception ex)
                 {
-                    log.Error($"TelegramNotifier: Lỗi gửi Telegram: {ex.Message}");
+                    log.Error($"TelegramNotifier: Lỗi gửi Telegram tới {chatId}: {ex.Message}");
                 }
             }
         }

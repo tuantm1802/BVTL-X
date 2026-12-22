@@ -226,7 +226,7 @@ namespace WebApp.Controllers
                     jobCount = jobCount,
                     syncJobCount = syncJobCount,
                     systemJobCount = systemJobCount,
-                    jobs = jobList,
+                    jobs = isAdmin ? jobList : new List<object>(),
                     isAdmin = isAdmin
                 });
             }

@@ -53,6 +53,12 @@ namespace WebApp.Controllers
                 {
 
                     var user = _userDA.GetItemByUserName(userName);
+                    if (user == null)
+                    {
+                        resetSession();
+                        filterContext.Result = new RedirectResult("/Login/Index");
+                        return;
+                    }
                     // Kiểm xem người dùng có bị khóa không
                     var check = _userDA.CheckLock((int)user.ID);
                     if (check == false)

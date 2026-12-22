@@ -133,7 +133,7 @@ namespace SyncBVTL.Push.ScheduleTasks
             }
             else
             {
-                log.Warn("JobScheduler.StartAll: TelegramBotToken chưa cấu hình, bỏ qua gửi thông báo Telegram.");
+                JobScheduler.log.Warn("JobScheduler.StartAll: TelegramBotToken chưa cấu hình, bỏ qua gửi thông báo Telegram.");
             }
 
             #endregion
