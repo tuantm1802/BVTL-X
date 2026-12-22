@@ -118,61 +118,62 @@ namespace SyncBVTL.Push.ScheduleTasks
             
             System.Net.ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
 
-            //await SendTelegramMessage("589101034", "🎉 Tất cả các job đã được khởi chạy thành công!");
-
-
-            // Gửi thông báo qua Telegram - https://t.me/SCDISyncBot
-            //https://api.telegram.org/bot7553997923:AAFBabzEfRLdluri42vy3VixZwrLfv2BHPs/getUpdates
-            
-            string botToken = "7553997923:AAFBabzEfRLdluri42vy3VixZwrLfv2BHPs";
-            string chatId = "589101034";
-            string chatId1 = "-1002496745464";
-            //string chatId2 = "-4734041041";
-            TelegramNotifier notifier = new TelegramNotifier(botToken, chatId);
-            TelegramNotifier notifier1 = new TelegramNotifier(botToken, chatId1);
-            //TelegramNotifier notifier2 = new TelegramNotifier(botToken, chatId2);
-
-            await notifier.SendMessageAsync("🎉 Tất cả các job đã được khởi chạy thành công! [" + DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss") + "][JobScheduler:StartAll]");
-            await notifier1.SendMessageAsync("🎉 Tất cả các job đã được khởi chạy thành công! [" + DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss") + "][JobScheduler:StartAll]");
-            //await notifier2.SendMessageAsync("🎉 Tất cả các job đã được khởi chạy thành công! [" + DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss") + "][JobScheduler:StartAll]");
+            // Gửi thông báo qua Telegram — token đọc từ appSettings["TelegramBotToken"]
+            string telegramBotToken = ConfigurationManager.AppSettings["TelegramBotToken"];
+            if (!string.IsNullOrWhiteSpace(telegramBotToken))
+            {
+                string rawChatIds = ConfigurationManager.AppSettings["TelegramDefaultChatIds"] ?? string.Empty;
+                string[] chatIds = rawChatIds.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
+                string startMsg = "🎉 Tất cả các job đã được khởi chạy thành công! [" + DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss") + "][JobScheduler:StartAll]";
+                foreach (var cid in chatIds)
+                {
+                    var notifier = new TelegramNotifier(telegramBotToken, cid.Trim());
+                    await notifier.SendMessageAsync(startMsg);
+                }
+            }
+            else
+            {
+                log.Warn("JobScheduler.StartAll: TelegramBotToken chưa cấu hình, bỏ qua gửi thông báo Telegram.");
+            }
 
             #endregion
         }
 
         public static async Task SendTelegramMessage(string chatId, string message)
         {
-            string botToken = "7553997923:AAFBabzEfRLdluri42vy3VixZwrLfv2BHPs";
+            string botToken = ConfigurationManager.AppSettings["TelegramBotToken"];
+            if (string.IsNullOrWhiteSpace(botToken))
+            {
+                log.Warn("JobScheduler.SendTelegramMessage: TelegramBotToken chưa cấu hình, bỏ qua gửi.");
+                return;
+            }
+
             string url = $"https://api.telegram.org/bot{botToken}/sendMessage";
-            try { 
+            try
+            {
                 using (var client = new HttpClient())
                 {
-                    client.Timeout = TimeSpan.FromSeconds(30); // Set timeout
+                    client.Timeout = TimeSpan.FromSeconds(30);
                     var parameters = new Dictionary<string, string>
                     {
                         { "chat_id", chatId },
                         { "text", message }
                     };
-
                     var content = new FormUrlEncodedContent(parameters);
                     content.Headers.Clear();
                     content.Headers.Add("Content-Type", "application/x-www-form-urlencoded");
-                    //HttpResponseMessage response = await client.PostAsync(url, content);
                     HttpResponseMessage _response = await client.PostAsync(url, content).ConfigureAwait(false);
 
                     if (!_response.IsSuccessStatusCode)
                     {
                         string error = await _response.Content.ReadAsStringAsync();
-                        throw new Exception($"Error sending Telegram message: {error}");
+                        log.Warn($"JobScheduler.SendTelegramMessage: HTTP {_response.StatusCode} - {error}");
                     }
                 }
             }
             catch (Exception ex)
             {
-                log.Error($"Exception [JobScheduler]: {ex.Message}\n ");
-
-                Console.WriteLine($"Exception: {ex.Message}");
-                // Log thêm stack trace nếu cần
-                Console.WriteLine($"Stack Trace: {ex.StackTrace}");
+                log.Error($"JobScheduler.SendTelegramMessage: {ex.Message}");
             }
         }
 

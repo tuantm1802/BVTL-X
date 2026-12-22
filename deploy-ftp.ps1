@@ -40,7 +40,7 @@ param (
     [string]$FtpUser = "Publisher",
 
     [Parameter()]
-    [string]$FtpPass = "DuanCD45@2026",
+    [string]$FtpPass = $env:BVTL_FTP_PASS,
 
     [Parameter()]
     [string]$RemoteDir = "",
@@ -59,6 +59,10 @@ param (
 )
 
 $ErrorActionPreference = "Stop"
+
+if ([string]::IsNullOrWhiteSpace($FtpPass)) {
+    throw "Thiếu mật khẩu FTP: truyền -FtpPass hoặc đặt biến môi trường BVTL_FTP_PASS trước khi chạy script."
+}
 
 if ([string]::IsNullOrWhiteSpace($RemoteDir)) {
     $RemoteDir = $Environment

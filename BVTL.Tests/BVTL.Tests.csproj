@@ -43,6 +43,7 @@
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Net.Http" />
+    <Reference Include="System.Configuration" />
     <Reference Include="System.Web" />
     <Reference Include="System.Web.Mvc">
       <HintPath>..\packages\Microsoft.AspNet.Mvc.5.2.7\lib\net45\System.Web.Mvc.dll</HintPath>
@@ -89,6 +90,9 @@
     <Compile Include="DataValidationP1Tests.cs" />
     <Compile Include="DataValidationP2Tests.cs" />
     <Compile Include="CityMappingTests.cs" />
+    <Compile Include="BaseControllerAuthTests.cs" />
+    <Compile Include="SyncDataValidationTests.cs" />
+    <Compile Include="TelegramConfigTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config">

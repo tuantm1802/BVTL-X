@@ -11,6 +11,7 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace Data.Admin
@@ -103,24 +104,53 @@ namespace Data.Admin
         }
 
         /// <summary>
-        ///Xóa dữ liệu
+        /// Kiểm tra tên bảng hợp lệ theo whitelist an toàn trước khi xóa.
+        /// Chặn SQL injection, dấu chấm, khoảng trắng và các tiền tố bảng hệ thống nhạy cảm.
         /// </summary>
-        /// <param name="dataInsert"></param>
-        /// <returns></returns>
+        public static bool IsValidSyncTableName(string tableName)
+        {
+            if (string.IsNullOrWhiteSpace(tableName)) return false;
+
+            // Chỉ cho phép tên bảng đơn giản: bắt đầu bằng chữ/gạch dưới, không có ký tự đặc biệt
+            if (!Regex.IsMatch(tableName, @"^[A-Za-z_][A-Za-z0-9_]{0,127}$"))
+                return false;
+
+            // Chặn các tiền tố bảng hệ thống và bảo mật nhạy cảm
+            var blocked = new[] { "sys", "BVTL_QT_", "__MigrationHistory", "aspnet" };
+            foreach (var prefix in blocked)
+            {
+                if (tableName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        ///Xóa dữ liệu — tên bảng bắt buộc qua whitelist trước khi thực thi SQL.
+        /// </summary>
         public ObjectMessage DeleteData(string tableName)
         {
             ObjectMessage obj = new ObjectMessage();
 
+            if (!IsValidSyncTableName(tableName))
+            {
+                log.Warn("SyncDataDA.DeleteData: Tên bảng không hợp lệ hoặc nằm trong danh sách cấm: [" + tableName + "]. Hủy thao tác xóa.");
+                obj.Error = true;
+                obj.Title = "Tên bảng không hợp lệ: " + tableName;
+                return obj;
+            }
+
             try
             {
-                var sqlString = "DELETE FROM "+ tableName + "; ";
-                var result = db.Database.ExecuteSqlCommand(sqlString);
-
+                log.Info("SyncDataDA.DeleteData: Xóa dữ liệu bảng [" + tableName + "].");
+                var sqlString = "DELETE FROM [" + tableName + "]";
+                db.Database.ExecuteSqlCommand(sqlString);
                 obj.Error = false;
             }
             catch (Exception ex)
             {
-                log.Error("SyncDataDA - Xóa dữ liệu bảng "+tableName+" : " + ex.Message);
+                log.Error("SyncDataDA - Xóa dữ liệu bảng [" + tableName + "]: " + ex.Message);
                 obj.Error = true;
                 obj.Title = ex.Message;
             }

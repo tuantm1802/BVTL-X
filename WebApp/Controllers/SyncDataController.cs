@@ -113,24 +113,32 @@ namespace WebApp.Controllers
             try
             {
                 var session = (UserLogin)Session["USER_SESSION"];
+                if (session == null || !session.IsAdmin)
+                {
+                    return Json(new ObjectMessage { Error = true, Title = "Bạn không có quyền thực hiện đồng bộ thủ công." });
+                }
+
                 var tableNames = new List<string>();
                 var infoApi = _insertDataDA.GetApiInfo(Id, ref tableNames);
 
                 var apiResult = await _syncDataFromApi_SaveToDB.GetDataFromApi_SaveToDB(
-                    infoApi.HrefApi, 
-                    infoApi.TokenApi, 
-                    infoApi.ReportId, 
-                    infoApi.maduan, 
-                    tableNames, 
-                    infoApi.Api_Code, 
+                    infoApi.HrefApi,
+                    infoApi.TokenApi,
+                    infoApi.ReportId,
+                    infoApi.maduan,
+                    tableNames,
+                    infoApi.Api_Code,
                     infoApi.RawOrLabel
                 );
 
                 obj.Error = !apiResult.Success;
                 obj.Title = apiResult.Success ? "Đồng bộ thành công." : apiResult.Message;
 
-                await SendTelegramMessage("589101034", "🎉 API " + infoApi.ReportId + " đồng bộ thủ công thành công! [SyncDataFromApi][Manual Sync]");
-                await SendTelegramMessage("-1002496745464", "🎉 API " + infoApi.ReportId + " đồng bộ thủ công thành công! [SyncDataFromApi][Manual Sync]");
+                var chatIds = TelegramConfig.GetDefaultChatIds();
+                foreach (var chatId in chatIds)
+                {
+                    await SendTelegramMessage(chatId, "🎉 API " + infoApi.ReportId + " đồng bộ thủ công thành công! [SyncDataFromApi][Manual Sync]");
+                }
 
                 if (obj.Error)
                     AddLog("Lấy dữ liệu từ api (" + infoApi.HrefApi + ") lỗi: " + obj.Title);
@@ -160,7 +168,11 @@ namespace WebApp.Controllers
             try
             {
                 var user = Session["USER_SESSION"] as UserLogin;
-                bool isAdmin = user != null && user.IsAdmin;
+                if (user == null)
+                {
+                    return Json(new { success = false, message = "Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại." });
+                }
+                bool isAdmin = user.IsAdmin;
 
                 var scheduler = JobScheduler.Scheduler;
                 bool isRunning = scheduler != null && scheduler.IsStarted && !scheduler.IsShutdown && !scheduler.InStandbyMode;
@@ -334,13 +346,19 @@ namespace WebApp.Controllers
         }
 
         /// <summary>
-        /// Kích hoạt chạy ngay trong luồng ngầm cho 1 API
+        /// Kích hoạt chạy ngay trong luồng ngầm cho 1 API (Chỉ Admin)
         /// </summary>
         [HttpPost]
         public async Task<JsonResult> TriggerJobNow(string reportId, string apiCode = "")
         {
             try
             {
+                var user = Session["USER_SESSION"] as UserLogin;
+                if (user == null || !user.IsAdmin)
+                {
+                    return Json(new { success = false, message = "Bạn không có quyền quản trị để kích hoạt tiến trình." });
+                }
+
                 string targetKey = !string.IsNullOrEmpty(apiCode) ? apiCode : reportId;
                 if (string.IsNullOrEmpty(targetKey))
                 {
@@ -399,9 +417,13 @@ namespace WebApp.Controllers
         #region Helpers
         public static async Task SendTelegramMessage(string chatId, string message)
         {
-            string botToken = "7553997923:AAFBabzEfRLdluri42vy3VixZwrLfv2BHPs";
-            string url = $"https://api.telegram.org/bot{botToken}/sendMessage";
+            if (!TelegramConfig.TryGetBotToken(out string botToken))
+            {
+                LogManager.GetLogger(typeof(SyncDataController)).Warn("SendTelegramMessage: TelegramBotToken chưa cấu hình, bỏ qua gửi.");
+                return;
+            }
 
+            string url = $"https://api.telegram.org/bot{botToken}/sendMessage";
             try
             {
                 using (var client = new HttpClient())
@@ -411,14 +433,13 @@ namespace WebApp.Controllers
                         { "chat_id", chatId },
                         { "text", message }
                     };
-
                     var content = new FormUrlEncodedContent(parameters);
-                    HttpResponseMessage response = await client.PostAsync(url, content);
+                    await client.PostAsync(url, content);
                 }
             }
             catch (Exception ex)
             {
-                log.Error("SendTelegramMessage Error: " + ex.Message);
+                LogManager.GetLogger(typeof(SyncDataController)).Error("SendTelegramMessage Error: " + ex.Message);
             }
         }
 

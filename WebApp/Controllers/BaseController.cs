@@ -65,13 +65,18 @@ namespace WebApp.Controllers
                                 UserName = user.UserName,
                                 UserID = user.ID,
                                 Name = user.Name,
-                                UserGroup = user.GroupID
+                                UserGroup = user.GroupID,
+                                IsAdmin = user.IsAdmin,
+                                GroupId = user.GroupID,
+                                CityCodes = user.CityCodes,
+                                MaDuAn = user.MaDuAn
                             };
                             var listPermission = _userDA.GetListCredentials(userName);
                             var menus = _pageMenuDA.GetMenuByUser((int)user.ID);
                             Session.Add("CEDENTIALS_SESSION", listPermission);
                             Session.Add("Menus", menus);
                             Session.Add("USER_SESSION", userSession);
+                            session = userSession;
                         }
                         writeLogUserLogin(session, filterContext);
                     }
@@ -114,8 +119,12 @@ namespace WebApp.Controllers
             Controller controller = filterContext.Controller as Controller;
             string controllerName = controller.RouteData.Values["controller"].ToString();
             string actionName = controller.RouteData.Values["action"].ToString();
+            // TODO (DAS-01): Khi siết menu-check ra ngoài controller User, phải lập allowlist đầy đủ
+            // để tránh chặn nhầm các controller đang hoạt động (CD45, báo cáo, AJAX endpoints):
+            // Allowlist miễn trừ: Home, Login, ErrorPage, Notification, BaseNoRole, SystemMonitor,
+            // SyncData (AJAX), các endpoint cá nhân, và toàn bộ action GetData/Download/Export.
             // Bỏ qua và cho phép truy cập các Actions cập nhật thông tin của tài khoản cá nhân
-            if (controllerName.Equals("User", StringComparison.OrdinalIgnoreCase) && 
+            if (controllerName.Equals("User", StringComparison.OrdinalIgnoreCase) &&
                 !Constants.ActionsAllowAcess.Any(s => s.Equals(actionName, StringComparison.OrdinalIgnoreCase)))
             {
                 var data = pageMenu != null 
@@ -297,7 +306,7 @@ namespace WebApp.Controllers
         /// <summary>
         /// Lấy thông tin phiên đăng nhập an toàn, tương thích cả môi trường Web và Unit Test / Background thread.
         /// </summary>
-        protected UserLogin GetCurrentUserSession()
+        protected virtual UserLogin GetCurrentUserSession()
         {
             try
             {
@@ -364,7 +373,7 @@ namespace WebApp.Controllers
             }
             catch
             {
-                return true;
+                return false;
             }
         }
 
