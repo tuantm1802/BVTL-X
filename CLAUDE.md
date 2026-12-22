@@ -1,3 +1,5 @@
+@AGENTS.md
+
 # BVTL-X Project Instructions
 
 ## Quick Reference
