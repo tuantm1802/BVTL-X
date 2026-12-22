@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Net.Http;
 using System.Threading.Tasks;
 
@@ -7,8 +7,7 @@ public class TelegramNotifier
     private readonly string _botToken;
     private readonly string _chatId;
 
-    // Constructor cho phép truyền giá trị tùy chỉnh
-    public TelegramNotifier(string botToken = "7553997923:AAFBabzEfRLdluri42vy3VixZwrLfv2BHPs", string chatId = "589101034")
+    public TelegramNotifier(string botToken = null, string chatId = null)
     {
         _botToken = botToken;
         _chatId = chatId;
@@ -16,6 +15,12 @@ public class TelegramNotifier
 
     public async Task SendMessageAsync(string message)
     {
+        if (string.IsNullOrWhiteSpace(_botToken) || string.IsNullOrWhiteSpace(_chatId))
+        {
+            Console.WriteLine("[TelegramNotifier] BotToken hoặc ChatId chưa được cấu hình. Bỏ qua gửi.");
+            return;
+        }
+
         using (HttpClient client = new HttpClient())
         {
             string url = $"https://api.telegram.org/bot{_botToken}/sendMessage?chat_id={_chatId}&text={Uri.EscapeDataString(message)}";
@@ -26,7 +31,7 @@ public class TelegramNotifier
                 if (!response.IsSuccessStatusCode)
                 {
                     string errorMessage = await response.Content.ReadAsStringAsync();
-                    throw new Exception($"Telegram API error: {response.StatusCode} - {errorMessage}");
+                    Console.Error.WriteLine($"Telegram API error: {response.StatusCode} - {errorMessage}");
                 }
             }
             catch (Exception ex)

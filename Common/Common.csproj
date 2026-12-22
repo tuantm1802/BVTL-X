@@ -111,6 +111,7 @@
     <Compile Include="Common\LoginGuard.cs" />
     <Compile Include="Common\ExportExcel.cs" />
     <Compile Include="Common\HasCredentialAttribute.cs" />
+    <Compile Include="Common\TelegramConfig.cs" />
     <Compile Include="Common\HelperFileAttachment.cs" />
     <Compile Include="ICommon\IApiBase.cs" />
     <Compile Include="ICommon\IclsEncrypt.cs" />

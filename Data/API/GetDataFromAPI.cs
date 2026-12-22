@@ -112,25 +112,26 @@ namespace Data.API
 
         public static async Task SendTelegramMessage(string chatId, string message)
         {
-            string botToken = "7553997923:AAFBabzEfRLdluri42vy3VixZwrLfv2BHPs";
+            if (!Common.Common.TelegramConfig.TryGetBotToken(out string botToken))
+                return;
+
             string url = $"https://api.telegram.org/bot{botToken}/sendMessage";
-
-            using (var client = new HttpClient())
+            try
             {
-                var parameters = new Dictionary<string, string>
-        {
-            { "chat_id", chatId },
-            { "text", message }
-        };
-
-                var content = new FormUrlEncodedContent(parameters);
-                HttpResponseMessage response = await client.PostAsync(url, content).ConfigureAwait(false);
-
-                if (!response.IsSuccessStatusCode)
+                using (var client = new HttpClient())
                 {
-                    string error = await response.Content.ReadAsStringAsync();
-                    throw new Exception($"Error sending Telegram message: {error}");
+                    var parameters = new Dictionary<string, string>
+                    {
+                        { "chat_id", chatId },
+                        { "text", message }
+                    };
+                    var content = new FormUrlEncodedContent(parameters);
+                    await client.PostAsync(url, content).ConfigureAwait(false);
                 }
+            }
+            catch (Exception ex)
+            {
+                LogManager.GetLogger(typeof(GetDataFromAPI)).Warn("SendTelegramMessage: " + ex.Message);
             }
         }
 
