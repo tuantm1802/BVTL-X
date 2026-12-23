@@ -1,6 +1,8 @@
 using Data;
 using Data.Admin;
+using Data.MultiProject;
 using Model.ModelExtend;
+using Model.ModelExtend.MultiProject;
 using Newtonsoft.Json;
 
 using System;
@@ -425,6 +427,105 @@ namespace WebApp.Controllers
                 return "__NO_ACCESS__";
 
             return string.Join(",", validCodes);
+        }
+
+        /// <summary>
+        /// Lấy mã dự án hiện tại: Session → dự án Active đầu tiên của user.
+        /// Trả null trong môi trường Unit Test (HttpContext == null).
+        /// </summary>
+        protected virtual string GetCurrentProjectCode()
+        {
+            try
+            {
+                if (System.Web.HttpContext.Current == null && (ControllerContext == null || ControllerContext.HttpContext == null || ControllerContext.HttpContext.Session == null))
+                    return null;
+
+                var fromSession = Session?["CURRENT_PROJECT_CODE"] as string;
+                if (!string.IsNullOrWhiteSpace(fromSession)) return fromSession.Trim();
+
+                var user = GetCurrentUserSession();
+                if (user == null) return null;
+                var svc = new ProjectAccessService();
+                var accessible = svc.GetUserAccessibleProjects(user);
+                // Prefer Active/ExpiringSoon first so we don't hand back an Archived/Expired project by default
+                var preferred = accessible.Find(a =>
+                    a.CanAccess &&
+                    (string.Equals(a.Validity != null ? a.Validity.EffectiveLifecycleStatus : null,
+                         Model.ModelExtend.MultiProject.LifecycleStatus.Active, StringComparison.OrdinalIgnoreCase)
+                     || string.Equals(a.Validity != null ? a.Validity.EffectiveLifecycleStatus : null,
+                         Model.ModelExtend.MultiProject.LifecycleStatus.ExpiringSoon, StringComparison.OrdinalIgnoreCase)));
+                if (preferred != null) return preferred.MaDuAn;
+                var anyAccess = accessible.Find(a => a.CanAccess);
+                return anyAccess != null ? anyAccess.MaDuAn : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Lọc mã dự án theo phân quyền (Fail-Closed).
+        /// Admin: trả requested (hoặc null); Non-admin: chỉ nhận mã thuộc quyền, không hợp lệ → "__NO_ACCESS__".
+        /// </summary>
+        protected string ScopeProjectCodeFilter(string requestedProjectCode)
+        {
+            try
+            {
+                if (System.Web.HttpContext.Current == null && (ControllerContext == null || ControllerContext.HttpContext == null || ControllerContext.HttpContext.Session == null))
+                    return requestedProjectCode; // test fallback: pass through
+
+                if (IsCurrentUserAdmin())
+                    return string.IsNullOrWhiteSpace(requestedProjectCode) ? null : requestedProjectCode.Trim();
+
+                var user = GetCurrentUserSession();
+                if (user == null) return "__NO_ACCESS__";
+
+                if (string.IsNullOrWhiteSpace(requestedProjectCode))
+                    return "__NO_ACCESS__";
+
+                var svc = new ProjectAccessService();
+                var accessible = svc.GetUserAccessibleProjects(user);
+                // Only codes where the user genuinely has access (CanAccess=true)
+                var accessibleCodes = new HashSet<string>(
+                    System.Linq.Enumerable.Where(
+                        System.Linq.Enumerable.Select(
+                            System.Linq.Enumerable.Where(accessible, a => a.CanAccess),
+                            a => a.MaDuAn),
+                        c => !string.IsNullOrEmpty(c)),
+                    StringComparer.OrdinalIgnoreCase);
+
+                return accessibleCodes.Contains(requestedProjectCode.Trim())
+                    ? requestedProjectCode.Trim()
+                    : "__NO_ACCESS__";
+            }
+            catch
+            {
+                return "__NO_ACCESS__";
+            }
+        }
+
+        /// <summary>
+        /// Tiện ích lấy trạng thái hiệu lực dự án.
+        /// </summary>
+        protected ProjectValidityResult GetProjectValidity(string maDuAn)
+        {
+            try
+            {
+                var user = GetCurrentUserSession();
+                bool isAdmin = user != null && user.IsAdmin;
+                var svc = new ProjectValidityService();
+                return svc.GetValidity(maDuAn, isAdmin);
+            }
+            catch
+            {
+                return new ProjectValidityResult
+                {
+                    MaDuAn = maDuAn,
+                    CanRead = false, CanWrite = false, CanSync = false,
+                    IsReadOnly = true, Reason = "ERROR"
+                };
+            }
         }
     }
 }

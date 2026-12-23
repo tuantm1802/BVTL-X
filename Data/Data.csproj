@@ -152,6 +152,12 @@
     <Compile Include="InterfaceDA\API\IGetDataFromAPI.cs" />
     <Compile Include="InterfaceDA\API\IInsertDataDA.cs" />
     <Compile Include="InterfaceDA\API\ISyncDataFromApi_SaveToDB.cs" />
+    <Compile Include="InterfaceDA\MultiProject\IProjectRepository.cs" />
+    <Compile Include="InterfaceDA\MultiProject\IProjectValidityService.cs" />
+    <Compile Include="InterfaceDA\MultiProject\IProjectAccessService.cs" />
+    <Compile Include="MultiProject\ProjectRepository.cs" />
+    <Compile Include="MultiProject\ProjectValidityService.cs" />
+    <Compile Include="MultiProject\ProjectAccessService.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
