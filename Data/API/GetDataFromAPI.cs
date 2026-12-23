@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using Common.Common;
 using Common.ICommon;
 using Data.InterfaceDA;
@@ -10,6 +10,7 @@ using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
@@ -28,13 +29,14 @@ namespace Data.API
         /// <param name="url"></param>
         /// <param name="token"></param>
         /// <param name="reportId"></param>
+        /// <param name="rawOrLabel"></param>
         /// <returns></returns>
-        public async Task<List<T>> PostDataFromApiReturnList<T>(string url, string token, string reportId)      {
+        public async Task<List<T>> PostDataFromApiReturnList<T>(string url, string token, string reportId, string rawOrLabel)      {
             var result = new List<T>();
             try
             {
                 log.Info("****************************Bắt đầu lấy dữ liệu  api " + url + ", report id: " + reportId + " ********************************");
-                HttpResponseMessage response = await _apiBase.PostJsonAsyncRaw(url, token, reportId);
+                HttpResponseMessage response = await _apiBase.PostJsonAsyncRaw(url, token, reportId, rawOrLabel);
                 log.Info("****************************###GetDataFromAPI:::PostDataFromApiReturnList:::response.StatusCode= " + response.StatusCode + "###***************************");
                 if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
                 {
@@ -42,7 +44,8 @@ namespace Data.API
                 }
                 else
                 {
-                    string responseString = JsonConvert.DeserializeObject(response.Content.ReadAsStringAsync().Result).ToString();
+                    string contentString = await response.Content.ReadAsStringAsync();
+                    string responseString = JsonConvert.DeserializeObject(contentString).ToString();
                     if (response.StatusCode == System.Net.HttpStatusCode.OK || response.StatusCode == System.Net.HttpStatusCode.Created)
                     {
                         result = JsonConvert.DeserializeObject<List<T>>(responseString);
@@ -68,13 +71,13 @@ namespace Data.API
         /// <param name="token"></param>
         /// <param name="reportId"></param>
         /// <returns></returns>
-        public async Task<string> PostDataFromApiReturnString(string url, string token, string reportId)
+        public async Task<string> PostDataFromApiReturnString(string url, string token, string reportId, string rawOrLabel)
         {
             var result ="";
             try
             {
                 log.Info("****************************Bắt đầu lấy dữ liệu  api " + url + ", report id: " + reportId + " ********************************");
-                HttpResponseMessage response = await _apiBase.PostJsonAsyncRaw(url, token, reportId);
+                HttpResponseMessage response = await _apiBase.PostJsonAsyncRaw(url, token, reportId, rawOrLabel);
 
                 log.Info("****************************###GetDataFromAPI:::PostDataFromApiReturnString:::response.StatusCode= " + response.StatusCode + "|report id= " + reportId + "###***************************");
                 if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
@@ -83,10 +86,15 @@ namespace Data.API
                 }
                 else
                 {
-                    string responseString = JsonConvert.DeserializeObject(response.Content.ReadAsStringAsync().Result).ToString();
+                    string contentString = await response.Content.ReadAsStringAsync();
+                    string responseString = JsonConvert.DeserializeObject(contentString).ToString();
                     if (response.StatusCode == System.Net.HttpStatusCode.OK || response.StatusCode == System.Net.HttpStatusCode.Created)
                     {
                         result = responseString;
+                        //System.Net.ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 ;
+
+                        //await SendTelegramMessage("589101034", "🎉 API:"+ reportId+ " đồng bộ OK! [GetDataFromAPI::PostDataFromApiReturnString]").ConfigureAwait(false);
+
                     }
                 }
             }
@@ -102,9 +110,33 @@ namespace Data.API
             return result;
         }
 
+        public static async Task SendTelegramMessage(string chatId, string message)
+        {
+            if (!Common.Common.TelegramConfig.TryGetBotToken(out string botToken))
+                return;
+
+            string url = $"https://api.telegram.org/bot{botToken}/sendMessage";
+            try
+            {
+                using (var client = new HttpClient())
+                {
+                    var parameters = new Dictionary<string, string>
+                    {
+                        { "chat_id", chatId },
+                        { "text", message }
+                    };
+                    var content = new FormUrlEncodedContent(parameters);
+                    await client.PostAsync(url, content).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex)
+            {
+                LogManager.GetLogger(typeof(GetDataFromAPI)).Warn("SendTelegramMessage: " + ex.Message);
+            }
+        }
 
         #region Call api tạo các file báo cáo
-        
+
         /// <summary>
         /// Gọi api tạo danh sách file báo cáo
         /// </summary>
@@ -124,7 +156,8 @@ namespace Data.API
                 }
                 else
                 {
-                    string responseString = JsonConvert.DeserializeObject(response.Content.ReadAsStringAsync().Result).ToString();
+                    string contentString = await response.Content.ReadAsStringAsync();
+                    string responseString = JsonConvert.DeserializeObject(contentString).ToString();
                     if (response.StatusCode == System.Net.HttpStatusCode.OK || response.StatusCode == System.Net.HttpStatusCode.Created)
                     {
                         result = JsonConvert.DeserializeObject<List<UserSendReportModel>>(responseString); 

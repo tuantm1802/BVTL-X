@@ -14,6 +14,24 @@
 
     if (menus != null && menus.Count > 0)
     {
+        var hiddenReportUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "/BaoCaoTuan/Index",
+            "/BaoCaoThangCH07/Index",
+            "/BaoCaoQuyCH07/Index",
+            "/BaoCao6ThangCH07/Index",
+            "/BaoCaoNamCH07/Index",
+            "/BaoCaoCD43/BaoCaoQuy",
+            "/BaoCaoCD43/BaoCaoNam",
+            "/BaoCaoCD43/BaoCaoHoatDongNhom",
+            "/BaoCaoCD43/BaoCaoHoatDong",
+            "/KetQuaSangLoc/BaoCaoSangLoc",
+            "/KhachHang/Index",
+            "/KhoVatPham/Index",
+            "/KhoVatPham/BaoCaoTonKho"
+        };
+        menus = menus.Where(x => x.IS_ACTIVE != false && (string.IsNullOrEmpty(x.HREF_URL) || !hiddenReportUrls.Contains(x.HREF_URL))).ToList();
+
         menuLevel1 = menus.Where(x => x.PARENT_PAGE_ID == null || x.PARENT_PAGE_ID == 0).OrderBy(x => x.ORDER_BY).ToList();
 
         if (menuLevel1 != null && menuLevel1.Count > 0)
@@ -62,6 +80,14 @@
     <!-- Divider -->
     <hr class="sidebar-divider my-0">
 
+    <!-- Nav Item - Dashboard -->
+    <li class="nav-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/home") || HttpContext.Current.Request.Url.AbsolutePath == "/" ? "active" : "")">
+        <a class="nav-link" href="/Home/Index">
+            <i class="fas fa-fw fa-tachometer-alt"></i>
+            <span>Dashboard</span>
+        </a>
+    </li>
+
     @if (menuLevel1 != null && menuLevel1.Count > 0)
     {
         // lấy id menu đang active
@@ -83,23 +109,34 @@
 
                 var menuChikd2 = menuLevel2.Where(x => x.PARENT_PAGE_ID != null && x.PARENT_PAGE_ID == itemM1.ID).ToList();
                 var tenDuAns = menuChikd2.Where(x => !string.IsNullOrEmpty(x.TITLE_GROUP_MENU)).Select(x => x.TITLE_GROUP_MENU).Distinct().ToList();
-                <li class="nav-item">
-                    <a class="nav-link collapsed" href="@itemM1.HREF_URL" data-toggle="collapse" data-target="#collapseTwo@(itemM1.ID)"
-                       aria-expanded="true" aria-controls="collapseTwo@(itemM1.ID)">
+                bool isParentActive = menuChikd2.Any(x => !string.IsNullOrEmpty(x.HREF_URL) && x.HREF_URL != "/" && url.IndexOf(x.HREF_URL, StringComparison.OrdinalIgnoreCase) >= 0);
+                <li class="nav-item @(isParentActive ? "active" : "")">
+                    <a class="nav-link @(isParentActive ? "" : "collapsed")" href="@itemM1.HREF_URL" data-bs-toggle="collapse" data-bs-target="#collapseTwo@(itemM1.ID)"
+                       aria-expanded="@(isParentActive ? "true" : "false")" aria-controls="collapseTwo@(itemM1.ID)">
                         <i class="fas fa-fw fa-cog"></i>
                         <span>@itemM1.NAME</span>
                     </a>
-                    <div id="collapseTwo@(itemM1.ID)" class="collapse" aria-labelledby="headingTwo@(itemM1.ID)" data-parent="#accordionSidebar">
+                    <div id="collapseTwo@(itemM1.ID)" class="collapse @(isParentActive ? "show" : "")" aria-labelledby="headingTwo@(itemM1.ID)" data-bs-parent="#accordionSidebar">
                         <div class="bg-white py-2 collapse-inner rounded">
                             @if (tenDuAns != null && tenDuAns.Count > 0)
                             {
                                 foreach (var tenDuAn in tenDuAns)
                                 {
                                     <h6 class="collapse-header">@tenDuAn:</h6>
-                                    //foreach (var itemM2 in menuChikd2.Where(x=>x.TEN_DU_AN == tenDuAn))
                                     foreach (var itemM2 in menuChikd2.Where(x=>x.TITLE_GROUP_MENU == tenDuAn))
                                     {
-                                        <a class="collapse-item" href="@itemM2.HREF_URL">@itemM2.NAME</a>
+                                        bool isChildActive = !string.IsNullOrEmpty(itemM2.HREF_URL) && itemM2.HREF_URL != "/" && url.IndexOf(itemM2.HREF_URL, StringComparison.OrdinalIgnoreCase) >= 0;
+                                        <a class="collapse-item @(isChildActive ? "active font-weight-bold" : "")" href="@itemM2.HREF_URL">@itemM2.NAME</a>
+                                    }
+                                }
+                                var itemsNoGroup = menuChikd2.Where(x => string.IsNullOrEmpty(x.TITLE_GROUP_MENU)).ToList();
+                                if (itemsNoGroup.Count > 0)
+                                {
+                                    <h6 class="collapse-header">Chung:</h6>
+                                    foreach (var itemM2 in itemsNoGroup)
+                                    {
+                                        bool isChildActive = !string.IsNullOrEmpty(itemM2.HREF_URL) && itemM2.HREF_URL != "/" && url.IndexOf(itemM2.HREF_URL, StringComparison.OrdinalIgnoreCase) >= 0;
+                                        <a class="collapse-item @(isChildActive ? "active font-weight-bold" : "")" href="@itemM2.HREF_URL">@itemM2.NAME</a>
                                     }
                                 }
                             }
@@ -107,7 +144,8 @@
                             {
                                 foreach (var itemM2 in menuChikd2)
                                 {
-                                    <a class="collapse-item" href="@itemM2.HREF_URL">@itemM2.NAME</a>
+                                    bool isChildActive = !string.IsNullOrEmpty(itemM2.HREF_URL) && itemM2.HREF_URL != "/" && url.IndexOf(itemM2.HREF_URL, StringComparison.OrdinalIgnoreCase) >= 0;
+                                    <a class="collapse-item @(isChildActive ? "active font-weight-bold" : "")" href="@itemM2.HREF_URL">@itemM2.NAME</a>
                                 }
                             }
 
@@ -126,6 +164,37 @@
                 </li>
             }
         }
+    }
+
+    @if (userSession != null && userSession.IsAdmin)
+    {
+        <!-- Divider -->
+        <hr class="sidebar-divider">
+        <div class="sidebar-heading" style="color: rgba(255,255,255,0.7); font-size: 0.75rem; text-transform: uppercase; padding: 0 1rem; font-weight: 700;">
+            Giám sát Hệ thống
+        </div>
+        <li class="nav-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/systemmonitor") || HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/dataquality") ? "active" : "")">
+            <a class="nav-link @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/systemmonitor") || HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/dataquality") ? "" : "collapsed")" href="#" data-bs-toggle="collapse" data-bs-target="#collapseSystemMonitor" aria-expanded="true" aria-controls="collapseSystemMonitor">
+                <i class="fas fa-fw fa-chart-line"></i>
+                <span>Giám sát & Thống kê</span>
+            </a>
+            <div id="collapseSystemMonitor" class="collapse @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/systemmonitor") || HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/dataquality") ? "show" : "")" data-bs-parent="#accordionSidebar">
+                <div class="bg-white py-2 collapse-inner rounded">
+                    <h6 class="collapse-header">Giám sát Truy cập:</h6>
+                    <a class="collapse-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/systemmonitor/useraccess") ? "active" : "")" href="/SystemMonitor/UserAccess">
+                        <i class="fas fa-users-cog me-1"></i> Truy cập & Online
+                    </a>
+                    <h6 class="collapse-header">Phân tích Khai thác:</h6>
+                    <a class="collapse-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/systemmonitor/featureusage") ? "active" : "")" href="/SystemMonitor/FeatureUsage">
+                        <i class="fas fa-chart-pie me-1"></i> Thống kê Chức năng
+                    </a>
+                    <h6 class="collapse-header">Chất lượng Dữ liệu:</h6>
+                    <a class="collapse-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/dataquality") ? "active" : "")" href="/DataQuality/Index">
+                        <i class="fas fa-database me-1"></i> Chuẩn hóa & Cảnh báo
+                    </a>
+                </div>
+            </div>
+        </li>
     }
 
     <!-- Divider -->

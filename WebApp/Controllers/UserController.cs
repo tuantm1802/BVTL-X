@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using Data.Admin;
 using Model.Model;
 using Model.ModelExtend;
@@ -19,14 +19,32 @@ namespace WebApp.Controllers
 {
     public class UserController : BaseController
     {
-        IUserDA _userDA = new UserDA();
-        ICityDA _CityDA = new CityDA();
-        IDuAnDA _DuAnDA = new DuAnDA();
-        IBVTL_NHOM_TBHDA _BVTL_NHOM_TBHDA = new BVTL_NHOM_TBHDA();
-        IRoleDA _RoleDA = new RoleDA();
-        ISysLogDA _sysLogDA = new SysLogDA();
+        readonly IUserDA _userDA;
+        readonly ICityDA _CityDA;
+        readonly IDuAnDA _DuAnDA;
+        readonly IBVTL_NHOM_TBHDA _BVTL_NHOM_TBHDA;
+        readonly IRoleDA _RoleDA;
+        readonly ISysLogDA _sysLogDA;
+        readonly ISysParameterDA _sysParameterDA;
         BaseController _helperController = new BaseController();
-        ISysParameterDA _sysParameterDA = new SysParameterDA();
+
+        public UserController(
+            IUserDA userDA = null,
+            ICityDA cityDA = null,
+            IDuAnDA duAnDA = null,
+            IBVTL_NHOM_TBHDA bvtlNhomTbhDA = null,
+            IRoleDA roleDA = null,
+            ISysLogDA sysLogDA = null,
+            ISysParameterDA sysParameterDA = null)
+        {
+            _userDA = userDA ?? new UserDA();
+            _CityDA = cityDA ?? new CityDA();
+            _DuAnDA = duAnDA ?? new DuAnDA();
+            _BVTL_NHOM_TBHDA = bvtlNhomTbhDA ?? new BVTL_NHOM_TBHDA();
+            _RoleDA = roleDA ?? new RoleDA();
+            _sysLogDA = sysLogDA ?? new SysLogDA();
+            _sysParameterDA = sysParameterDA ?? new SysParameterDA();
+        }
         // GET: User
         [HasCredential(ControllerName = "User")]
         public ActionResult Index()
@@ -81,9 +99,31 @@ namespace WebApp.Controllers
                 if (data != null && data.Count > 0)
                     totalItems = data.FirstOrDefault().TotalRow;
 
+                int systemTotalUsers = 0;
+                int systemActiveUsers = 0;
+                int systemInactiveUsers = 0;
+                int systemDeletedUsers = 0;
+                using (var dbContext = new BVTL_REPORTINGEntities())
+                {
+                    var baseQuery = dbContext.BVTL_QT_NGUOI_DUNG.Where(x => (x.IsAdmin == null || x.IsAdmin == false) && (x.IsActive == null || x.IsActive == true));
+                    systemTotalUsers = baseQuery.Count();
+                    systemActiveUsers = baseQuery.Count(x => x.Status == true);
+                    systemInactiveUsers = systemTotalUsers - systemActiveUsers;
+                    systemDeletedUsers = dbContext.BVTL_QT_NGUOI_DUNG.Count(x => (x.IsAdmin == null || x.IsAdmin == false) && x.IsActive == false);
+                }
+
                 AddLog("Lấy dữ liệu theo trang bảng Người dùng( keyword: " + modelSearch.KeyWord + ", page: " + modelSearch.currentPage + ") thành công.");
 
-                return Json(new { data = data, totalItems = totalItems, Error = false, Title = "Lấy dữ liệu thành công." }); ;
+                return Json(new { 
+                    data = data, 
+                    totalItems = totalItems, 
+                    systemTotalUsers = systemTotalUsers,
+                    systemActiveUsers = systemActiveUsers,
+                    systemInactiveUsers = systemInactiveUsers,
+                    systemDeletedUsers = systemDeletedUsers,
+                    Error = false, 
+                    Title = "Lấy dữ liệu thành công." 
+                });
             }
             catch (Exception ex)
             {
@@ -116,32 +156,57 @@ namespace WebApp.Controllers
                 var dataTestGroup = _BVTL_NHOM_TBHDA.GetAll().Select(x => new
                 {
                     Id = x.manhom_tbh,
-                    Name = x.tennhom_tbh
+                    Name = x.tennhom_tbh,
+                    CityCode = x.city_code
                 })
                 .OrderBy(x => x.Name).ToList();
 
                 dataTestGroup.Add(new
                 {
                     Id = "ALL",
-                    Name = "Tất cả"
+                    Name = "Tất cả",
+                    CityCode = ""
                 });
 
                 // Lấy danh sách tỉnh
                 var citys = _CityDA.GetAll().Select(x => new { Code = x.Code, Name = x.Name }).ToList();
 
-                // Lấy danh sách du an
-                var duAns = _DuAnDA.GetAll().Select(x => new { Code = x.maduan, Name = x.tenduan }).ToList();
-                duAns.Add(new
+                // Lấy danh sách du an (Chỉ active CD45, disable các dự án khác, bỏ ALL)
+                var duAns = _DuAnDA.GetAll()
+                    .Select(x => new
+                    {
+                        Code = x.maduan,
+                        Name = x.tenduan + (x.IsActive == false ? " (Đã dừng)" : ""),
+                        Disabled = (x.IsActive == false),
+                        IsActive = (x.IsActive != false)
+                    })
+                    .OrderByDescending(x => x.IsActive)
+                    .ThenBy(x => x.Code)
+                    .ToList();
+
+                int systemTotalUsers = 0;
+                int systemActiveUsers = 0;
+                int systemInactiveUsers = 0;
+                int systemDeletedUsers = 0;
+                using (var dbContext = new BVTL_REPORTINGEntities())
                 {
-                    Code = "ALL",
-                    Name = "Tất cả"
-                });
+                    var baseQuery = dbContext.BVTL_QT_NGUOI_DUNG.Where(x => (x.IsAdmin == null || x.IsAdmin == false) && (x.IsActive == null || x.IsActive == true));
+                    systemTotalUsers = baseQuery.Count();
+                    systemActiveUsers = baseQuery.Count(x => x.Status == true);
+                    systemInactiveUsers = systemTotalUsers - systemActiveUsers;
+                    systemDeletedUsers = dbContext.BVTL_QT_NGUOI_DUNG.Count(x => (x.IsAdmin == null || x.IsAdmin == false) && x.IsActive == false);
+                }
+
                 return Json(new
                 {
                     DataRoles = dataRole,
                     DataTestGroup = dataTestGroup,
                     Citys = citys,
                     DuAns = duAns,
+                    systemTotalUsers = systemTotalUsers,
+                    systemActiveUsers = systemActiveUsers,
+                    systemInactiveUsers = systemInactiveUsers,
+                    systemDeletedUsers = systemDeletedUsers,
                     Error = false,
                     Title = "Lấy dữ liệu thành công."
                 });
@@ -155,7 +220,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
-        public object GetItemByID(int Id)
+        public JsonResult GetItemByID(int Id)
         {
             try
             {
@@ -177,24 +242,26 @@ namespace WebApp.Controllers
                 if (testGroupIds == null)
                     testGroupIds = new List<string>();
 
-                var duAns = _DuAnDA.GetAll().Select(x => new { Code = x.maduan, Name = x.tenduan }).ToList();
-
                 var maDuAns = new List<string>();
                 if (!string.IsNullOrEmpty(data.MaDuAn))
-                    maDuAns = data.MaDuAn.Split(',').ToList();
-
-                if (duAns.Count == maDuAns.Count)
-                    maDuAns = new List<string>() { "ALL" };
-
-                if (maDuAns == null)
-                    maDuAns = new List<string>();
+                {
+                    if (data.MaDuAn.Trim().Equals("ALL", StringComparison.OrdinalIgnoreCase))
+                    {
+                        maDuAns = new List<string>() { "CD45" };
+                    }
+                    else
+                    {
+                        maDuAns = data.MaDuAn.Split(',').Select(x => x.Trim()).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
+                    }
+                }
 
                 var cityCodes = new List<string>();
                 if (!string.IsNullOrEmpty(data.CityCodes))
                     cityCodes = data.CityCodes.Split(',').ToList();
 
                 AddLog("Lấy dữ liệu theo ID bảng Người dùng( ID: " + Id + ") thành công.");
-                return Json(new { Error = false, Title = "Lấy dữ liệu thành công.", data = data, TestGroupId = testGroupIds, CityCodes = cityCodes, MaDuAns = maDuAns });
+                //return Json(new { Error = false, Title = "Lấy dữ liệu thành công.", data = data, TestGroupId = testGroupIds, CityCodes = cityCodes, MaDuAns = maDuAns });
+                return Json(new { Error = false, Title = "Lấy dữ liệu thành công.", data = data, TestGroupId = testGroupIds, CityCodes = cityCodes, MaDuAns = maDuAns }, JsonRequestBehavior.AllowGet);
             }
             catch (Exception ex)
             {
@@ -309,6 +376,20 @@ namespace WebApp.Controllers
             obj.Error = false;
             try
             {
+                if (user == null || string.IsNullOrWhiteSpace(user.Name))
+                {
+                    obj.Error = true;
+                    obj.Title = "Vui lòng nhập Họ và tên.";
+                    return Json(obj);
+                }
+
+                if (string.IsNullOrWhiteSpace(user.UserName))
+                {
+                    obj.Error = true;
+                    obj.Title = "Vui lòng nhập Tên đăng nhập.";
+                    return Json(obj);
+                }
+
                 var checkTrungUser = _userDA.GetItemByUserName(user.UserName);
                 if (checkTrungUser == null || checkTrungUser.ID == 0)
                 {
@@ -338,16 +419,37 @@ namespace WebApp.Controllers
                         }
                     }
 
-                    if (user.MaDuAn == "ALL")
+                    if (string.IsNullOrWhiteSpace(user.MaDuAn) || user.MaDuAn.Trim().Equals("ALL", StringComparison.OrdinalIgnoreCase))
                     {
-                        var duAns = _DuAnDA.GetAll().Select(x => new { Code = x.maduan, Name = x.tenduan }).ToList();
-                        user.MaDuAn = string.Join(",", duAns.Select(x => x.Code));
+                        user.MaDuAn = "CD45";
                     }
 
+                    // Thu thập danh sách tỉnh quản lý: từ form + tự động bổ sung từ nhóm CBO được gán (nếu có)
+                    var finalCityCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     if (cityCodes != null && cityCodes.Count > 0)
-                        user.CityCodes = string.Join(",", cityCodes);
+                    {
+                        foreach (var c in cityCodes)
+                        {
+                            if (!string.IsNullOrWhiteSpace(c))
+                                finalCityCodes.Add(c.Trim());
+                        }
+                    }
+                    if (testGroupMa != null && testGroupMa.Count > 0)
+                    {
+                        var allGroups = _BVTL_NHOM_TBHDA.GetAll();
+                        var matchedGroups = allGroups.Where(x => testGroupMa.Contains(x.manhom_tbh)).ToList();
+                        foreach (var g in matchedGroups)
+                        {
+                            if (!string.IsNullOrWhiteSpace(g.city_code))
+                                finalCityCodes.Add(g.city_code.Trim());
+                        }
+                    }
+
+                    if (finalCityCodes.Count > 0)
+                        user.CityCodes = string.Join(",", finalCityCodes);
                     else
                         user.CityCodes = null;
+
                     obj = _userDA.Add(user, testGroupMa);
                     if (obj.Error)
                     {
@@ -452,6 +554,13 @@ namespace WebApp.Controllers
             obj.Error = false;
             try
             {
+                if (user == null || string.IsNullOrWhiteSpace(user.Name))
+                {
+                    obj.Error = true;
+                    obj.Title = "Vui lòng nhập Họ và tên.";
+                    return Json(obj);
+                }
+
                 if (!string.IsNullOrEmpty(user.Avartar) && !string.IsNullOrEmpty(fileName))
                 {
                     // xóa file cũ
@@ -484,14 +593,34 @@ namespace WebApp.Controllers
                     }
                 }
 
-                if (user.MaDuAn == "ALL")
+                if (string.IsNullOrWhiteSpace(user.MaDuAn) || user.MaDuAn.Trim().Equals("ALL", StringComparison.OrdinalIgnoreCase))
                 {
-                    var duAns = _DuAnDA.GetAll().Select(x => new { Code = x.maduan, Name = x.tenduan }).ToList();
-                    user.MaDuAn = string.Join(",", duAns.Select(x => x.Code));
+                    user.MaDuAn = "CD45";
                 }
 
+                // Thu thập danh sách tỉnh quản lý: từ form + tự động bổ sung từ nhóm CBO được gán (nếu có)
+                var finalCityCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 if (cityCodes != null && cityCodes.Count > 0)
-                    user.CityCodes = string.Join(",", cityCodes);
+                {
+                    foreach (var c in cityCodes)
+                    {
+                        if (!string.IsNullOrWhiteSpace(c))
+                            finalCityCodes.Add(c.Trim());
+                    }
+                }
+                if (testGroupMa != null && testGroupMa.Count > 0)
+                {
+                    var allGroups = _BVTL_NHOM_TBHDA.GetAll();
+                    var matchedGroups = allGroups.Where(x => testGroupMa.Contains(x.manhom_tbh)).ToList();
+                    foreach (var g in matchedGroups)
+                    {
+                        if (!string.IsNullOrWhiteSpace(g.city_code))
+                            finalCityCodes.Add(g.city_code.Trim());
+                    }
+                }
+
+                if (finalCityCodes.Count > 0)
+                    user.CityCodes = string.Join(",", finalCityCodes);
                 else
                     user.CityCodes = null;
 
@@ -588,48 +717,101 @@ namespace WebApp.Controllers
 
 
         [HttpPost]
-        public object Delete(int Id)
+        public JsonResult CheckCanDeleteUser(int id)
         {
-            ObjectMessage obj = new ObjectMessage
-            {
-                Error = false
-            };
             try
             {
-                obj = _userDA.Delete(Id);
-                //if (obj.Error) { }
-                //    AddLog("Xóa dữ liệu bảng Người dùng(ID: " + Id + ") lỗi: " + obj.Title);
-                //else
-                //    AddLog("Xóa dữ liệu bảng Người dùng(ID: " + Id + ") thành công.");
+                var userSession = Session["USER_SESSION"] as UserLogin;
+                long currentUserId = userSession != null ? userSession.UserID : 0;
+                var res = _userDA.CheckCanDeleteUser(id, currentUserId);
+                return Json(res);
+            }
+            catch (Exception ex)
+            {
+                return Json(new ObjectMessage { Error = true, Title = ex.Message });
+            }
+        }
+
+        [HttpPost]
+        public JsonResult DoDeleteUser(int id)
+        {
+            try
+            {
+                var userSession = Session["USER_SESSION"] as UserLogin;
+                long currentUserId = userSession != null ? userSession.UserID : 0;
+                string currentUserName = userSession != null ? userSession.UserName : "System";
+                var res = _userDA.DoDeleteUser(id, currentUserId, currentUserName);
+                return Json(res);
+            }
+            catch (Exception ex)
+            {
+                return Json(new ObjectMessage { Error = true, Title = ex.Message });
+            }
+        }
+
+        [HttpPost]
+        public JsonResult RestoreUser(int id)
+        {
+            try
+            {
+                var userSession = Session["USER_SESSION"] as UserLogin;
+                long currentUserId = userSession != null ? userSession.UserID : 0;
+                string currentUserName = userSession != null ? userSession.UserName : "System";
+                var res = _userDA.RestoreUser(id, currentUserId, currentUserName);
+                return Json(res);
+            }
+            catch (Exception ex)
+            {
+                return Json(new ObjectMessage { Error = true, Title = ex.Message });
+            }
+        }
+
+        [HttpPost]
+        public JsonResult ToggleLockUser(int id, bool isLock)
+        {
+            try
+            {
+                var userSession = Session["USER_SESSION"] as UserLogin;
+                string currentUserName = userSession != null ? userSession.UserName : "System";
+                var res = _userDA.ToggleLockUser(id, isLock, currentUserName);
+                return Json(res);
+            }
+            catch (Exception ex)
+            {
+                return Json(new ObjectMessage { Error = true, Title = ex.Message });
+            }
+        }
+
+        [HttpPost]
+        public object Delete(int Id)
+        {
+            try
+            {
+                var userSession = Session["USER_SESSION"] as UserLogin;
+                long currentUserId = userSession != null ? userSession.UserID : 0;
+                string currentUserName = userSession != null ? userSession.UserName : "System";
+                var obj = _userDA.DoDeleteUser(Id, currentUserId, currentUserName);
                 return Json(obj);
             }
             catch (Exception ex)
             {
-                obj.Error = true;
-                obj.Title = ex.Message.ToString();
-                AddLog("Bỏ hiệu lực Người dùng(ID: " + Id + ") lỗi: " + ex.Message);
-                return Json(obj);
+                return Json(new ObjectMessage { Error = true, Title = ex.Message });
             }
         }
 
         [HttpPost]
         public object ActiveUser(int Id)
         {
-            ObjectMessage obj = new ObjectMessage
-            {
-                Error = false
-            };
             try
             {
-                obj = _userDA.ActiveUser(Id);
+                var userSession = Session["USER_SESSION"] as UserLogin;
+                string currentUserName = userSession != null ? userSession.UserName : "System";
+                var obj = _userDA.ToggleLockUser(Id, false, currentUserName);
                 return Json(obj);
             }
             catch (Exception ex)
             {
-                obj.Error = true;
-                obj.Title = ex.Message.ToString();
-                AddLog("Cập nhật hiệu lực Người dùng(ID: " + Id + ") lỗi: " + ex.Message);
-                return Json(obj);
+                return Json(new ObjectMessage { Error = true, Title = ex.Message });
             }
         }
 

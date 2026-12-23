@@ -1,4 +1,4 @@
-﻿using ClosedXML.Excel;
+using ClosedXML.Excel;
 using Common;
 using Common.Common;
 using Data.Admin;
@@ -19,12 +19,21 @@ namespace WebApp.Controllers
 {
     public class BaoCaoNamVIIVController : BaseController
     {
-        ICityDA _CityDA = new CityDA();
-        IDuAnDA _DuAnDA = new DuAnDA();
-        IBaoCaoTongHopDA _BaoCaoTongHopDA = new BaoCaoTongHopDA();
-        IBVTL_NHOM_TBHDA _BVTL_NHOM_TBHDA = new BVTL_NHOM_TBHDA();
-        ISysLogDA _sysLogDA = new SysLogDA();
+        readonly ICityDA _CityDA;
+        readonly IDuAnDA _DuAnDA;
+        readonly IBaoCaoTongHopDA _BaoCaoTongHopDA;
+        readonly IBVTL_NHOM_TBHDA _BVTL_NHOM_TBHDA;
+        readonly ISysLogDA _sysLogDA;
         BaseController _helperController = new BaseController();
+
+        public BaoCaoNamVIIVController(ICityDA cityDA, IDuAnDA duAnDA, IBaoCaoTongHopDA baoCaoTongHopDA, IBVTL_NHOM_TBHDA bVTL_NHOM_TBHDA, ISysLogDA sysLogDA)
+        {
+            _CityDA = cityDA;
+            _DuAnDA = duAnDA;
+            _BaoCaoTongHopDA = baoCaoTongHopDA;
+            _BVTL_NHOM_TBHDA = bVTL_NHOM_TBHDA;
+            _sysLogDA = sysLogDA;
+        }
 
         // GET: BaoCaoNamVIIV
         [HasCredential(ControllerName = "BaoCaoNamVIIV")]
@@ -147,7 +156,7 @@ namespace WebApp.Controllers
                     Year = Year, 
                     Months = Months, 
                     CityCodes = CityCodes, 
-                    TypeReport = 2, 
+                    TypeReport = 4, 
                     MaNhomTBH = maNhomTBHs,
                     MaDuAn = maDuAn 
                 };
@@ -160,7 +169,8 @@ namespace WebApp.Controllers
                 var duAn = _DuAnDA.GetAll().FirstOrDefault(x => x.tenduan == menu.TEN_DU_AN);
                 modelSearch.MaDuAn = duAn != null ? duAn.maduan : "BVTL";
 
-                var data = _BaoCaoTongHopDA.GetDataReportVIIV(modelSearch);
+                //var data = _BaoCaoTongHopDA.GetDataReportVIIV(modelSearch);
+                var data = _BaoCaoTongHopDA.GetDataYearReportVIIV(modelSearch);
 
                 // Lấy danh sách nhóm TBH theo tỉnh
                 var nhomTBHs = new List<NhomTBHPageModel>();

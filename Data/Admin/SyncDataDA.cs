@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using Data.InterfaceDA.Admin;
 using log4net;
 using Model.Model;
@@ -11,6 +11,7 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace Data.Admin
@@ -25,26 +26,36 @@ namespace Data.Admin
         /// </summary>
         /// <param name="modelSearch"></param>
         /// <returns></returns>
-        public List<BVTL_API> GetAllByPage(ModelSearch modelSearch, ref int totalRow)
+        public List<BVTL_API> GetAllByPage(ModelSearch modelSearch, ref int totalRow, string status = "1")
         {
             db.Configuration.ProxyCreationEnabled = false;
-            int skipRows = (modelSearch.currentPage - 1) * modelSearch.pageSize;
-            if (string.IsNullOrEmpty(modelSearch.KeyWord))
-            {
-                var queryResultPage = db.BVTL_API.Where(x => x.IsActive == true).ToList();
+            int pageSize = modelSearch.pageSize > 0 ? modelSearch.pageSize : 10;
+            int skipRows = (modelSearch.currentPage - 1) * pageSize;
 
-                totalRow = queryResultPage.Count();
-                queryResultPage = queryResultPage.Skip(skipRows) .Take(modelSearch.pageSize).ToList();
-                return queryResultPage.ToList();
-            }
-            else
-            {
-                var queryResultPage = db.BVTL_API.Where(x => x.IsActive == true && x.NameSyncdata.Contains(modelSearch.KeyWord)).ToList();
+            var query = db.BVTL_API.AsQueryable();
 
-                totalRow = queryResultPage.Count();
-                queryResultPage = queryResultPage.Skip(skipRows) .Take(modelSearch.pageSize).ToList();
-                return queryResultPage.ToList();
+            // Lọc theo trạng thái Kích hoạt / Hủy
+            if (status == "1" || status == "active")
+            {
+                query = query.Where(x => x.IsActive == true);
             }
+            else if (status == "0" || status == "inactive")
+            {
+                query = query.Where(x => x.IsActive == false);
+            }
+            // Nếu status == "all" hoặc "-1" -> lấy tất cả
+
+            if (!string.IsNullOrEmpty(modelSearch.KeyWord))
+            {
+                string kw = modelSearch.KeyWord.Trim().ToLower();
+                query = query.Where(x => (x.NameSyncdata != null && x.NameSyncdata.ToLower().Contains(kw))
+                                      || (x.Api_Code != null && x.Api_Code.ToLower().Contains(kw))
+                                      || (x.ReportId != null && x.ReportId.ToLower().Contains(kw)));
+            }
+
+            totalRow = query.Count();
+            var queryResultPage = query.OrderBy(x => x.Api_Id).Skip(skipRows).Take(pageSize).ToList();
+            return queryResultPage;
         }
 
 
@@ -93,24 +104,53 @@ namespace Data.Admin
         }
 
         /// <summary>
-        ///Xóa dữ liệu
+        /// Kiểm tra tên bảng hợp lệ theo whitelist an toàn trước khi xóa.
+        /// Chặn SQL injection, dấu chấm, khoảng trắng và các tiền tố bảng hệ thống nhạy cảm.
         /// </summary>
-        /// <param name="dataInsert"></param>
-        /// <returns></returns>
+        public static bool IsValidSyncTableName(string tableName)
+        {
+            if (string.IsNullOrWhiteSpace(tableName)) return false;
+
+            // Chỉ cho phép tên bảng đơn giản: bắt đầu bằng chữ/gạch dưới, không có ký tự đặc biệt
+            if (!Regex.IsMatch(tableName, @"^[A-Za-z_][A-Za-z0-9_]{0,127}$"))
+                return false;
+
+            // Chặn các tiền tố bảng hệ thống và bảo mật nhạy cảm
+            var blocked = new[] { "sys", "BVTL_QT_", "__MigrationHistory", "aspnet" };
+            foreach (var prefix in blocked)
+            {
+                if (tableName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        ///Xóa dữ liệu — tên bảng bắt buộc qua whitelist trước khi thực thi SQL.
+        /// </summary>
         public ObjectMessage DeleteData(string tableName)
         {
             ObjectMessage obj = new ObjectMessage();
 
+            if (!IsValidSyncTableName(tableName))
+            {
+                log.Warn("SyncDataDA.DeleteData: Tên bảng không hợp lệ hoặc nằm trong danh sách cấm: [" + tableName + "]. Hủy thao tác xóa.");
+                obj.Error = true;
+                obj.Title = "Tên bảng không hợp lệ: " + tableName;
+                return obj;
+            }
+
             try
             {
-                var sqlString = "DELETE FROM "+ tableName + "; ";
-                var result = db.Database.ExecuteSqlCommand(sqlString);
-
+                log.Info("SyncDataDA.DeleteData: Xóa dữ liệu bảng [" + tableName + "].");
+                var sqlString = "DELETE FROM [" + tableName + "]";
+                db.Database.ExecuteSqlCommand(sqlString);
                 obj.Error = false;
             }
             catch (Exception ex)
             {
-                log.Error("SyncDataDA - Xóa dữ liệu bảng "+tableName+" : " + ex.Message);
+                log.Error("SyncDataDA - Xóa dữ liệu bảng [" + tableName + "]: " + ex.Message);
                 obj.Error = true;
                 obj.Title = ex.Message;
             }

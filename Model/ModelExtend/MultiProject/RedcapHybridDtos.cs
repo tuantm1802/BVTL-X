@@ -1,0 +1,51 @@
+using System;
+
+namespace Model.ModelExtend.MultiProject
+{
+    public class RedcapRawRecordDto
+    {
+        public long Id { get; set; }
+        public string MaDuAn { get; set; }
+        public int? Api_Id { get; set; }
+        public string RecordId { get; set; }
+        public string RepeatInstrument { get; set; } = string.Empty;
+        public int RepeatInstance { get; set; } = 0;
+        public string Dag { get; set; }
+        public string FormCompleteStatus { get; set; }
+        public string PayloadJson { get; set; }
+        public string PayloadHash { get; set; }
+        public bool IsDeletedInSource { get; set; } = false;
+        public DateTime? SyncedAt { get; set; }
+    }
+
+    public class RedcapDataDictionaryDto
+    {
+        public int Id { get; set; }
+        public string MaDuAn { get; set; }
+        public int? Api_Id { get; set; }
+        public int? DictVersion { get; set; }
+        public string FieldName { get; set; }
+        public string FormName { get; set; }
+        public string FieldType { get; set; }
+        public string FieldLabel { get; set; }
+        public string ChoicesJson { get; set; }
+        public string ValidationType { get; set; }
+        public string TextMin { get; set; }
+        public string TextMax { get; set; }
+        public bool? IsRequired { get; set; }
+        public string BranchingLogic { get; set; }
+        public DateTime? SyncedAt { get; set; }
+    }
+
+    public class RedcapIndicatorDefDto
+    {
+        public int Id { get; set; }
+        public string MaDuAn { get; set; }
+        public string IndicatorCode { get; set; }
+        public string IndicatorName { get; set; }
+        public string GroupByField { get; set; }
+        public string FilterJson { get; set; }
+        public int? DisplayOrder { get; set; }
+        public bool IsActive { get; set; } = true;
+    }
+}

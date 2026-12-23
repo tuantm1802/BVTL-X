@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -41,9 +41,7 @@
       <SpecificVersion>False</SpecificVersion>
       <HintPath>..\packages\log4net.2.0.12\lib\net45\log4net.dll</HintPath>
     </Reference>
-    <Reference Include="Model">
-      <HintPath>..\Model\bin\Debug\Model.dll</HintPath>
-    </Reference>
+
     <Reference Include="Newtonsoft.Json, Version=6.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
       <SpecificVersion>False</SpecificVersion>
       <HintPath>..\packages\Newtonsoft.Json.13.0.1\lib\net45\Newtonsoft.Json.dll</HintPath>
@@ -68,9 +66,18 @@
   <ItemGroup>
     <Compile Include="Admin\ApiDA.cs" />
     <Compile Include="Admin\BaoCaoTongHopDA.cs" />
+    <Compile Include="Admin\BaoCaoCD45DA.cs" />
+    <Compile Include="Admin\BaoCaoChiSoCD45DA.cs" />
+    <Compile Include="Admin\BaoCaoBacSiCD45DA.cs" />
+    <Compile Include="Admin\BaoCaoTuVanCD45DA.cs" />
+    <Compile Include="Admin\DashboardCD45DA.cs" />
+    <Compile Include="Admin\CD45KhachHangDA.cs" />
+    <Compile Include="Admin\CD45NhomTcvDA.cs" />
+    <Compile Include="Admin\DataQualityDA.cs" />
     <Compile Include="Admin\BVTL_NHOM_TBHDA.cs" />
     <Compile Include="Admin\ChatGayNghien3THDA.cs" />
     <Compile Include="Admin\ChatGayNghienTX3THDA.cs" />
+    <Compile Include="Admin\KhoVatPhamDA.cs" />
     <Compile Include="Admin\DuAnDA.cs" />
     <Compile Include="Admin\CityDA.cs" />
     <Compile Include="Admin\CustomerDA.cs" />
@@ -95,15 +102,28 @@
     <Compile Include="Admin\SyncDataDA.cs" />
     <Compile Include="Admin\SysLogDA.cs" />
     <Compile Include="Admin\SysParameterDA.cs" />
+    <Compile Include="Admin\SystemMonitorDA.cs" />
     <Compile Include="Admin\UserDA.cs" />
     <Compile Include="API\GetDataFromAPI.cs" />
     <Compile Include="API\InsertDataDA.cs" />
     <Compile Include="API\SyncDataFromApi_SaveToDB.cs" />
     <Compile Include="InterfaceDA\Admin\IApiDA.cs" />
+    <Compile Include="Admin\ScheduledReportDA.cs" />
+    <Compile Include="InterfaceDA\Admin\IScheduledReportDA.cs" />
+    <Compile Include="InterfaceDA\Admin\ISystemMonitorDA.cs" />
     <Compile Include="InterfaceDA\Admin\IBaoCaoTongHopDA.cs" />
+    <Compile Include="InterfaceDA\IBaoCaoCD45DA.cs" />
+    <Compile Include="InterfaceDA\Admin\IBaoCaoChiSoCD45DA.cs" />
+    <Compile Include="InterfaceDA\Admin\IBaoCaoBacSiCD45DA.cs" />
+    <Compile Include="InterfaceDA\Admin\IBaoCaoTuVanCD45DA.cs" />
+    <Compile Include="InterfaceDA\Admin\IDashboardCD45DA.cs" />
+    <Compile Include="InterfaceDA\IDataQualityDA.cs" />
+    <Compile Include="InterfaceDA\Admin\ICD45KhachHangDA.cs" />
+    <Compile Include="InterfaceDA\Admin\ICD45NhomTcvDA.cs" />
     <Compile Include="InterfaceDA\Admin\IBVTL_NHOM_TBHDA.cs" />
     <Compile Include="InterfaceDA\Admin\IChatGayNghien3THDA.cs" />
     <Compile Include="InterfaceDA\Admin\IChatGayNghienTX3THDA.cs" />
+    <Compile Include="InterfaceDA\Admin\IKhoVatPhamDA.cs" />
     <Compile Include="InterfaceDA\Admin\IDuAnDA.cs" />
     <Compile Include="InterfaceDA\Admin\ICityDA.cs" />
     <Compile Include="InterfaceDA\Admin\ICustomerDA.cs" />
@@ -139,6 +159,10 @@
       <Project>{2fc54eff-1e67-448f-8eca-589c8e4c05ba}</Project>
       <Name>Common</Name>
     </ProjectReference>
+    <ProjectReference Include="..\Model\Model.csproj">
+      <Project>{5e412635-0a53-4f04-9046-af424fc70278}</Project>
+      <Name>Model</Name>
+    </ProjectReference>
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
@@ -147,3 +171,4 @@
   <ItemGroup />
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
+

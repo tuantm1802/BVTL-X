@@ -1,4 +1,5 @@
-﻿using Model.ModelExtend.API;
+using Model.Model;
+using Model.ModelExtend.API;
 using Quartz;
 using Quartz.Impl;
 using SyncBVTL.Push.ScheduleTasks;
@@ -18,6 +19,8 @@ namespace SyncBVTL.Push.Controllers
     public class HomeController : Controller
     {
         readonly ProcessService processSrv = new ProcessService();
+        BVTL_REPORTINGEntities db = new BVTL_REPORTINGEntities();
+
         //readonly string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "App_Start/ProcessConfig.json");
         public async Task<ActionResult> Index()
         {
@@ -39,31 +42,49 @@ namespace SyncBVTL.Push.Controllers
         public ActionResult GetListProcess()
         {
             var model = processSrv.GetListProcess();
+            var log = new BVTL_QT_LOG
+            {
+                ControllerName = "HomeController",
+                UserName = "",
+                DateLog = DateTime.Now,
+                Content = "Gọi hàm SyncBVTL.Push.Controllers.GetListProcess"
+            };
+            db.BVTL_QT_LOG.Add(log);
+
             return Json(new { code = "200", data = model }, JsonRequestBehavior.AllowGet);
         }
 
 
-        public ActionResult UpdateProcess(ProcessModel model)
+        public async Task<ActionResult> UpdateProcess(ProcessModel model)
         {
             try
             {
+                var log = new BVTL_QT_LOG
+                {
+                    ControllerName = "HomeController",
+                    UserName = "",
+                    DateLog = DateTime.Now,
+                    Content = "Gọi hàm SyncBVTL.Push.Controllers.UpdateProcess"
+                };
+                db.BVTL_QT_LOG.Add(log);
+
                 var listProcess = processSrv.GetListProcess();
                 var process = listProcess.FirstOrDefault(x => x.Code == model.Code);
                 if (process == null)
                     throw new Exception("Lỗi file config!");
 
-                if (model.TimeLoop != process.TimeLoop)
+                bool timeChanged = (model.TimeLoop != process.TimeLoop);
+                bool activeChanged = (model.Active != process.Active);
+
+                process.TimeLoop = model.TimeLoop;
+                process.Active = model.Active;
+
+                if (timeChanged || activeChanged)
                 {
-                    _ = JobScheduleChangeTimeloop.ChangeTimeloop(model);
+                    await JobScheduleChangeTimeloop.ChangeTimeloop(process);
                 }
 
-                if (model.Active != process.Active)
-                {
-                    _ = JobScheduleSingle.StartSingle(model);
-                }
-                listProcess[listProcess.IndexOf(process)] = model;
-
-                processSrv.EditJobSync(new Model.Model.BVTL_API { Api_Code = model.Code, IsActive = model.Active, TimeReCall = model.TimeLoop});
+                processSrv.EditJobSync(new Model.Model.BVTL_API { Api_Code = model.Code, IsActive = model.Active, TimeReCall = model.TimeLoop });
 
                 var listProcessNew = processSrv.GetListProcess();
 
@@ -79,24 +100,28 @@ namespace SyncBVTL.Push.Controllers
         public ActionResult ShowConfig(string name)
         {
             var cErr = 0;
-            while (true)
+            while (cErr < 5)
             {
-                if (cErr == 5) { return Json(new ApiResult() { message = "Lỗi!", code = "500" }); }
                 try
                 {
-                    string filePath = Directory.GetCurrentDirectory() + "\\Log\\" + name + $"_{DateTime.Now:yyyyMMdd}" + ".log";
+                    string logDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Log");
+                    if (!Directory.Exists(logDir))
+                    {
+                        Directory.CreateDirectory(logDir);
+                    }
+                    string filePath = Path.Combine(logDir, name + $"_{DateTime.Now:yyyyMMdd}.log");
                     if (!System.IO.File.Exists(filePath))
                     {
-                        System.IO.File.Create(filePath).Dispose();
+                        using (System.IO.File.Create(filePath)) { }
                     }
                     return Json(new ApiResult() { message = StringUtils.ReadNLineOfFile(filePath, 200), code = "200" });
                 }
                 catch (Exception)
                 {
                     cErr++;
-                    throw;
                 }
             }
+            return Json(new ApiResult() { message = "Lỗi đọc file log!", code = "500" });
         }
 
 
