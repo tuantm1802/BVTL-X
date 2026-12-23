@@ -20,10 +20,10 @@
 | **0** | `DAS-01` | M / **P0** | **CrossPact + AGY** | `CP-PREP`, `DAS-00` | `MERGED_STAGING` (`2768055`) | Hoàn tất Wave 0 — sửa 1 dòng `JobScheduler.log.Warn`, MSBuild 0 lỗi, 58/58 tests (`DAS-01` + `DAS-02`) PASS, BOM `EF BB BF`, 0 secret |
 | **0** | `DAS-02` | M / **P0** | **CrossPact** | `CP-PREP`, `DAS-00` | `MERGED_STAGING` (`1075920`) | `codex` APPROVED, MSBuild 0 lỗi, 31/31 tests mới PASS; worktree đã dọn sạch |
 | **1** | `DAS-03` | L / **P0** | **CrossPact + AGY** | `DAS-01`, `DAS-02` | `MERGED_STAGING` (`3892365`) | Schema SQL v2 (`TokenApi NOT NULL`, 12 `DAS03_Owned_*`, rollback order fix, `ApiSyncDtos`, `CS1503` fix); QA 260/260 PASS; user verified build/chạy Local không mất dữ liệu `CD45` |
-| **1** | `DAS-04` | M / **P0** | **CrossPact** | `DAS-03` | `NEXT_UP` | `IProjectValidityService` + `IProjectAccessService` + `[RequireActiveProject]` + unit tests (chờ restart CrossPact `v0.1.3` & pair `:4200`) |
-| **2** | `DAS-05` | M / P1 | AGY Direct / CP | `DAS-04` | `TODO` | `ControlProjectController` + `DuAnDA` (CRUD, gói 6/12/24th, gia hạn, tạm dừng, Archive, `MaskPiiAfterExpiry`, `ArchiveAccessUntil`, Feature Flags) |
-| **2** | `DAS-06` | M / P1 | AGY Direct / CP | `DAS-04` | `TODO` | `ApiController` + `ApiDA` + `ApiBase` (CRUD, mask token, `TestConnection`, `content=metadata` / Schema Drift, bỏ hardcode `2507`) |
-| **2** | `DAS-07` | M / **P0** | **CrossPact** | `DAS-04` | `TODO` | `UserDA` + `UserController` sang `BVTL_QT_NGUOI_DUNG_DU_AN` (sync 2 chiều CSV, role riêng theo dự án, `ValidFrom/To`, chống IDOR) |
+| **1** | `DAS-04` | M / **P0** | **CrossPact (`v0.1.3`)** | `DAS-03` | `MERGED_STAGING` (`13a3bf2`) | **Hoàn tất Wave 1!** `codex` APPROVED vòng 2 sau 6m17s (0 `CONFLICT_GATE`); MSBuild 0 lỗi; 120/120 Wave 0+1 deterministic tests PASS (53 test mới `DAS-04`) |
+| **2** | `DAS-05` | M / P1 | AGY Direct / CP | `DAS-04` | `READY_WAVE2` | `ControlProjectController` + `DuAnDA` (CRUD, gói 6/12/24th, gia hạn, tạm dừng, Archive, `MaskPiiAfterExpiry`, `ArchiveAccessUntil`, Feature Flags) |
+| **2** | `DAS-06` | M / P1 | AGY Direct / CP | `DAS-04` | `READY_WAVE2` | `ApiController` + `ApiDA` + `ApiBase` (CRUD, mask token, `TestConnection`, `content=metadata` / Schema Drift, bỏ hardcode `2507`) |
+| **2** | `DAS-07` | M / **P0** | **CrossPact** | `DAS-04` | `READY_WAVE2` | `UserDA` + `UserController` sang `BVTL_QT_NGUOI_DUNG_DU_AN` (sync 2 chiều CSV, role riêng theo dự án, `ValidFrom/To`, chống IDOR) |
 | **3** | `DAS-08` | M / P1 | **CrossPact** | `DAS-06` | `TODO` | `WebApp` Scheduler duy nhất (`GlobalAutoSyncEnabled=false` DB + `sp_getapplock` + `IsProjectSyncAllowed` + `BVTL_API_SYNC_LOG` + deprecate `SyncApp` khỏi build mặc định + notify routing theo dự án) |
 | **3** | `DAS-09` | L / P1 | **CrossPact** | `DAS-06` | `TODO` | `IRedcapSyncHandler` (`CD45DreamhSyncHandler` giữ 100%, `LegacySyncHandler`, `GenericRedcapSyncHandler` → `REDCAP_RAW_RECORD` + `REDCAP_DATA_DICTIONARY` + Generic Metadata DQ) |
 | **3** | `DAS-10` | S / P1 | AGY Direct / CP | `DAS-08` | `TODO` | Daily Lifecycle Watchdog Job (T-60/30/14/7/1 + Frozen Snapshot trigger khi `Expired`) |
@@ -106,6 +106,8 @@ Out-of-scope (không được đụng):
 ---
 
 ## 3. Ghi Chú Retro & Nợ Kỹ Thuật Nhỏ (Phát Hiện Từ Thực Thi)
+- **Phát hiện dữ liệu `BVTL_REPORTING_DEV` (23/12/2026):** Khi `WebApp` Local tự chạy `AutoSyncGroup` lúc `11:46:30`, 1 bản ghi REDCap mới (`CD45_KH`, `ID=4999`, `RECORD_ID='DHN040040'`, `HNO/itt`, `GIOI_TINH_TU_XD=2`, `COMPLETE_STATUS='2'`, **`DOI_TUONG=NULL`**) làm 4 test phụ thuộc dữ liệu live (`DashboardCD45Tests` Nữ `1117 vs 1116`, 3 test `BaoCaoChiSoCD45Tests` `VR-01` `5017 vs 5016` / `785 vs 784`) fail giống hệt trên `staging` gốc. Cần kiểm tra/sửa `DOI_TUONG` của `DHN040040` trên REDCap (và cân nhắc gắn `[TestCategory("LiveDevDb")]` cho integration test phụ thuộc dữ liệu live).
+- **`DAS-04` P2 follow-up:** `ProjectAccessMode.Admin` chưa có nhánh riêng trong `GetBlockedErrorCode`; các file `.cs` mới của `DAS-04` đang lưu UTF-8 không BOM (0 mojibake).
 - **Test dữ liệu DEV (`ScheduledReportTests.cs:166`):** **ĐÃ VÁ** tại `a155186` (không assert cứng `tcvFileCount == 0`, kiểm tra `entry.Length > 0` và `tcvFileCount >= 0`; giữ nguyên test LMHP kiểm chứng bỏ qua TCV 0 dữ liệu).
 - **`DAS-02` P2 follow-up:** `RedactText` regex chưa xử lý escaped quote JSON (`\"`); `Encryptor.VerifyPassword` nên giới hạn biên trên `iterations <= 1_000_000` (chống DoS hash giả); `SecretProtector` v2 tương lai nên đưa prefix `"enc:v2:"` vào MAC input.
 - **`DAS-01` P2 follow-up:** `TelegramNotifierTests` chưa mock kiểm chứng gửi lần lượt tới nhiều `TelegramDefaultChatIds` đã cấu hình (fallback runtime đã có).
