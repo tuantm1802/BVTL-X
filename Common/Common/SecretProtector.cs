@@ -194,6 +194,13 @@ namespace Common.Common
                 m => m.Groups[1].Value + "=••••",
                 RegexOptions.IgnoreCase);
 
+            // Encrypted token literals (enc:version:base64data) — always a secret regardless of surrounding context
+            input = Regex.Replace(
+                input,
+                @"enc:[a-z0-9_]+:[A-Za-z0-9+/=]+",
+                "enc:••••",
+                RegexOptions.IgnoreCase);
+
             return input;
         }
 

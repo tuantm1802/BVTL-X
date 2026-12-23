@@ -60,8 +60,12 @@ namespace WebApp.Services.ScheduleTasks
                     await scheduler.DeleteJob(jobKey);
                 }
 
-                // Nếu Active == true, khởi tạo lại Job và Trigger mới
-                if (item.Active)
+                // Nếu Active == true và GlobalAutoSyncEnabled == true, khởi tạo lại Job và Trigger mới
+                if (item.Active && !JobScheduler.ShouldScheduleAutoSync())
+                {
+                    log.Info($"[JobScheduleChangeTimeloop] Đã cập nhật DB cho API [{item.ReportId} - {item.Code}] nhưng bỏ qua đăng ký trigger Quartz vì GlobalAutoSyncEnabled=false.");
+                }
+                else if (item.Active)
                 {
                     IJobDetail jobDetail = JobBuilder.Create<GetDataAPIJob>()
                         .WithIdentity(jobKey)

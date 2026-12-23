@@ -104,6 +104,7 @@
     <Compile Include="UserProjectRbacTests.cs" />
     <Compile Include="ProjectAccessServiceTests.cs" />
     <Compile Include="RequireActiveProjectAttributeTests.cs" />
+    <Compile Include="SyncSchedulerGovernanceTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config">

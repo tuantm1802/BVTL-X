@@ -160,6 +160,8 @@
     <Compile Include="InterfaceDA\MultiProject\IApiRegistryRepository.cs" />
     <Compile Include="InterfaceDA\MultiProject\IApiRegistryService.cs" />
     <Compile Include="InterfaceDA\MultiProject\IUserProjectAssignmentDA.cs" />
+    <Compile Include="InterfaceDA\MultiProject\ISyncGovernanceRepository.cs" />
+    <Compile Include="InterfaceDA\MultiProject\ISyncGovernanceService.cs" />
     <Compile Include="MultiProject\ProjectRepository.cs" />
     <Compile Include="MultiProject\ProjectValidityService.cs" />
     <Compile Include="MultiProject\ProjectAccessService.cs" />
@@ -168,6 +170,8 @@
     <Compile Include="MultiProject\ApiRegistryRepository.cs" />
     <Compile Include="MultiProject\ApiRegistryService.cs" />
     <Compile Include="MultiProject\UserProjectAssignmentDA.cs" />
+    <Compile Include="MultiProject\SyncGovernanceRepository.cs" />
+    <Compile Include="MultiProject\SyncGovernanceService.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
