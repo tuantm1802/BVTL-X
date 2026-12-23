@@ -107,6 +107,7 @@
     <Compile Include="SyncSchedulerGovernanceTests.cs" />
     <Compile Include="ProjectLifecycleWatchdogTests.cs" />
     <Compile Include="GenericRedcapSyncTests.cs" />
+    <Compile Include="ProjectScopingAndMenuTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config">

@@ -92,7 +92,8 @@ namespace WebApp.Controllers
                                       .ToList();
                 }
 
-                var nhomsQuery = _BVTL_NHOM_TBHDA.GetAll().Where(x => x.maduan == "CD45");
+                var scopedProject = ResolveActiveProjectCode(null, legacyUnitTestFallback: "CD45");
+                var nhomsQuery = _BVTL_NHOM_TBHDA.GetAll().Where(x => string.Equals(x.maduan, scopedProject, StringComparison.OrdinalIgnoreCase));
                 if (!isAdmin)
                 {
                     nhomsQuery = nhomsQuery.Where(x => !string.IsNullOrEmpty(x.city_code) && allowedCodes.Contains(x.city_code.Trim()));

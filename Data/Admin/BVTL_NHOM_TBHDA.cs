@@ -65,12 +65,13 @@ namespace Data.Admin
         /// Lấy tất cả Nhóm thu thập dữ liệu
         /// </summary>
         /// <returns></returns>
-        public List<BVTL_NHOM_TBH> GetAll()
+        public List<BVTL_NHOM_TBH> GetAll(string maDuAn = "CD45")
         {
             try
             {
-                var sql = "SELECT manhom_tbh, tennhom_tbh, city_code, manhom_tbh_map, maduan, ISNULL(PREFIX, N'Nhóm') AS PREFIX, ISNULL(SHORT_PREFIX, N'Nhóm') AS SHORT_PREFIX, ISNULL(CHUC_DANH, N'Trưởng nhóm') AS CHUC_DANH FROM BVTL_NHOM_TBH WHERE (maduan = 'CD45' OR maduan IS NULL) AND (maduan IS NULL OR maduan NOT IN ('CH07')) AND ISNULL(IS_ACTIVE, 1) = 1";
-                var dtoList = db.Database.SqlQuery<BVTL_NHOM_TBH_DTO>(sql).ToList();
+                var pMaDuAn = new System.Data.SqlClient.SqlParameter("@MaDuAn", string.IsNullOrWhiteSpace(maDuAn) ? "CD45" : maDuAn);
+                var sql = "SELECT manhom_tbh, tennhom_tbh, city_code, manhom_tbh_map, maduan, ISNULL(PREFIX, N'Nhóm') AS PREFIX, ISNULL(SHORT_PREFIX, N'Nhóm') AS SHORT_PREFIX, ISNULL(CHUC_DANH, N'Trưởng nhóm') AS CHUC_DANH FROM BVTL_NHOM_TBH WHERE (maduan = @MaDuAn OR maduan IS NULL) AND (maduan IS NULL OR maduan NOT IN ('CH07')) AND ISNULL(IS_ACTIVE, 1) = 1";
+                var dtoList = db.Database.SqlQuery<BVTL_NHOM_TBH_DTO>(sql, pMaDuAn).ToList();
                 return dtoList.Select(d => new BVTL_NHOM_TBH
                 {
                     manhom_tbh = d.manhom_tbh,

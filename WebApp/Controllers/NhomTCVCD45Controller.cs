@@ -51,7 +51,8 @@ namespace WebApp.Controllers
                                     .Select(x => new { CityCode = x.Code, CityName = x.Name })
                                     .ToList();
 
-                var nhomsQuery = _nhomDA.GetAll().Where(x => (x.maduan == "CD45" || string.IsNullOrEmpty(x.maduan)) && x.maduan != "CH07");
+                var scopedProject = ResolveActiveProjectCode(null, legacyUnitTestFallback: "CD45");
+                var nhomsQuery = _nhomDA.GetAll().Where(x => (string.Equals(x.maduan, scopedProject, StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(x.maduan)) && !string.Equals(x.maduan, "CH07", StringComparison.OrdinalIgnoreCase));
                 if (!isAdmin)
                 {
                     nhomsQuery = nhomsQuery.Where(x => !string.IsNullOrEmpty(x.city_code) && allowedCodes.Any(a => string.Equals(a, x.city_code.Trim(), StringComparison.OrdinalIgnoreCase)));

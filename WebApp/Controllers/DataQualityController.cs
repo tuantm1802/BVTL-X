@@ -24,7 +24,7 @@ namespace WebApp.Controllers
         {
             try
             {
-                if (string.IsNullOrEmpty(maDuAn)) maDuAn = "CD45";
+                maDuAn = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
                 int totalRows = 0;
                 var logs = _dataQualityDA.GetLogs(maDuAn, apiCode, severity, keyword, isResolved, pageIndex, pageSize, out totalRows, cityCode, maNhom);
                 return Json(new { Success = true, Data = logs, TotalRows = totalRows, PageIndex = pageIndex, PageSize = pageSize });
@@ -40,7 +40,7 @@ namespace WebApp.Controllers
         {
             try
             {
-                if (string.IsNullOrEmpty(maDuAn)) maDuAn = "CD45";
+                maDuAn = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
                 var stats = _dataQualityDA.GetStats(maDuAn);
                 return Json(new { Success = true, Stats = stats });
             }
@@ -83,7 +83,7 @@ namespace WebApp.Controllers
         {
             try
             {
-                if (string.IsNullOrEmpty(maDuAn)) maDuAn = "CD45";
+                maDuAn = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
                 var list = _dataQualityDA.GetGroupedLogs(maDuAn, severity);
                 return Json(new { Success = true, Data = list });
             }
@@ -98,7 +98,7 @@ namespace WebApp.Controllers
         {
             try
             {
-                if (string.IsNullOrEmpty(maDuAn)) maDuAn = "CD45";
+                maDuAn = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
                 var list = _dataQualityDA.GetStatsByNhom(maDuAn);
                 return Json(new { Success = true, Data = list });
             }
@@ -113,7 +113,7 @@ namespace WebApp.Controllers
         {
             try
             {
-                if (string.IsNullOrEmpty(maDuAn)) maDuAn = "CD45";
+                maDuAn = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
                 var logs = _dataQualityDA.GetLogsByUnit(maDuAn, cityCode, maNhom, metricType);
                 return Json(new { Success = true, Data = logs, TotalCount = logs.Count });
             }
@@ -128,7 +128,7 @@ namespace WebApp.Controllers
         {
             try
             {
-                if (string.IsNullOrEmpty(maDuAn)) maDuAn = "CD45";
+                maDuAn = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
                 int count = _dataQualityDA.ScanDuplicateClients(maDuAn);
                 return Json(new { Success = true, Count = count, Message = $"Đã hoàn tất quét trùng lặp F1. Ghi nhận {count} bản ghi nghi vấn trùng hồ sơ." });
             }
@@ -143,7 +143,7 @@ namespace WebApp.Controllers
         {
             try
             {
-                if (string.IsNullOrEmpty(maDuAn)) maDuAn = "CD45";
+                maDuAn = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
                 tabType = (tabType ?? "details").ToLower();
 
                 bool? resolvedBool = null;
@@ -163,7 +163,7 @@ namespace WebApp.Controllers
                         var ws = workbook.Worksheets.Add("GomNhom_QuyTac");
                         string subtitle = $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm} | Bộ lọc mức độ: {(string.IsNullOrEmpty(severity) ? "Tất cả" : severity)} | Tổng số quy tắc vi phạm: {list.Count}";
                         BuildSheetGrouped(ws, list, subtitle);
-                        fileName = $"GomNhom_QuyTac_CD45_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+                        fileName = $"GomNhom_QuyTac_{maDuAn}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                     }
                     else if (tabType == "byunit")
                     {
@@ -171,7 +171,7 @@ namespace WebApp.Controllers
                         var ws = workbook.Worksheets.Add("ThongKe_DonVi");
                         string subtitle = $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm} | Dự án: {maDuAn} | Tổng số đơn vị (Tỉnh/CBO): {list.Count}";
                         BuildSheetByUnit(ws, list, subtitle);
-                        fileName = $"ThongKe_DonVi_CD45_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+                        fileName = $"ThongKe_DonVi_{maDuAn}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                     }
                     else if (tabType == "multi")
                     {
@@ -192,7 +192,7 @@ namespace WebApp.Controllers
                         string subtitle = $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm} | Tổng số bản ghi chi tiết: {logs.Count}";
                         BuildSheetDetails(wsDetails, logs, subtitle);
 
-                        fileName = $"BaoCao_ChatLuongDuLieu_CD45_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+                        fileName = $"BaoCao_ChatLuongDuLieu_{maDuAn}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                     }
                     else if (tabType == "warnings")
                     {
@@ -201,7 +201,7 @@ namespace WebApp.Controllers
                         var ws = workbook.Worksheets.Add("CanhBaoDuLieu");
                         string subtitle = $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm} | Danh sách cảnh báo chưa xử lý (cho M&E) | Tổng số: {logs.Count}";
                         BuildSheetDetails(ws, logs, subtitle);
-                        fileName = $"CanhBao_REDCap_CD45_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+                        fileName = $"CanhBao_REDCap_{maDuAn}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                     }
                     else // "details"
                     {
@@ -214,7 +214,7 @@ namespace WebApp.Controllers
                         if (!string.IsNullOrEmpty(keyword)) filterDesc += $", Từ khóa: '{keyword}'";
                         string subtitle = $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm} | Bộ lọc: [{filterDesc}] | Tổng số bản ghi: {logs.Count}";
                         BuildSheetDetails(ws, logs, subtitle);
-                        fileName = $"NhatKy_ChiTiet_CD45_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+                        fileName = $"NhatKy_ChiTiet_{maDuAn}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                     }
 
                     using (var stream = new MemoryStream())
@@ -236,9 +236,9 @@ namespace WebApp.Controllers
             return ExportExcel("warnings", maDuAn, apiCode, null, null, "false");
         }
 
-        private void BuildSheetDetails(IXLWorksheet ws, List<BVTL_DATA_STANDARDIZATION_LOG_Entity> logs, string subtitle)
+        private void BuildSheetDetails(IXLWorksheet ws, List<BVTL_DATA_STANDARDIZATION_LOG_Entity> logs, string subtitle, string maDuAn = "CD45")
         {
-            ws.Cell("A1").Value = "NHẬT KÝ CHI TIẾT SỰ KIỆN CHUẨN HÓA & CẢNH BÁO DỮ LIỆU REDCAP (DỰ ÁN CD45)";
+            ws.Cell("A1").Value = $"NHẬT KÝ CHI TIẾT SỰ KIỆN CHUẨN HÓA & CẢNH BÁO DỮ LIỆU REDCAP (DỰ ÁN {maDuAn})";
             ws.Range("A1:L1").Merge().Style.Font.Bold = true;
             ws.Range("A1:L1").Style.Font.FontSize = 14;
             ws.Range("A1:L1").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -317,7 +317,7 @@ namespace WebApp.Controllers
 
         private void BuildSheetGrouped(IXLWorksheet ws, List<GroupedDataQualityLogModel> list, string subtitle)
         {
-            ws.Cell("A1").Value = "BẢNG TỔNG HỢP VI PHẠM THEO MÃ QUY TẮC CHUẨN HÓA DỮ LIỆU REDCAP (DỰ ÁN CD45)";
+            ws.Cell("A1").Value = $"BẢNG TỔNG HỢP VI PHẠM THEO MÃ QUY TẮC CHUẨN HÓA DỮ LIỆU REDCAP (DỰ ÁN {maDuAn})";
             ws.Range("A1:K1").Merge().Style.Font.Bold = true;
             ws.Range("A1:K1").Style.Font.FontSize = 14;
             ws.Range("A1:K1").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -435,7 +435,7 @@ namespace WebApp.Controllers
 
         private void BuildSheetByUnit(IXLWorksheet ws, List<DataQualityStatsByNhomModel> list, string subtitle)
         {
-            ws.Cell("A1").Value = "BẢNG THỐNG KÊ CHẤT LƯỢNG DỮ LIỆU REDCAP THEO ĐƠN VỊ TỈNH / NHÓM CBO (DỰ ÁN CD45)";
+            ws.Cell("A1").Value = $"BẢNG THỐNG KÊ CHẤT LƯỢNG DỮ LIỆU REDCAP THEO ĐƠN VỊ TỈNH / NHÓM CBO (DỰ ÁN {maDuAn})";
             ws.Range("A1:K1").Merge().Style.Font.Bold = true;
             ws.Range("A1:K1").Style.Font.FontSize = 14;
             ws.Range("A1:K1").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;

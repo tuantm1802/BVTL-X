@@ -218,7 +218,7 @@ namespace Data.Admin
                 }
 
                 var groups = db.Database.SqlQuery<NhomRow>(
-                    "SELECT RTRIM(manhom_tbh) AS manhom_tbh, RTRIM(manhom_tbh_map) AS manhom_tbh_map, RTRIM(tennhom_tbh) AS tennhom_tbh FROM dbo.BVTL_NHOM_TBH WHERE maduan = 'CD45'"
+                    "SELECT RTRIM(manhom_tbh) AS manhom_tbh, RTRIM(manhom_tbh_map) AS manhom_tbh_map, RTRIM(tennhom_tbh) AS tennhom_tbh FROM dbo.BVTL_NHOM_TBH WHERE (maduan = 'CD45' OR maduan IS NULL)"
                 ).ToList();
                 foreach (var g in groups)
                 {

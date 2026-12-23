@@ -208,7 +208,7 @@ namespace Data.Admin
 
             try
             {
-                var groups = db.Database.SqlQuery<NhomLookupItem>("SELECT RTRIM(manhom_tbh) AS Code1, RTRIM(manhom_tbh_map) AS Code2, RTRIM(tennhom_tbh) AS Name FROM BVTL_NHOM_TBH WHERE maduan = 'CD45'").ToList();
+                var groups = db.Database.SqlQuery<NhomLookupItem>("SELECT RTRIM(manhom_tbh) AS Code1, RTRIM(manhom_tbh_map) AS Code2, RTRIM(tennhom_tbh) AS Name FROM BVTL_NHOM_TBH WHERE (maduan = 'CD45' OR maduan IS NULL)").ToList();
                 foreach (var g in groups)
                 {
                     if (!string.IsNullOrEmpty(g.Name))

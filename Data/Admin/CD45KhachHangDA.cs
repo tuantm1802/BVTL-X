@@ -53,8 +53,9 @@ namespace Data.Admin
 
         private void BuildFilterCriteria(CD45KhachHangFilterModel filter, out string baseWhere, out List<SqlParameter> pList)
         {
-            baseWhere = " WHERE kh.MADUAN = 'CD45' ";
-            pList = new List<SqlParameter>();
+            string maDuAn = filter != null && !string.IsNullOrWhiteSpace(filter.MaDuAn) ? filter.MaDuAn : "CD45";
+            baseWhere = " WHERE kh.MADUAN = @MaDuAn ";
+            pList = new List<SqlParameter> { new SqlParameter("@MaDuAn", maDuAn) };
 
             if (!string.IsNullOrEmpty(filter.Keyword))
             {

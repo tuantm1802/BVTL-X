@@ -260,7 +260,7 @@ namespace WebApp.Services
             public List<CD45_TCV_ItemModel> TcvList { get; set; }
         }
 
-        public async Task<ReportExportResult> ExportTCVCD45ZipAsync(int year, int month, string cityCode = null, string maNhom = null, string triggerType = "Manual", string createdBy = "User", string periodType = "Month", string customFromDate = null, string customToDate = null, string periodValue = null, string format = "EXCEL")
+        public async Task<ReportExportResult> ExportTCVCD45ZipAsync(int year, int month, string cityCode = null, string maNhom = null, string triggerType = "Manual", string createdBy = "User", string periodType = "Month", string customFromDate = null, string customToDate = null, string periodValue = null, string format = "EXCEL", string maDuAn = "CD45")
         {
             var sw = Stopwatch.StartNew();
             var result = new ReportExportResult();
@@ -280,11 +280,11 @@ namespace WebApp.Services
                 string filterCityCode = string.IsNullOrWhiteSpace(cityCode) ? null : cityCode.Trim();
                 string filterMaNhom = string.IsNullOrWhiteSpace(maNhom) ? null : maNhom.Trim();
 
-                var listTCV = _baoCaoCD45DA.GetListTCV(filterCityCode, filterMaNhom) ?? new List<CD45_TCV_ItemModel>();
-                var allNhoms = _nhomTBHDA.GetAll() ?? new List<BVTL_NHOM_TBH>();
+                var listTCV = _baoCaoCD45DA.GetListTCV(filterCityCode, filterMaNhom, maDuAn) ?? new List<CD45_TCV_ItemModel>();
+                var allNhoms = _nhomTBHDA.GetAll(maDuAn) ?? new List<BVTL_NHOM_TBH>();
 
                 var cd45Nhoms = allNhoms
-                    .Where(x => string.Equals(x.maduan, "CD45", StringComparison.OrdinalIgnoreCase))
+                    .Where(x => string.Equals(x.maduan, maDuAn, StringComparison.OrdinalIgnoreCase))
                     .ToList();
 
                 if (!string.IsNullOrEmpty(filterCityCode))
@@ -658,7 +658,7 @@ namespace WebApp.Services
                         PeriodValue = pValue ?? $"Tháng {month:D2}/{year}",
                         Year = year,
                         Month = month,
-                        MaDuAn = "CD45",
+                        MaDuAn = maDuAn,
                         CityCode = filterCityCode,
                         MaNhom = filterMaNhom,
                         FileName = zipFileName,
@@ -692,7 +692,7 @@ namespace WebApp.Services
                         PeriodValue = periodValue ?? $"Tháng {month:D2}/{year}",
                         Year = year,
                         Month = month,
-                        MaDuAn = "CD45",
+                        MaDuAn = maDuAn,
                         FileName = "ERROR",
                         FilePath = "ERROR",
                         Status = "Failed",
@@ -709,7 +709,7 @@ namespace WebApp.Services
             return await Task.FromResult(result);
         }
 
-        public async Task<ReportExportResult> ExportHoatDongCD45ExcelAsync(int year, int month, string cityCode = null, string maNhom = null, string triggerType = "Manual", string createdBy = "User", string periodType = "Month", string customFromDate = null, string customToDate = null, string periodValue = null, string format = "EXCEL")
+        public async Task<ReportExportResult> ExportHoatDongCD45ExcelAsync(int year, int month, string cityCode = null, string maNhom = null, string triggerType = "Manual", string createdBy = "User", string periodType = "Month", string customFromDate = null, string customToDate = null, string periodValue = null, string format = "EXCEL", string maDuAn = "CD45")
         {
             var sw = Stopwatch.StartNew();
             var result = new ReportExportResult();
@@ -820,7 +820,7 @@ namespace WebApp.Services
 
                 if (!string.IsNullOrEmpty(maNhom))
                 {
-                    suffix = $"_{sanitize(cityCode ?? "CD45")}_{sanitize(maNhom)}";
+                    suffix = $"_{sanitize(cityCode ?? maDuAn)}_{sanitize(maNhom)}";
                     reportName = $"Báo cáo Hoạt động CD45 - {resolvedXungDanh} {resolvedTenNhom} ({resolvedCityName})";
                     scopeDesc = $"{resolvedXungDanh} {resolvedTenNhom} - {resolvedCityName}";
                 }
@@ -900,7 +900,7 @@ namespace WebApp.Services
                         PeriodValue = pValue ?? $"Tháng {month:D2}/{year}",
                         Year = year,
                         Month = month,
-                        MaDuAn = "CD45",
+                        MaDuAn = maDuAn,
                         CityCode = cityCode,
                         MaNhom = maNhom,
                         FileName = fileName,
@@ -1331,10 +1331,10 @@ namespace WebApp.Services
         }
     
         public async Task<ReportExportResult> ExportBacSiCD45ExcelAsync(
-            int year, int month, string cityCode = null, 
-            string triggerType = "Manual", string createdBy = "User", 
-            string periodType = "Month", string customFromDate = null, 
-            string customToDate = null, string periodValue = null, string format = "EXCEL")
+            int year, int month, string cityCode = null,
+            string triggerType = "Manual", string createdBy = "User",
+            string periodType = "Month", string customFromDate = null,
+            string customToDate = null, string periodValue = null, string format = "EXCEL", string maDuAn = "CD45")
         {
             var sw = Stopwatch.StartNew();
             var result = new ReportExportResult();
@@ -1521,7 +1521,7 @@ namespace WebApp.Services
                                 PeriodValue = pValue ?? $"Tháng {month:D2}/{year}",
                                 Year = year,
                                 Month = month,
-                                MaDuAn = "CD45",
+                                MaDuAn = maDuAn,
                                 CityCode = filterCityCode,
                                 FileName = outFileName,
                                 FilePath = outFilePath,
@@ -1581,7 +1581,7 @@ namespace WebApp.Services
                                 PeriodValue = pValue ?? $"Tháng {month:D2}/{year}",
                                 Year = year,
                                 Month = month,
-                                MaDuAn = "CD45",
+                                MaDuAn = maDuAn,
                                 CityCode = filterCityCode,
                                 FileName = outFileName,
                                 FilePath = outFilePath,
@@ -1720,7 +1720,7 @@ namespace WebApp.Services
                         PeriodValue = pValue ?? $"Tháng {month:D2}/{year}",
                         Year = year,
                         Month = month,
-                        MaDuAn = "CD45",
+                        MaDuAn = maDuAn,
                         CityCode = null,
                         FileName = zipFileName,
                         FilePath = zipFilePath,

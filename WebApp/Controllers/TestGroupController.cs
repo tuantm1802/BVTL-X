@@ -194,7 +194,7 @@ namespace WebApp.Controllers
             try
             {
                 var session = (UserLogin)Session["USER_SESSION"];
-                if (string.IsNullOrWhiteSpace(model.maduan)) model.maduan = "CD45";
+                if (string.IsNullOrWhiteSpace(model.maduan)) model.maduan = ResolveActiveProjectCode(null, legacyUnitTestFallback: "CD45");
                 obj = _testGroupDA.Add(model);
                 if (obj.Error)
                     AddLog("Thêm mới dữ liệu bảng Nhóm thu thập DL(Name: " + model.tennhom_tbh + ", Descripttion: " + model.manhom_tbh + ") lỗi: " + obj.Title);

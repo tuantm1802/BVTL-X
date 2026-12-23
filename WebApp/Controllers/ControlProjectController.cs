@@ -1,8 +1,10 @@
 ﻿using Data.InterfaceDA.MultiProject;
 using Data.MultiProject;
+using Model.ModelExtend;
 using Model.ModelExtend.Base;
 using Model.ModelExtend.MultiProject;
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Web.Mvc;
 using WebApp.Services;
@@ -15,17 +17,20 @@ namespace WebApp.Controllers
         private readonly IProjectAccessService _projectAccessService;
         private readonly IProjectValidityService _projectValidityService;
         private readonly IProjectLifecycleWatchdogService _watchdogService;
+        private readonly IMenuProjectFilterService _menuFilterService;
 
         public ControlProjectController(
             IProjectManagementService projectMgmtService = null,
             IProjectAccessService projectAccessService = null,
             IProjectValidityService projectValidityService = null,
-            IProjectLifecycleWatchdogService watchdogService = null)
+            IProjectLifecycleWatchdogService watchdogService = null,
+            IMenuProjectFilterService menuFilterService = null)
         {
             _projectValidityService = projectValidityService ?? new ProjectValidityService();
             _projectMgmtService = projectMgmtService ?? new ProjectManagementService(null, _projectValidityService);
             _projectAccessService = projectAccessService ?? new ProjectAccessService(null, _projectValidityService);
             _watchdogService = watchdogService ?? new ProjectLifecycleWatchdogService(null, _projectValidityService, null);
+            _menuFilterService = menuFilterService ?? new MenuProjectFilterService();
         }
 
         // GET: ControlProject
@@ -182,6 +187,30 @@ namespace WebApp.Controllers
 
             var list = _projectAccessService.GetUserAccessibleProjects(user);
             return Json(new { success = true, currentProjectCode = GetCurrentProjectCode(), data = list }, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpGet]
+        public ActionResult GetProjectMenu()
+        {
+            var user = GetCurrentUserSession();
+            if (user == null)
+                return StatusJson(401, false, "UNAUTHENTICATED", "Vui lòng đăng nhập.", null);
+
+            var allMenus = Session != null
+                ? (Session["Menus"] as List<MenuModel> ?? new List<MenuModel>())
+                : new List<MenuModel>();
+
+            string currentCode = GetCurrentProjectCode();
+            if (string.IsNullOrEmpty(currentCode))
+                return Json(new { success = true, data = allMenus }, JsonRequestBehavior.AllowGet);
+
+            var detailResult = _projectMgmtService.GetProjectDetail(currentCode, IsCurrentUserAdmin());
+            if (!detailResult.Success || detailResult.Data == null || detailResult.Data.Project == null)
+                return Json(new { success = true, data = allMenus }, JsonRequestBehavior.AllowGet);
+
+            var flags = detailResult.Data.FeatureFlags ?? new List<DuAnFeatureFlagDto>();
+            var filtered = _menuFilterService.FilterMenusForProject(allMenus, detailResult.Data.Project, flags);
+            return Json(new { success = true, data = filtered }, JsonRequestBehavior.AllowGet);
         }
 
         [HttpPost]

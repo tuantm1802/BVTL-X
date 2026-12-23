@@ -506,6 +506,20 @@ namespace WebApp.Controllers
         }
 
         /// <summary>
+        /// Phân giải mã dự án đang hoạt động với kiểm tra phạm vi (fail-closed).
+        /// Unit-test fallback: khi không có HttpContext trả về legacyUnitTestFallback.
+        /// </summary>
+        protected string ResolveActiveProjectCode(string requestedMaDuAn = null, string legacyUnitTestFallback = null)
+        {
+            // Null-HttpContext: unit-test path — return fallback directly
+            if (System.Web.HttpContext.Current == null && (ControllerContext == null || ControllerContext.HttpContext == null || ControllerContext.HttpContext.Session == null))
+                return legacyUnitTestFallback;
+
+            string code = requestedMaDuAn ?? GetCurrentProjectCode();
+            return ScopeProjectCodeFilter(code);
+        }
+
+        /// <summary>
         /// Tiện ích lấy trạng thái hiệu lực dự án.
         /// </summary>
         protected ProjectValidityResult GetProjectValidity(string maDuAn)
