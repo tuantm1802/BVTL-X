@@ -15,12 +15,12 @@
 
 | Wave | Task ID | Lane / Risk | Kênh chạy | Phụ thuộc | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|---|
-| **0** | `CP-PREP` | S / P0 | Project `CrossPact` | — | `DONE` (`:4200` chạy `v0.1.1` + Telegram; cần commit/merge `develop`→`main` sau) | Restarted `14:10:45` (PID `34272`), `extra_copy_files` đã lưu cho `bvtl-x` |
+| **0** | `CP-PREP` | S / P0 | Project `CrossPact` | — | `DONE` (`v0.1.3` @ `372abcd`, đã build sạch) | Chờ restart + pair `:4200` trước khi dispatch `DAS-04` |
 | **0** | `DAS-00` | S / P0 | AGY Direct | — | `DONE` | Fast-forward `staging`, commit meta, push `origin/staging` (`b44c2ba`) |
 | **0** | `DAS-01` | M / **P0** | **CrossPact + AGY** | `CP-PREP`, `DAS-00` | `MERGED_STAGING` (`2768055`) | Hoàn tất Wave 0 — sửa 1 dòng `JobScheduler.log.Warn`, MSBuild 0 lỗi, 58/58 tests (`DAS-01` + `DAS-02`) PASS, BOM `EF BB BF`, 0 secret |
 | **0** | `DAS-02` | M / **P0** | **CrossPact** | `CP-PREP`, `DAS-00` | `MERGED_STAGING` (`1075920`) | `codex` APPROVED, MSBuild 0 lỗi, 31/31 tests mới PASS; worktree đã dọn sạch |
-| **1** | `DAS-03` | L / **P0** | **CrossPact** | `DAS-01`, `DAS-02` | `READY_PACKET` | Schema SQL v2 — đã kiểm chứng DEV SQL 2019 (bắt buộc nới `TokenApi`→512, `Password`→256!) |
-| **1** | `DAS-04` | M / **P0** | **CrossPact** | `DAS-03` | `TODO` | `IProjectValidityService` + `IProjectAccessService` + `[RequireActiveProject]` + unit tests |
+| **1** | `DAS-03` | L / **P0** | **CrossPact + AGY** | `DAS-01`, `DAS-02` | `MERGED_STAGING` (`3892365`) | Schema SQL v2 (`TokenApi NOT NULL`, 12 `DAS03_Owned_*`, rollback order fix, `ApiSyncDtos`, `CS1503` fix); QA 260/260 PASS; user verified build/chạy Local không mất dữ liệu `CD45` |
+| **1** | `DAS-04` | M / **P0** | **CrossPact** | `DAS-03` | `NEXT_UP` | `IProjectValidityService` + `IProjectAccessService` + `[RequireActiveProject]` + unit tests (chờ restart CrossPact `v0.1.3` & pair `:4200`) |
 | **2** | `DAS-05` | M / P1 | AGY Direct / CP | `DAS-04` | `TODO` | `ControlProjectController` + `DuAnDA` (CRUD, gói 6/12/24th, gia hạn, tạm dừng, Archive, `MaskPiiAfterExpiry`, `ArchiveAccessUntil`, Feature Flags) |
 | **2** | `DAS-06` | M / P1 | AGY Direct / CP | `DAS-04` | `TODO` | `ApiController` + `ApiDA` + `ApiBase` (CRUD, mask token, `TestConnection`, `content=metadata` / Schema Drift, bỏ hardcode `2507`) |
 | **2** | `DAS-07` | M / **P0** | **CrossPact** | `DAS-04` | `TODO` | `UserDA` + `UserController` sang `BVTL_QT_NGUOI_DUNG_DU_AN` (sync 2 chiều CSV, role riêng theo dự án, `ValidFrom/To`, chống IDOR) |
@@ -57,6 +57,7 @@ Phạm vi file dự kiến:
 *(Đã tạo trên CrossPact: `TASK-MXY7NWOS-B756` — **`MERGED_STAGING` @ `1075920`**)*
 
 ### Packet `DAS-03` — Schema SQL v2 (Đa Dự Án, Hiệu Lực 6/12/24th, Hybrid REDCap 3 Tầng)
+*(Đã tạo trên CrossPact: `TASK-MXYXPREZ-4D9B` — **`MERGED_STAGING` @ `3892365`**, commit tính năng `e052ef9`, QA `RUN-QA-MXZJTNZN-05FC` 260/260 PASS, user đã build & chạy thử Local không mất dữ liệu `CD45`)*
 > **Kiểm chứng thực tế `BVTL_REPORTING_DEV` (22/12/2026):** SQL Server 2019 (`compatibility_level = 150`, `ISJSON = 1`, hỗ trợ đầy đủ `OPENJSON` & `sp_getapplock`). Baseline: 5 dự án (`CD45` active), 106 API (`BVTL:63, CD43:11, CD45:10, CH07:10, VIIV:12`), 40 users (39 có `MaDuAn`, 3 roles).
 > **⚠️ 2 phát hiện sống còn đã đưa vào scope:** `BVTL_API.TokenApi` đang là **`VARCHAR(100)`** (không chứa nổi chuỗi `enc:v1:...` ~115–150 ký tự!) và `BVTL_QT_NGUOI_DUNG.Password` đang là **`VARCHAR(32)`** (không chứa nổi PBKDF2-v1 48 ký tự lẫn PBKDF2-v2 ~86 ký tự!).
 ```text
@@ -108,10 +109,17 @@ Out-of-scope (không được đụng):
 - **Test dữ liệu DEV (`ScheduledReportTests.cs:166`):** **ĐÃ VÁ** tại `a155186` (không assert cứng `tcvFileCount == 0`, kiểm tra `entry.Length > 0` và `tcvFileCount >= 0`; giữ nguyên test LMHP kiểm chứng bỏ qua TCV 0 dữ liệu).
 - **`DAS-02` P2 follow-up:** `RedactText` regex chưa xử lý escaped quote JSON (`\"`); `Encryptor.VerifyPassword` nên giới hạn biên trên `iterations <= 1_000_000` (chống DoS hash giả); `SecretProtector` v2 tương lai nên đưa prefix `"enc:v2:"` vào MAC input.
 - **`DAS-01` P2 follow-up:** `TelegramNotifierTests` chưa mock kiểm chứng gửi lần lượt tới nhiều `TelegramDefaultChatIds` đã cấu hình (fallback runtime đã có).
-- **CrossPact Retro (4 hạng mục ưu tiên vá bên `D:\dev\crosspact` sau Wave 0):**
-  1. Bơm lỗi từ `test-report.md` vào Context Packet của `CODER` khi `QA_SCRIPT` trả `FAILED_ERROR` (nguyên nhân khiến `DAS-01` chạy vòng thừa với lỗi `CS1061`).
-  2. `removeWorktree()` dùng `--force` (hoặc xóa `.crosspact/tasks` & `.crosspact/bridge` trước) để nút `Dọn Worktree` không bị Git chặn.
-  3. Hiển thị nút `Stop & WIP Checkpoint` cả khi `isManualWaiting` (`ControlTowerClient.tsx:1189`) và bổ sung nút **Đóng/Lưu trữ task** thủ công.
-  4. Cảnh báo rõ trên UI khi Cross-Model ép về `Manual Bridge` vì cả 2 hãng CLI (`claude` + `codex`) đều từng làm Coder.
+- **CrossPact `v0.1.2` (`8f10a25`) — ĐÃ VÁ:**
+  1. Bơm lỗi từ `test-report.md` vào Context Packet của `CODER` khi `QA_SCRIPT` trả `FAILED_ERROR`.
+  2. `removeWorktree()` dùng `--force` để dọn worktree có file runtime untracked.
+  3. Hiển thị nút `Stop & WIP Checkpoint` khi `WAITING_MANUAL` và nút Đóng/Lưu trữ task thủ công.
+  4. Cảnh báo rõ trên UI khi Cross-Model ép về `Manual Bridge`.
+- **CrossPact `v0.1.3` (`372abcd`) — ĐÃ VÁ (chống vòng lặp review & .NET build-aware Coder):**
+  1. Lưu `review.md` vòng trước sang `review-r<N>.md` và bơm trực tiếp vào Context Packet vòng sau (trước khi xóa `review.md`).
+  2. Bơm thư mục `MSBuild.exe` / `vstest.console.exe` / `nuget.exe` / `dotnet.exe` vào `PATH` của `CODER` cho project `.NET`.
+  3. Thêm **Pre-Review Fast Build Gate** (`pre_review_build_check`, mặc định ON): chạy compile/typecheck nhanh ngay sau `CODER` trước khi gọi `REVIEWER`; fail tự trả về `CODER` kèm `test-report.md` (tối đa 1 lần auto-retry).
+  4. Cấu hình **`max_review_rounds`** (`1..5`, mặc định `2`) theo từng project + hướng dẫn phân hạng ghi chú câu chữ tài liệu phụ (`.md`) là P2/P3.
+  5. Vá thêm `paths.ts` chặn Turbopack quét tĩnh thư mục worktree ngoài repo.
+  - Kiểm chứng: `npm run build` PASS, `npm test` 51/51 PASS, `npm run typecheck` PASS, `npm run lint` PASS, clean-room 0 leak.
 - **CrossPact môi trường Reviewer (codex) / Coder (claude):** Sandbox chưa chạy được `MSBuild`/`vstest` (chỉ bước `QA_SCRIPT` của CrossPact hoặc AGY trực tiếp chạy được thật) → giữ quy tắc kiểm chứng chéo trong Decision Card.
 - **CrossPact `:4200`:** Đã restart lúc `14:10:45` (PID `34272`). Cần rà commit/merge nhánh `develop` → `main` bên `D:\dev\crosspact` sau đợt này.
