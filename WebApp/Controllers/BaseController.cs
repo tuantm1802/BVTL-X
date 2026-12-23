@@ -337,6 +337,47 @@ namespace WebApp.Controllers
         /// Lấy danh sách mã tỉnh (63 tỉnh) mà người dùng hiện tại được phép truy cập.
         /// Trả về HashSet rỗng nếu không có quyền (fail-closed), hoặc tập hợp đầy đủ nếu là Admin.
         /// </summary>
+        /// <summary>
+        /// Phân giải tập mã tỉnh được phép dựa trên CityScopeMode của bảng phân quyền dự án v2 (fail-closed với Custom rỗng).
+        /// </summary>
+        public static HashSet<string> ResolveAllowedCityCodesFromAccess(
+            ProjectAccessResult access,
+            Func<HashSet<string>> getAllCities,
+            Func<HashSet<string>> getInheritedCities)
+        {
+            if (access != null && access.AccessSource == AccessSource.AssignmentTable)
+            {
+                if (string.Equals(access.EffectiveCityScopeMode, CityScopeMode.Custom, StringComparison.OrdinalIgnoreCase))
+                {
+                    var customSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    if (!string.IsNullOrWhiteSpace(access.EffectiveCustomCityCodes))
+                    {
+                        foreach (var code in access.EffectiveCustomCityCodes.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            var trimmed = code.Trim();
+                            if (!string.IsNullOrEmpty(trimmed)) customSet.Add(trimmed);
+                        }
+                    }
+                    return customSet;
+                }
+
+                if (string.Equals(access.EffectiveCityScopeMode, CityScopeMode.All, StringComparison.OrdinalIgnoreCase))
+                {
+                    return getAllCities != null ? getAllCities() : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                }
+            }
+
+            return getInheritedCities != null ? getInheritedCities() : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static HashSet<string> GetInheritedCityCodes(CityDA cityDA, int userId)
+        {
+            var cities = cityDA.GetCityReport(userId);
+            if (cities == null || cities.Count == 0)
+                return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            return new HashSet<string>(cities.Select(c => c.Code), StringComparer.OrdinalIgnoreCase);
+        }
+
         protected HashSet<string> GetUserAllowedCityCodes()
         {
             try
@@ -351,11 +392,20 @@ namespace WebApp.Controllers
                 if (user == null) return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
                 var cityDA = new CityDA();
-                var cities = cityDA.GetCityReport((int)user.UserID);
-                if (cities == null || cities.Count == 0)
-                    return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (!user.IsAdmin)
+                {
+                    var currentCode = GetCurrentProjectCode();
+                    if (!string.IsNullOrWhiteSpace(currentCode))
+                    {
+                        var access = new ProjectAccessService().CheckAccess(user, currentCode);
+                        return ResolveAllowedCityCodesFromAccess(
+                            access,
+                            () => new HashSet<string>(cityDA.GetAll().Select(c => c.Code), StringComparer.OrdinalIgnoreCase),
+                            () => GetInheritedCityCodes(cityDA, (int)user.UserID));
+                    }
+                }
 
-                return new HashSet<string>(cities.Select(c => c.Code), StringComparer.OrdinalIgnoreCase);
+                return GetInheritedCityCodes(cityDA, (int)user.UserID);
             }
             catch
             {
@@ -503,6 +553,20 @@ namespace WebApp.Controllers
             {
                 return "__NO_ACCESS__";
             }
+        }
+
+        /// <summary>
+        /// Phân giải mã dự án đang hoạt động với kiểm tra phạm vi (fail-closed).
+        /// Unit-test fallback: khi không có HttpContext trả về legacyUnitTestFallback.
+        /// </summary>
+        protected string ResolveActiveProjectCode(string requestedMaDuAn = null, string legacyUnitTestFallback = null)
+        {
+            // Null-HttpContext: unit-test path — return fallback directly
+            if (System.Web.HttpContext.Current == null && (ControllerContext == null || ControllerContext.HttpContext == null || ControllerContext.HttpContext.Session == null))
+                return legacyUnitTestFallback;
+
+            string code = string.IsNullOrWhiteSpace(requestedMaDuAn) ? GetCurrentProjectCode() : requestedMaDuAn.Trim();
+            return ScopeProjectCodeFilter(code);
         }
 
         /// <summary>

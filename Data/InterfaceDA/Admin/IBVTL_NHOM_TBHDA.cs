@@ -24,7 +24,7 @@ namespace Data.InterfaceDA.Admin
         /// </summary>
         /// <param name="modelSearch"></param>
         /// <returns></returns>
-        List<BVTL_NHOM_TBH> GetAll();
+        List<BVTL_NHOM_TBH> GetAll(string maDuAn = "CD45");
 
         /// <summary>
         /// Lấy Nhóm thu thập dữ liệu theo id

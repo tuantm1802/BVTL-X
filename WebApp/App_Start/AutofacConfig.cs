@@ -76,6 +76,9 @@ namespace WebApp.App_Start
             builder.RegisterType<Data.MultiProject.SyncGovernanceService>().As<Data.InterfaceDA.MultiProject.ISyncGovernanceService>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.ProjectLifecycleWatchdogRepository>().As<Data.InterfaceDA.MultiProject.IProjectLifecycleWatchdogRepository>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.ProjectLifecycleWatchdogService>().As<Data.InterfaceDA.MultiProject.IProjectLifecycleWatchdogService>().InstancePerRequest();
+            // DAS-11: Multi-project scoping
+            builder.RegisterType<Data.MultiProject.ProjectUnitResolver>().As<Data.InterfaceDA.MultiProject.IProjectUnitResolver>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.MenuProjectFilterService>().As<Data.InterfaceDA.MultiProject.IMenuProjectFilterService>().InstancePerRequest();
             builder.RegisterType<global::Common.Common.SecretProtector>().As<global::Common.ICommon.ISecretProtector>().SingleInstance();
             builder.RegisterType<global::Common.Common.ApiBase>().As<global::Common.ICommon.IApiBase>().SingleInstance();
 

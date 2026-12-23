@@ -30,6 +30,7 @@ namespace Model.ModelExtend
 
     public class CD45KhachHangFilterModel
     {
+        public string MaDuAn { get; set; } = "CD45";
         public string Keyword { get; set; }
         public string CityCode { get; set; }
         public string MaNhom { get; set; }

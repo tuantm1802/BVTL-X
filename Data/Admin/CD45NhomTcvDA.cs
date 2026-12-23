@@ -12,7 +12,7 @@ namespace Data.Admin
     {
         private BVTL_REPORTINGEntities db = new BVTL_REPORTINGEntities();
 
-        public List<CD45_NhomTcvViewModel> GetListNhomTcv(string cityCode, string maNhom, string keyword)
+        public List<CD45_NhomTcvViewModel> GetListNhomTcv(string cityCode, string maNhom, string keyword, string maDuAn = "CD45")
         {
             try
             {
@@ -20,9 +20,11 @@ namespace Data.Admin
             }
             catch { }
 
+            if (string.IsNullOrWhiteSpace(maDuAn)) maDuAn = "CD45";
+
             var sql = @"
                 WITH AllNhomTcv AS (
-                    SELECT 
+                    SELECT
                         tcv.ID,
                         RTRIM(tcv.MA_NHOM) AS MA_NHOM,
                         tcv.TEN_NHOM,
@@ -42,12 +44,12 @@ namespace Data.Admin
                         ISNULL(tcv.LA_TCV_NAM_1, CAST(1 AS BIT)) AS LA_TCV_NAM_1
                     FROM CD45_NHOM_TCV tcv
                     LEFT JOIN BVTL_CITES c ON tcv.CITY_CODE = c.Code
-                    LEFT JOIN BVTL_NHOM_TBH n ON (n.maduan = 'CD45' AND (tcv.MA_NHOM = n.manhom_tbh OR (n.manhom_tbh_map IS NOT NULL AND tcv.MA_NHOM = n.manhom_tbh_map)))
-                    WHERE tcv.MADUAN = 'CD45'
+                    LEFT JOIN BVTL_NHOM_TBH n ON (n.maduan = @MaDuAn AND (tcv.MA_NHOM = n.manhom_tbh OR (n.manhom_tbh_map IS NOT NULL AND tcv.MA_NHOM = n.manhom_tbh_map)))
+                    WHERE tcv.MADUAN = @MaDuAn
 
                     UNION ALL
 
-                    SELECT 
+                    SELECT
                         -CAST(ROW_NUMBER() OVER (ORDER BY n.manhom_tbh) AS INT) AS ID,
                         RTRIM(n.manhom_tbh) AS MA_NHOM,
                         n.tennhom_tbh AS TEN_NHOM,
@@ -55,7 +57,7 @@ namespace Data.Admin
                         ISNULL(c.Name, n.city_code) AS CityName,
                         CAST(NULL AS VARCHAR(50)) AS MA_TCV,
                         CAST(NULL AS NVARCHAR(150)) AS TEN_TCV,
-                        ISNULL(n.maduan, 'CD45') AS MADUAN,
+                        ISNULL(n.maduan, @MaDuAn) AS MADUAN,
                         CAST(0 AS BIT) AS IsActive,
                         CAST(GETDATE() AS DATETIME) AS CreatedDate,
                         ISNULL(n.PREFIX, N'Nhóm') AS PREFIX,
@@ -67,21 +69,21 @@ namespace Data.Admin
                         CAST(1 AS BIT) AS LA_TCV_NAM_1
                     FROM BVTL_NHOM_TBH n
                     LEFT JOIN BVTL_CITES c ON n.city_code = c.Code
-                    WHERE (n.maduan = 'CD45' OR n.maduan IS NULL)
+                    WHERE (n.maduan = @MaDuAn OR n.maduan IS NULL)
                       AND (n.maduan IS NULL OR n.maduan NOT IN ('CH07'))
                       AND NOT EXISTS (
-                          SELECT 1 FROM CD45_NHOM_TCV t 
-                          WHERE t.MADUAN = 'CD45' 
+                          SELECT 1 FROM CD45_NHOM_TCV t
+                          WHERE t.MADUAN = @MaDuAn
                             AND (t.MA_NHOM = n.manhom_tbh OR (n.manhom_tbh_map IS NOT NULL AND t.MA_NHOM = n.manhom_tbh_map))
                       )
                 )
-                SELECT 
+                SELECT
                     CAST(ROW_NUMBER() OVER (ORDER BY tcv.CITY_CODE, tcv.MA_NHOM, CASE WHEN tcv.MA_TCV IS NULL THEN 1 ELSE 0 END, TRY_CAST(tcv.MA_TCV AS INT), tcv.TEN_TCV) AS INT) AS RowIndex,
-                    tcv.* 
-                FROM AllNhomTcv tcv 
+                    tcv.*
+                FROM AllNhomTcv tcv
                 WHERE 1=1";
 
-            var pList = new List<SqlParameter>();
+            var pList = new List<SqlParameter> { new SqlParameter("@MaDuAn", maDuAn) };
             if (!string.IsNullOrEmpty(cityCode))
             {
                 var cities = cityCode.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)

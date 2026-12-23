@@ -3,6 +3,8 @@ using Common.Common;
 using Data.InterfaceDA.Admin;
 using Model.ModelExtend;
 using Model.ModelExtend.Base;
+using Model.ModelExtend.MultiProject;
+using WebApp.Common;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -36,6 +38,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public JsonResult GetFilterData()
         {
             try
@@ -51,7 +54,8 @@ namespace WebApp.Controllers
                                     .Select(x => new { CityCode = x.Code, CityName = x.Name })
                                     .ToList();
 
-                var nhomsQuery = _nhomDA.GetAll().Where(x => (x.maduan == "CD45" || string.IsNullOrEmpty(x.maduan)) && x.maduan != "CH07");
+                var scopedProject = ResolveActiveProjectCode(null, legacyUnitTestFallback: "CD45");
+                var nhomsQuery = _nhomDA.GetAll().Where(x => (string.Equals(x.maduan, scopedProject, StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(x.maduan)) && !string.Equals(x.maduan, "CH07", StringComparison.OrdinalIgnoreCase));
                 if (!isAdmin)
                 {
                     nhomsQuery = nhomsQuery.Where(x => !string.IsNullOrEmpty(x.city_code) && allowedCodes.Any(a => string.Equals(a, x.city_code.Trim(), StringComparison.OrdinalIgnoreCase)));
@@ -76,6 +80,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public JsonResult GetList(string cityCode, string maNhom, string keyword)
         {
             try
@@ -96,6 +101,7 @@ namespace WebApp.Controllers
         }
 
         [HttpGet]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public ActionResult ExportExcel(string cityCode, string maNhom)
         {
             try
@@ -161,6 +167,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Write)]
         public JsonResult UpdateNhomPrefix(string maNhom, string prefix, string shortPrefix, string chucDanh = null)
         {
             try
@@ -180,6 +187,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Write)]
         public JsonResult SaveTcv(CD45_TcvSaveModel model)
         {
             try
@@ -207,6 +215,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Write)]
         public JsonResult ToggleTcvStatus(int id)
         {
             try
@@ -225,6 +234,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Write)]
         public JsonResult DeleteTcv(int id)
         {
             try
@@ -243,6 +253,7 @@ namespace WebApp.Controllers
         }
 
         [HttpGet]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public JsonResult GetNextTcvCode(string maNhom)
         {
             try
