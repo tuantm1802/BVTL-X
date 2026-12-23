@@ -542,7 +542,7 @@ namespace BVTL.Tests
 
         private class StubProjectMgmtForMenu : IProjectManagementService
         {
-            public PortfolioSummaryDto GetPortfolio(bool isAdmin, DateTime? now = null) => throw new NotImplementedException();
+            public ProjectPortfolioSummaryDto GetPortfolio(bool isAdmin, DateTime? now = null) => throw new NotImplementedException();
             public ProjectOperationResult<ProjectDetailDto> GetProjectDetail(string maDuAn, bool isAdmin, DateTime? now = null)
             {
                 return ProjectOperationResult<ProjectDetailDto>.Ok(new ProjectDetailDto
@@ -556,11 +556,13 @@ namespace BVTL.Tests
                     }
                 });
             }
-            public ProjectOperationResult<DuAnV2Dto> CreateProject(ProjectUpsertRequest request, string actorUserName, long? actorUserId = null, string ipAddress = null) => throw new NotImplementedException();
-            public ProjectOperationResult<DuAnV2Dto> UpdateProject(ProjectUpsertRequest request, string actorUserName, long? actorUserId = null, string ipAddress = null) => throw new NotImplementedException();
-            public ProjectOperationResult<DuAnV2Dto> ExtendProject(ProjectExtendRequest request, string actorUserName, long? actorUserId = null, string ipAddress = null) => throw new NotImplementedException();
-            public ProjectOperationResult<DuAnV2Dto> ChangeProjectStatus(ProjectStatusChangeRequest request, string actorUserName, long? actorUserId = null, string ipAddress = null) => throw new NotImplementedException();
-            public ProjectOperationResult<DuAnFeatureFlagDto> SetFeatureFlag(FeatureFlagUpdateRequest request, string actorUserName, long? actorUserId = null, string ipAddress = null) => throw new NotImplementedException();
+            public ProjectOperationResult<DuAnV2Dto> CreateProject(ProjectUpsertRequest request, string actorUserName, long? actorUserId, string ipAddress, DateTime? now = null) => throw new NotImplementedException();
+            public ProjectOperationResult<DuAnV2Dto> UpdateProject(ProjectUpsertRequest request, string actorUserName, long? actorUserId, string ipAddress, DateTime? now = null) => throw new NotImplementedException();
+            public ProjectOperationResult<DuAnV2Dto> ExtendProject(ProjectExtendRequest request, string actorUserName, long? actorUserId, string ipAddress, DateTime? now = null) => throw new NotImplementedException();
+            public ProjectOperationResult<DuAnV2Dto> ChangeProjectStatus(ProjectStatusChangeRequest request, string actorUserName, long? actorUserId, string ipAddress, DateTime? now = null) => throw new NotImplementedException();
+            public List<DuAnFeatureFlagDto> GetFeatureFlags(string maDuAn) => new List<DuAnFeatureFlagDto>();
+            public ProjectOperationResult<DuAnFeatureFlagDto> SetFeatureFlag(ProjectFeatureFlagUpdateRequest request, string actorUserName, long? actorUserId, string ipAddress, DateTime? now = null) => throw new NotImplementedException();
+            public List<DuAnGiaHanLogDto> GetRenewalHistory(string maDuAn) => new List<DuAnGiaHanLogDto>();
         }
 
         private class FakeMenuHttpContext : HttpContextBase
@@ -607,7 +609,7 @@ namespace BVTL.Tests
 
             var res = ctrl.GetProjectMenu() as JsonResult;
             Assert.IsNotNull(res);
-            dynamic data = res.Data;
+            object data = res.Data;
             Assert.AreEqual("CD45", (string)data.GetType().GetProperty("currentProjectCode").GetValue(data, null));
             Assert.IsTrue((bool)data.GetType().GetProperty("isValid").GetValue(data, null));
             var enabled = (List<string>)data.GetType().GetProperty("enabledFeatureFlags").GetValue(data, null);

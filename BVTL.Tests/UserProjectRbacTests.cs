@@ -95,7 +95,7 @@ namespace BVTL.Tests
         private class StubNhomTbhDA : IBVTL_NHOM_TBHDA
         {
             public List<NhomTBHPageModel> GetAllByPage(ModelSearch modelSearch) => new List<NhomTBHPageModel>();
-            public List<BVTL_NHOM_TBH> GetAll() => new List<BVTL_NHOM_TBH>();
+            public List<BVTL_NHOM_TBH> GetAll(string maDuAn = "CD45") => new List<BVTL_NHOM_TBH>();
             public BVTL_NHOM_TBH GetItemByMaNhom(string maNhom) => null;
             public List<NhomTBHPageModel> GetItemByMaNhoms(string maNhoms) => new List<NhomTBHPageModel>();
             public List<NhomTBHPageModel> GetItemByMaNhomMap(string maNhom) => new List<NhomTBHPageModel>();
