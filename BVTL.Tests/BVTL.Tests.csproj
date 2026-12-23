@@ -110,6 +110,7 @@
     <Compile Include="ProjectScopingAndMenuTests.cs" />
     <Compile Include="MultiProjectUiEndpointsTests.cs" />
     <Compile Include="ProjectArchiveAndAuditTests.cs" />
+    <Compile Include="MultiProjectE2ESecurityMatrixTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config">

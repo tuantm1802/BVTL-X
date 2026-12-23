@@ -189,7 +189,7 @@ namespace WebApp.Controllers
         {
             try
             {
-                var user = Session["USER_SESSION"] as UserLogin;
+                var user = GetCurrentUserSession();
                 string userName = user != null ? user.UserName : "Admin";
 
                 string activeProject = ResolveScopedProjectForReport(null);
@@ -299,9 +299,10 @@ namespace WebApp.Controllers
         {
             try
             {
-                var user = Session["USER_SESSION"] as UserLogin;
+                var user = GetCurrentUserSession();
                 if (user == null)
                 {
+                    if (Response != null) { Response.StatusCode = 401; Response.TrySkipIisCustomErrors = true; }
                     return Json(new { Success = false, Message = "Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại." });
                 }
 
