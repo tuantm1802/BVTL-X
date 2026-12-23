@@ -739,7 +739,7 @@ namespace BVTL.Tests
         public async Task SyncDataController_SyncDataFromApi_WhenProjectInvalid_WritesLogAndReturnsError()
         {
             var repo = new FakeRepo { LockAcquired = true };
-            var validity = new FakeValidityService { Result = CannotSyncResult("EXPIRED") };
+            var validity = new FakeValidityService { Result = NoSyncResult("EXPIRED") };
             var api = new BVTL_API { Api_Id = 43, Api_Code = "API_EXP", ReportId = "998", maduan = "OLD_PRJ", HrefApi = "https://invalid.local", TokenApi = "dummy" };
             var controller = MakeController(repo, validity, api);
 
