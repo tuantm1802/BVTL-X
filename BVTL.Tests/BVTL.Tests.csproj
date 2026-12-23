@@ -106,6 +106,7 @@
     <Compile Include="RequireActiveProjectAttributeTests.cs" />
     <Compile Include="SyncSchedulerGovernanceTests.cs" />
     <Compile Include="ProjectLifecycleWatchdogTests.cs" />
+    <Compile Include="GenericRedcapSyncTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config">

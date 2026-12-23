@@ -1,8 +1,10 @@
 using Data.API;
 using Data.InterfaceDA.API;
+using Data.MultiProject;
 using Model.Model;
 using Model.ModelExtend.API;
 using Model.ModelExtend.Base;
+using Model.ModelExtend.MultiProject;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,6 +20,18 @@ namespace WebApp.Services
             var result = new List<ProcessModel>();
             var apis = _da.GetAllApi();
             var tableAlls = _da.GetAllApi_Table();
+
+            // DAS-09: build MaDuAn→ProjectType map to include GENERIC_REDCAP APIs without table mappings
+            var projectTypeMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var projects = new ProjectManagementRepository().GetAllProjects();
+                if (projects != null)
+                    foreach (var p in projects)
+                        if (!string.IsNullOrEmpty(p.MaDuAn))
+                            projectTypeMap[p.MaDuAn] = p.ProjectType ?? ProjectType.Legacy;
+            }
+            catch { /* non-fatal: missing table or DB error — treat all as legacy */ }
 
             if (apis != null && apis.Count > 0)
             {
@@ -60,7 +74,12 @@ namespace WebApp.Services
                         }
                     }
 
-                    if (process.TableNames != null && process.TableNames.Count > 0)
+                    // Include if has table mappings OR if the project is GENERIC_REDCAP
+                    string projType;
+                    projectTypeMap.TryGetValue(api.maduan ?? "", out projType);
+                    bool isGeneric = string.Equals(projType, ProjectType.GenericRedcap, StringComparison.OrdinalIgnoreCase);
+
+                    if ((process.TableNames != null && process.TableNames.Count > 0) || isGeneric)
                     {
                         result.Add(process);
                     }

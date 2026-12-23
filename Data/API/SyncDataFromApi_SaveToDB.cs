@@ -2,10 +2,14 @@ using Common;
 using Common.Common;
 using Common.ICommon;
 using Data.InterfaceDA.API;
+using Data.InterfaceDA.MultiProject;
+using Data.MultiProject;
+using Data.MultiProject.RedcapSync;
 using log4net;
 using Model.Model;
 using Model.ModelExtend;
 using Model.ModelExtend.API;
+using Model.ModelExtend.MultiProject;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
 using System;
@@ -16,12 +20,46 @@ using System.Threading.Tasks;
 
 namespace Data.API
 {
-    public class SyncDataFromApi_SaveToDB: ISyncDataFromApi_SaveToDB
+    public class SyncDataFromApi_SaveToDB : ISyncDataFromApi_SaveToDB, ILegacyCd45SyncPipeline
     {
         IInsertDataDA insertDataDA = new InsertDataDA();
         IGetDataFromAPI getDataFromAPI = new GetDataFromAPI();
         IConvertResultApiToEntity _convertResultApiToEntity = new ConvertResultApiToEntity();
         private readonly ILog log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
+        // DAS-09: strategy dispatch (optional — works both via DI and new())
+        private readonly IProjectManagementRepository _projectMgmtRepo;
+        private readonly IApiRegistryRepository _apiRegistryRepo;
+        private readonly IRedcapSyncHandlerFactory _handlerFactory;
+
+        public SyncDataFromApi_SaveToDB(
+            IProjectManagementRepository projectMgmtRepo = null,
+            IApiRegistryRepository apiRegistryRepo = null,
+            IRedcapSyncHandlerFactory handlerFactory = null)
+        {
+            _projectMgmtRepo = projectMgmtRepo ?? new ProjectManagementRepository();
+            _apiRegistryRepo = apiRegistryRepo ?? new ApiRegistryRepository();
+            if (handlerFactory != null)
+            {
+                _handlerFactory = handlerFactory;
+            }
+            else
+            {
+                var secrets = new SecretProtector();
+                var apiBase = new ApiBase();
+                var genericRepo = new GenericRedcapRepository();
+                var generic = new GenericRedcapSyncHandler(apiBase, genericRepo, _apiRegistryRepo, secrets);
+                var cd45 = new CD45DreamhSyncHandler(this);
+                var legacy = new LegacySyncHandler(this);
+                _handlerFactory = new RedcapSyncHandlerFactory(generic, cd45, legacy);
+            }
+        }
+
+        // ILegacyCd45SyncPipeline: seam for unit tests of CD45/Legacy handlers
+        async Task<BaseResult> ILegacyCd45SyncPipeline.ExecuteAsync(
+            string urlApi, string token, string reportId, string maDuAn,
+            List<string> tableNames, string apiCode, string rawOrLabel)
+            => await GetDataFromApi_SaveToDB(urlApi, token, reportId, maDuAn, tableNames, apiCode, rawOrLabel);
 
         public async Task<BaseResult> GetDataFromApi_SaveToDB(string urlApi, string token, string reportId, string maDuAn, List<string> tableNames, string apiCode, string rawOrLabel)
         {
@@ -30,6 +68,43 @@ namespace Data.API
 
             // Cập nhật thời gian bắt đầu đồng bộ
             insertDataDA.UpdateTimeSync(apiCode, true, "");
+
+            // DAS-09: dispatch to GenericRedcapSyncHandler for GENERIC_REDCAP projects
+            try
+            {
+                var projectInfo = _projectMgmtRepo?.GetProjectByCode(maDuAn);
+                var projectType = projectInfo?.ProjectType ?? ProjectType.Legacy;
+                if (string.Equals(projectType, ProjectType.GenericRedcap, StringComparison.OrdinalIgnoreCase))
+                {
+                    var apiRecord = _apiRegistryRepo?.GetApiByCode(apiCode);
+                    var ctx = new RedcapSyncContext
+                    {
+                        UrlApi = urlApi, Token = token, ReportId = reportId,
+                        MaDuAn = maDuAn, TableNames = tableNames ?? new List<string>(),
+                        ApiCode = apiCode, RawOrLabel = rawOrLabel,
+                        ProjectType = projectType,
+                        ApiId = apiRecord?.Api_Id ?? 0,
+                        FormNames = apiRecord?.FormNames,
+                        FilterLogic = apiRecord?.FilterLogic,
+                        ExportDataAccessGroups = apiRecord?.ExportDataAccessGroups ?? false,
+                        TimeoutSeconds = apiRecord?.TimeoutSeconds ?? 60,
+                        MaxRetries = apiRecord?.MaxRetries ?? 1
+                    };
+                    var handler = _handlerFactory?.Resolve(ctx);
+                    if (handler is GenericRedcapSyncHandler)
+                    {
+                        var execResult = await handler.SyncAsync(ctx);
+                        result = execResult.ToBaseResult();
+                        insertDataDA.UpdateTimeSync(apiCode, false, result.Message);
+                        return result;
+                    }
+                }
+            }
+            catch (Exception exDispatch)
+            {
+                log.Warn("DAS-09 dispatch skip, fallback to legacy pipeline: " + new SecretProtector().RedactText(exDispatch.Message));
+            }
+
             try
             {
                 // Call api để lấy dữ liệu
