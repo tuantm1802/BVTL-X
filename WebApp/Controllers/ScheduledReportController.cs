@@ -3,7 +3,9 @@ using Data.Admin;
 using Data.InterfaceDA.Admin;
 using log4net;
 using Model.ModelExtend.Base;
+using Model.ModelExtend.MultiProject;
 using Model.ModelExtend.Report;
+using WebApp.Common;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -38,6 +40,7 @@ namespace WebApp.Controllers
         }
 
         [HttpGet]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public JsonResult GetSettings()
         {
             try
@@ -53,6 +56,7 @@ namespace WebApp.Controllers
         }
 
         [HttpGet]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public JsonResult GetFilterData()
         {
             try
@@ -95,6 +99,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Write)]
         public async Task<JsonResult> SaveSettings(int runDay, int runHour, bool isActive)
         {
             try
@@ -124,6 +129,7 @@ namespace WebApp.Controllers
         }
 
         [HttpGet]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public JsonResult GetLogs(string reportType = null, int? year = null, int? month = null, int pageIndex = 1, int pageSize = 15, string periodType = null, string format = null)
         {
             try
@@ -148,6 +154,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Write)]
         public async Task<JsonResult> TriggerExportNow(int? year = null, int? month = null, string reportType = "ALL", string periodType = "Month", int? quarter = null, string cityCode = null, string maNhom = null, string format = "EXCEL")
         {
             try
@@ -235,6 +242,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Write)]
         public JsonResult DeleteLog(long id)
         {
             try
@@ -292,6 +300,7 @@ namespace WebApp.Controllers
         }
 
         [HttpGet]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public ActionResult DownloadFile(long id)
         {
             try

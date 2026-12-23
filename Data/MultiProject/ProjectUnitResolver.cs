@@ -1,6 +1,7 @@
 using Data.InterfaceDA.MultiProject;
 using Model.ModelExtend.MultiProject;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,7 +21,17 @@ namespace Data.MultiProject
             {
                 try
                 {
-                    payload = JsonConvert.DeserializeObject<Dictionary<string, string>>(record.PayloadJson);
+                    var obj = JObject.Parse(record.PayloadJson);
+                    var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var prop in obj.Properties())
+                    {
+                        dict[prop.Name] = prop.Value == null || prop.Value.Type == JTokenType.Null
+                            ? null
+                            : (prop.Value.Type == JTokenType.String
+                                ? prop.Value.Value<string>()
+                                : prop.Value.ToString(Formatting.None));
+                    }
+                    payload = dict;
                 }
                 catch { }
             }

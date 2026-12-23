@@ -4,9 +4,15 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Model.ModelExtend;
 using Model.ModelExtend.Base;
 using Model.ModelExtend.MultiProject;
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Reflection;
 using System.Web;
+using System.Web.Mvc;
+using System.Web.Routing;
+using WebApp.Common;
 using WebApp.Controllers;
 
 namespace BVTL.Tests
@@ -413,6 +419,202 @@ namespace BVTL.Tests
             var flags = new List<DuAnFeatureFlagDto>(); // no flags
             var filtered = _menuSvc.FilterMenusForProject(menus, GenericProject(), flags);
             Assert.AreEqual(1, filtered.Count);
+        }
+
+        // ========================================================================
+        // 7. DAS-11 P0 completion tests (CityScopeMode, JObject payload, RequireActiveProject attrs, GetProjectMenu)
+        // ========================================================================
+
+        [TestMethod]
+        public void ResolveAllowedCityCodes_CustomMode_ParsesTrimmedCodes()
+        {
+            var access = new ProjectAccessResult
+            {
+                AccessSource = AccessSource.AssignmentTable,
+                EffectiveCityScopeMode = CityScopeMode.Custom,
+                EffectiveCustomCityCodes = "HNO, hcm ; NAN"
+            };
+            var result = BaseController.ResolveAllowedCityCodesFromAccess(
+                access,
+                () => new HashSet<string>(new[] { "HNO", "HCM", "HPG", "NAN" }),
+                () => new HashSet<string>(new[] { "HPG" }));
+
+            Assert.AreEqual(3, result.Count);
+            Assert.IsTrue(result.Contains("HNO"));
+            Assert.IsTrue(result.Contains("HCM"));
+            Assert.IsTrue(result.Contains("NAN"));
+            Assert.IsFalse(result.Contains("HPG"));
+        }
+
+        [TestMethod]
+        public void ResolveAllowedCityCodes_CustomModeBlank_FailClosedEmpty()
+        {
+            var access = new ProjectAccessResult
+            {
+                AccessSource = AccessSource.AssignmentTable,
+                EffectiveCityScopeMode = CityScopeMode.Custom,
+                EffectiveCustomCityCodes = "   "
+            };
+            var result = BaseController.ResolveAllowedCityCodesFromAccess(
+                access,
+                () => new HashSet<string>(new[] { "HNO" }),
+                () => new HashSet<string>(new[] { "HNO" }));
+
+            Assert.AreEqual(0, result.Count);
+        }
+
+        [TestMethod]
+        public void ResolveAllowedCityCodes_AllMode_ReturnsAllCities()
+        {
+            var access = new ProjectAccessResult
+            {
+                AccessSource = AccessSource.AssignmentTable,
+                EffectiveCityScopeMode = CityScopeMode.All
+            };
+            var result = BaseController.ResolveAllowedCityCodesFromAccess(
+                access,
+                () => new HashSet<string>(new[] { "HNO", "HCM", "HPG" }),
+                () => new HashSet<string>(new[] { "HNO" }));
+
+            Assert.AreEqual(3, result.Count);
+        }
+
+        [TestMethod]
+        public void ResolveAllowedCityCodes_InheritOrFallback_ReturnsInherited()
+        {
+            var inheritAccess = new ProjectAccessResult
+            {
+                AccessSource = AccessSource.AssignmentTable,
+                EffectiveCityScopeMode = CityScopeMode.Inherit
+            };
+            var csvAccess = new ProjectAccessResult
+            {
+                AccessSource = AccessSource.CsvFallback,
+                EffectiveCityScopeMode = CityScopeMode.All
+            };
+
+            var r1 = BaseController.ResolveAllowedCityCodesFromAccess(
+                inheritAccess,
+                () => new HashSet<string>(new[] { "HNO", "HCM" }),
+                () => new HashSet<string>(new[] { "NBI" }));
+            var r2 = BaseController.ResolveAllowedCityCodesFromAccess(
+                csvAccess,
+                () => new HashSet<string>(new[] { "HNO", "HCM" }),
+                () => new HashSet<string>(new[] { "NBI" }));
+
+            Assert.AreEqual(1, r1.Count);
+            Assert.IsTrue(r1.Contains("NBI"));
+            Assert.AreEqual(1, r2.Count);
+            Assert.IsTrue(r2.Contains("NBI"));
+        }
+
+        [TestMethod]
+        public void ProjectUnitResolver_MixedTypeJsonPayload_ParsesWithoutThrowing()
+        {
+            var proj = new DuAnV2Dto { MaDuAn = "P2", UnitMappingMode = UnitMappingMode.FieldName, UnitMappingField = "site_id" };
+            var rec = new RedcapRawRecordDto
+            {
+                PayloadJson = "{\"age\":25,\"active\":true,\"note\":null,\"site_id\":\"HN_01\",\"meta\":{\"x\":1}}"
+            };
+
+            var res = _resolver.Resolve(proj, rec);
+            Assert.AreEqual("HN_01", res.UnitCode);
+            Assert.IsFalse(res.IsGlobal);
+        }
+
+        [TestMethod]
+        public void RequireActiveProject_AppliedWithExpectedModesOnKeyActions()
+        {
+            var dqRead = typeof(DataQualityController).GetMethod("GetLogs").GetCustomAttribute<RequireActiveProjectAttribute>();
+            var dqWrite = typeof(DataQualityController).GetMethod("ResolveLog").GetCustomAttribute<RequireActiveProjectAttribute>();
+            var tcvWrite = typeof(NhomTCVCD45Controller).GetMethod("SaveTcv").GetCustomAttribute<RequireActiveProjectAttribute>();
+            var schedWrite = typeof(ScheduledReportController).GetMethod("SaveSettings").GetCustomAttribute<RequireActiveProjectAttribute>();
+
+            Assert.IsNotNull(dqRead);
+            Assert.AreEqual(ProjectAccessMode.Read, dqRead.Mode);
+            Assert.IsNotNull(dqWrite);
+            Assert.AreEqual(ProjectAccessMode.Write, dqWrite.Mode);
+            Assert.IsNotNull(tcvWrite);
+            Assert.AreEqual(ProjectAccessMode.Write, tcvWrite.Mode);
+            Assert.IsNotNull(schedWrite);
+            Assert.AreEqual(ProjectAccessMode.Write, schedWrite.Mode);
+        }
+
+        private class StubProjectMgmtForMenu : IProjectManagementService
+        {
+            public PortfolioSummaryDto GetPortfolio(bool isAdmin, DateTime? now = null) => throw new NotImplementedException();
+            public ProjectOperationResult<ProjectDetailDto> GetProjectDetail(string maDuAn, bool isAdmin, DateTime? now = null)
+            {
+                return ProjectOperationResult<ProjectDetailDto>.Ok(new ProjectDetailDto
+                {
+                    Project = new DuAnV2Dto { MaDuAn = maDuAn, ProjectType = ProjectType.DreamH, LifecycleStatus = LifecycleStatus.Active },
+                    Validity = new ProjectValidityResult { MaDuAn = maDuAn, CanRead = true, EffectiveLifecycleStatus = LifecycleStatus.Active },
+                    FeatureFlags = new List<DuAnFeatureFlagDto>
+                    {
+                        new DuAnFeatureFlagDto { FlagCode = FeatureFlagCode.DataQuality, IsEnabled = true },
+                        new DuAnFeatureFlagDto { FlagCode = FeatureFlagCode.BaoCaoBacSi, IsEnabled = false }
+                    }
+                });
+            }
+            public ProjectOperationResult<DuAnV2Dto> CreateProject(ProjectUpsertRequest request, string actorUserName, long? actorUserId = null, string ipAddress = null) => throw new NotImplementedException();
+            public ProjectOperationResult<DuAnV2Dto> UpdateProject(ProjectUpsertRequest request, string actorUserName, long? actorUserId = null, string ipAddress = null) => throw new NotImplementedException();
+            public ProjectOperationResult<DuAnV2Dto> ExtendProject(ProjectExtendRequest request, string actorUserName, long? actorUserId = null, string ipAddress = null) => throw new NotImplementedException();
+            public ProjectOperationResult<DuAnV2Dto> ChangeProjectStatus(ProjectStatusChangeRequest request, string actorUserName, long? actorUserId = null, string ipAddress = null) => throw new NotImplementedException();
+            public ProjectOperationResult<DuAnFeatureFlagDto> SetFeatureFlag(FeatureFlagUpdateRequest request, string actorUserName, long? actorUserId = null, string ipAddress = null) => throw new NotImplementedException();
+        }
+
+        private class FakeMenuHttpContext : HttpContextBase
+        {
+            public override HttpSessionStateBase Session { get; } = new FakeMenuSession();
+            public override HttpResponseBase Response { get; } = new FakeMenuResponse();
+        }
+
+        private class FakeMenuSession : HttpSessionStateBase
+        {
+            private readonly Dictionary<string, object> _s = new Dictionary<string, object>();
+            public override object this[string name] { get => _s.ContainsKey(name) ? _s[name] : null; set => _s[name] = value; }
+        }
+
+        private class FakeMenuResponse : HttpResponseBase
+        {
+            public override int StatusCode { get; set; } = 200;
+            public override bool TrySkipIisCustomErrors { get; set; }
+        }
+
+        private class TestableMenuControlProjectController : ControlProjectController
+        {
+            public UserLogin FakeUser { get; set; }
+            public TestableMenuControlProjectController(IProjectManagementService mgmt) : base(mgmt, null, null, null, new MenuProjectFilterService()) { }
+            protected override UserLogin GetCurrentUserSession() => FakeUser;
+        }
+
+        [TestMethod]
+        public void ControlProject_GetProjectMenu_ReturnsProjectCodeFlagsAndFilteredMenus()
+        {
+            var ctrl = new TestableMenuControlProjectController(new StubProjectMgmtForMenu())
+            {
+                FakeUser = new UserLogin { UserID = 1, UserName = "admin", IsAdmin = true }
+            };
+            var ctx = new FakeMenuHttpContext();
+            ctx.Session["CURRENT_PROJECT_CODE"] = "CD45";
+            ctx.Session["Menus"] = new List<MenuModel>
+            {
+                MakeMenu("CD45", "DataQuality"),
+                MakeMenu("CD45", "BaoCaoBacSiCD45"),
+                MakeMenu("", "Home")
+            };
+            ctrl.ControllerContext = new ControllerContext(ctx, new RouteData(), ctrl);
+
+            var res = ctrl.GetProjectMenu() as JsonResult;
+            Assert.IsNotNull(res);
+            dynamic data = res.Data;
+            Assert.AreEqual("CD45", (string)data.GetType().GetProperty("currentProjectCode").GetValue(data, null));
+            Assert.IsTrue((bool)data.GetType().GetProperty("isValid").GetValue(data, null));
+            var enabled = (List<string>)data.GetType().GetProperty("enabledFeatureFlags").GetValue(data, null);
+            Assert.AreEqual(1, enabled.Count);
+            Assert.AreEqual(FeatureFlagCode.DataQuality, enabled[0]);
+            var filtered = (List<MenuModel>)data.GetType().GetProperty("data").GetValue(data, null);
+            Assert.AreEqual(2, filtered.Count);
         }
     }
 }

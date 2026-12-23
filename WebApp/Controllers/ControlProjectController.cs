@@ -5,6 +5,7 @@ using Model.ModelExtend.Base;
 using Model.ModelExtend.MultiProject;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Web.Mvc;
 using WebApp.Services;
@@ -210,7 +211,19 @@ namespace WebApp.Controllers
 
             var flags = detailResult.Data.FeatureFlags ?? new List<DuAnFeatureFlagDto>();
             var filtered = _menuFilterService.FilterMenusForProject(allMenus, detailResult.Data.Project, flags);
-            return Json(new { success = true, data = filtered }, JsonRequestBehavior.AllowGet);
+            var enabledFlags = flags
+                .Where(f => f != null && f.IsEnabled && !string.IsNullOrWhiteSpace(f.FlagCode))
+                .Select(f => f.FlagCode)
+                .ToList();
+            return Json(new
+            {
+                success = true,
+                currentProjectCode = currentCode,
+                isValid = detailResult.Data.Validity != null ? detailResult.Data.Validity.CanRead : true,
+                validity = detailResult.Data.Validity,
+                enabledFeatureFlags = enabledFlags,
+                data = filtered
+            }, JsonRequestBehavior.AllowGet);
         }
 
         [HttpPost]

@@ -7,6 +7,8 @@ using ClosedXML.Excel;
 using Data.Admin;
 using Data.InterfaceDA;
 using Model.ModelExtend.API.CD45;
+using Model.ModelExtend.MultiProject;
+using WebApp.Common;
 
 namespace WebApp.Controllers
 {
@@ -20,6 +22,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public JsonResult GetLogs(string maDuAn, string apiCode, string severity, string keyword, bool? isResolved, string cityCode = null, string maNhom = null, int pageIndex = 1, int pageSize = 20)
         {
             try
@@ -36,6 +39,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public JsonResult GetStats(string maDuAn)
         {
             try
@@ -51,6 +55,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Write)]
         public JsonResult ResolveLog(long id, string note)
         {
             try
@@ -65,6 +70,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Write)]
         public JsonResult UpdateResolveStatus(long id, bool isResolved, string note)
         {
             try
@@ -79,6 +85,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public JsonResult GetGroupedLogs(string maDuAn, string severity)
         {
             try
@@ -94,6 +101,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public JsonResult GetStatsByNhom(string maDuAn)
         {
             try
@@ -109,6 +117,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public JsonResult GetLogsByUnit(string maDuAn, string cityCode, string maNhom, string metricType)
         {
             try
@@ -124,6 +133,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [RequireActiveProject(Mode = ProjectAccessMode.Write)]
         public JsonResult ScanDuplicates(string maDuAn)
         {
             try
@@ -139,6 +149,7 @@ namespace WebApp.Controllers
         }
 
         [HttpGet]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public ActionResult ExportExcel(string tabType, string maDuAn, string apiCode, string severity, string keyword, string isResolved, string cityCode = null, string maNhom = null)
         {
             try
@@ -162,7 +173,7 @@ namespace WebApp.Controllers
                         var list = _dataQualityDA.GetGroupedLogs(maDuAn, severity);
                         var ws = workbook.Worksheets.Add("GomNhom_QuyTac");
                         string subtitle = $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm} | Bộ lọc mức độ: {(string.IsNullOrEmpty(severity) ? "Tất cả" : severity)} | Tổng số quy tắc vi phạm: {list.Count}";
-                        BuildSheetGrouped(ws, list, subtitle);
+                        BuildSheetGrouped(ws, list, subtitle, maDuAn);
                         fileName = $"GomNhom_QuyTac_{maDuAn}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                     }
                     else if (tabType == "byunit")
@@ -170,7 +181,7 @@ namespace WebApp.Controllers
                         var list = _dataQualityDA.GetStatsByNhom(maDuAn);
                         var ws = workbook.Worksheets.Add("ThongKe_DonVi");
                         string subtitle = $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm} | Dự án: {maDuAn} | Tổng số đơn vị (Tỉnh/CBO): {list.Count}";
-                        BuildSheetByUnit(ws, list, subtitle);
+                        BuildSheetByUnit(ws, list, subtitle, maDuAn);
                         fileName = $"ThongKe_DonVi_{maDuAn}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                     }
                     else if (tabType == "multi")
@@ -178,19 +189,19 @@ namespace WebApp.Controllers
                         // 1. Sheet Thống kê theo Đơn vị (Cấp quản trị đơn vị)
                         var unitList = _dataQualityDA.GetStatsByNhom(maDuAn);
                         var wsUnit = workbook.Worksheets.Add("ThongKe_DonVi");
-                        BuildSheetByUnit(wsUnit, unitList, $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm} | Dự án: {maDuAn} | Tổng số đơn vị (Tỉnh/CBO): {unitList.Count}");
+                        BuildSheetByUnit(wsUnit, unitList, $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm} | Dự án: {maDuAn} | Tổng số đơn vị (Tỉnh/CBO): {unitList.Count}", maDuAn);
 
                         // 2. Sheet Gom nhóm theo Quy tắc (Cấp phân loại quy tắc)
                         var grpList = _dataQualityDA.GetGroupedLogs(maDuAn, null);
                         var wsGrp = workbook.Worksheets.Add("GomNhom_QuyTac");
-                        BuildSheetGrouped(wsGrp, grpList, $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm} | Dự án: {maDuAn} | Tổng số quy tắc vi phạm: {grpList.Count}");
+                        BuildSheetGrouped(wsGrp, grpList, $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm} | Dự án: {maDuAn} | Tổng số quy tắc vi phạm: {grpList.Count}", maDuAn);
 
                         // 3. Sheet Chi tiết Sự kiện & Cảnh báo (Cấp chi tiết bản ghi)
                         int totalRows = 0;
                         var logs = _dataQualityDA.GetLogs(maDuAn, apiCode, severity, keyword, resolvedBool, 1, 10000, out totalRows, cityCode, maNhom);
                         var wsDetails = workbook.Worksheets.Add("ChiTiet_CanhBao");
                         string subtitle = $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm} | Tổng số bản ghi chi tiết: {logs.Count}";
-                        BuildSheetDetails(wsDetails, logs, subtitle);
+                        BuildSheetDetails(wsDetails, logs, subtitle, maDuAn);
 
                         fileName = $"BaoCao_ChatLuongDuLieu_{maDuAn}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                     }
@@ -200,7 +211,7 @@ namespace WebApp.Controllers
                         var logs = _dataQualityDA.GetLogs(maDuAn, apiCode, "WARNING", null, false, 1, 10000, out totalRows, cityCode, maNhom);
                         var ws = workbook.Worksheets.Add("CanhBaoDuLieu");
                         string subtitle = $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm} | Danh sách cảnh báo chưa xử lý (cho M&E) | Tổng số: {logs.Count}";
-                        BuildSheetDetails(ws, logs, subtitle);
+                        BuildSheetDetails(ws, logs, subtitle, maDuAn);
                         fileName = $"CanhBao_REDCap_{maDuAn}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                     }
                     else // "details"
@@ -213,7 +224,7 @@ namespace WebApp.Controllers
                         if (!string.IsNullOrEmpty(maNhom)) filterDesc += $", Nhóm: {maNhom}";
                         if (!string.IsNullOrEmpty(keyword)) filterDesc += $", Từ khóa: '{keyword}'";
                         string subtitle = $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm} | Bộ lọc: [{filterDesc}] | Tổng số bản ghi: {logs.Count}";
-                        BuildSheetDetails(ws, logs, subtitle);
+                        BuildSheetDetails(ws, logs, subtitle, maDuAn);
                         fileName = $"NhatKy_ChiTiet_{maDuAn}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
                     }
 
@@ -231,6 +242,7 @@ namespace WebApp.Controllers
         }
 
         [HttpGet]
+        [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public ActionResult ExportExcelWarnings(string maDuAn, string apiCode)
         {
             return ExportExcel("warnings", maDuAn, apiCode, null, null, "false");
@@ -315,7 +327,7 @@ namespace WebApp.Controllers
             ws.Columns().AdjustToContents();
         }
 
-        private void BuildSheetGrouped(IXLWorksheet ws, List<GroupedDataQualityLogModel> list, string subtitle)
+        private void BuildSheetGrouped(IXLWorksheet ws, List<GroupedDataQualityLogModel> list, string subtitle, string maDuAn = "CD45")
         {
             ws.Cell("A1").Value = $"BẢNG TỔNG HỢP VI PHẠM THEO MÃ QUY TẮC CHUẨN HÓA DỮ LIỆU REDCAP (DỰ ÁN {maDuAn})";
             ws.Range("A1:K1").Merge().Style.Font.Bold = true;
@@ -433,7 +445,7 @@ namespace WebApp.Controllers
             ws.Columns().AdjustToContents();
         }
 
-        private void BuildSheetByUnit(IXLWorksheet ws, List<DataQualityStatsByNhomModel> list, string subtitle)
+        private void BuildSheetByUnit(IXLWorksheet ws, List<DataQualityStatsByNhomModel> list, string subtitle, string maDuAn = "CD45")
         {
             ws.Cell("A1").Value = $"BẢNG THỐNG KÊ CHẤT LƯỢNG DỮ LIỆU REDCAP THEO ĐƠN VỊ TỈNH / NHÓM CBO (DỰ ÁN {maDuAn})";
             ws.Range("A1:K1").Merge().Style.Font.Bold = true;
