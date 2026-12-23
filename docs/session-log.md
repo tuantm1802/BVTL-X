@@ -2600,3 +2600,45 @@ edcap_data_access_group (DAG) và chuẩn hóa số nguyên mã TCV (bỏ số 0
 ### Bổ sung Phiên 58 (v1.9.1 - 01/12/2026): Tinh chỉnh tiêu đề hiển thị trên BaoCaoChiSoCD45
 - Lược bỏ tiền tố tiếng Anh Breakdown tại 8 tiêu đề bảng chi tiết phân tổ trên WebApp/Views/BaoCaoChiSoCD45/Index.cshtml để giao diện gọn gàng và thuần Việt hơn.
 - Phát hành v1.9.1, đóng gói BVTL_WebApp_Publish_v1.9.1.rar, đồng bộ Git và triển khai lên DEV & PROD.
+
+---
+
+## Phiên 59: 23/12/2026 | Thực hiện bởi: Claude (CrossPact CODER — DAS-03)
+
+### Mục tiêu: DAS-03 — Schema SQL v2 (Đa Dự Án, Hiệu Lực 6/12/24th & Hybrid REDCap 3 Tầng)
+
+### Đã hoàn thành:
+1. **SQL_MultiProject_v2_Schema.sql** (gốc repo, UTF-8 with BOM EF BB BF):
+   - §0 Guard PROD (RAISERROR nếu DB_NAME() LIKE '%PROD%')
+   - §1a Nới VARCHAR: BVTL_API.TokenApi → 512, BVTL_QT_NGUOI_DUNG.Password → 256, .MaDuAn → 250
+   - §1b 22 cột mới cho BVTL_DU_AN (IsActive, ProjectType, LifecycleStatus, GracePeriodDays DEFAULT 30, StartDate/EndDate, DurationMonths, AutoPauseSyncOnExpire, ReadOnlyOnExpire, MaskPiiAfterExpiry, UnitMappingMode, OwnerUserId, ArchivedAt, v.v.)
+   - §1c 12 cột mới cho BVTL_API (BaseServerUrl, FormNames, ExportDataAccessGroups DEFAULT 0, TimeoutSeconds DEFAULT 120, MaxRetries DEFAULT 3, IsTokenEncrypted, TokenMaskedPreview, v.v.)
+   - §2 12 bảng mới: BVTL_SYS_SETTING, BVTL_DU_AN_GIA_HAN_LOG, BVTL_DU_AN_FEATURE_FLAG, BVTL_DU_AN_NOTIFY_CFG, BVTL_QT_NGUOI_DUNG_DU_AN, BVTL_API_SYNC_LOG, BVTL_API_FIELD_MAPPING, REDCAP_RAW_RECORD (CHECK ISJSON), REDCAP_DATA_DICTIONARY, REDCAP_INDICATOR_DEF, BVTL_AUDIT_LOG, BVTL_DU_AN_SNAPSHOT
+   - §3 Seed idempotent: 2 SysSetting + 7 FeatureFlag CD45
+   - §4 Backfill: CD45 → DREAMH/Active, BVTL/CD43/CH07/VIIV → LEGACY/Archived, ReportId='2507' ExportDAG=1
+   - §4b Backfill BVTL_QT_NGUOI_DUNG_DU_AN từ STRING_SPLIT(MaDuAn)
+2. **SQL_MultiProject_v2_Rollback_Notes.md** — hướng dẫn rollback thủ công an toàn theo 5 bước
+3. **Model/ModelExtend/MultiProject/** — 5 file DTO/POCO (MultiProjectConstants, ProjectLifecycleDtos, ApiSyncDtos, RedcapHybridDtos, GovernanceDtos), namespace Model.ModelExtend.MultiProject, defaults khớp SQL
+4. **BVTL.Tests/MultiProjectSchemaTests.cs** — 11 test methods: P0 BOM, NoProD, NoDropTable, NoMojibake, NoLiteralSecret; P1 12Tables, CoreColumns, IdempotentPattern, ProdGuard, DTODefaults; P2 FeatureFlags, SysSetting
+5. **Model/Model.csproj + BVTL.Tests/BVTL.Tests.csproj** — khai báo đầy đủ Compile Include
+
+### Chưa hoàn thành / Cần làm tiếp:
+- **Chạy build/test thủ công**: Sandbox session này không thể chạy msbuild (ở C:\Program Files). Developer cần tự chạy:
+  ```
+  msbuild WebApp.sln /p:Configuration=Debug /nodeReuse:false /p:UseSharedCompilation=false
+  vstest.console.exe BVTL.Tests\bin\Debug\BVTL.Tests.dll
+  ```
+- **Admin actions**: Cập nhật StartDate/EndDate cho CD45; kiểm tra BVTL_QT_NGUOI_DUNG_DU_AN có RoleId=NULL.
+- **Chạy SQL trên DEV DB** (KHÔNG PROD): Mở SSMS, chạy SQL_MultiProject_v2_Schema.sql 2 lần liên tiếp để xác nhận idempotent.
+
+### Files thay đổi:
+- `SQL_MultiProject_v2_Schema.sql` (New)
+- `SQL_MultiProject_v2_Rollback_Notes.md` (New)
+- `Model/ModelExtend/MultiProject/MultiProjectConstants.cs` (New)
+- `Model/ModelExtend/MultiProject/ProjectLifecycleDtos.cs` (New)
+- `Model/ModelExtend/MultiProject/ApiSyncDtos.cs` (New)
+- `Model/ModelExtend/MultiProject/RedcapHybridDtos.cs` (New)
+- `Model/ModelExtend/MultiProject/GovernanceDtos.cs` (New)
+- `BVTL.Tests/MultiProjectSchemaTests.cs` (New)
+- `Model/Model.csproj` (Modified — +5 Compile Include)
+- `BVTL.Tests/BVTL.Tests.csproj` (Modified — +1 Compile Include)

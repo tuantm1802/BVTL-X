@@ -94,6 +94,7 @@
     <Compile Include="SyncDataValidationTests.cs" />
     <Compile Include="TelegramConfigTests.cs" />
     <Compile Include="TelegramNotifierTests.cs" />
+    <Compile Include="MultiProjectSchemaTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config">

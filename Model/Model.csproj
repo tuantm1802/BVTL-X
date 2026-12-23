@@ -102,6 +102,11 @@
     <Compile Include="ModelExtend\CityMappingModel.cs" />
     <Compile Include="ModelExtend\BVTL_NHOM_TBH_Extend.cs" />
     <Compile Include="ModelExtend\BVTL_DU_AN_Extend.cs" />
+    <Compile Include="ModelExtend\MultiProject\MultiProjectConstants.cs" />
+    <Compile Include="ModelExtend\MultiProject\ProjectLifecycleDtos.cs" />
+    <Compile Include="ModelExtend\MultiProject\ApiSyncDtos.cs" />
+    <Compile Include="ModelExtend\MultiProject\RedcapHybridDtos.cs" />
+    <Compile Include="ModelExtend\MultiProject\GovernanceDtos.cs" />
     <Compile Include="ModelExtend\CustomerPageModel.cs" />
     <Compile Include="ModelExtend\DuongSuDungPageModel.cs" />
     <Compile Include="ModelExtend\KetQuaACEPageModel.cs" />
