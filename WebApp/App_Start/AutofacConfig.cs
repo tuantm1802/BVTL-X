@@ -79,6 +79,15 @@ namespace WebApp.App_Start
             builder.RegisterType<global::Common.Common.SecretProtector>().As<global::Common.ICommon.ISecretProtector>().SingleInstance();
             builder.RegisterType<global::Common.Common.ApiBase>().As<global::Common.ICommon.IApiBase>().SingleInstance();
 
+            // DAS-09: Generic REDCap sync strategy
+            // CD45/Legacy handlers get null pipeline in DI (SyncAsync never called in production;
+            // only CanHandle is used for factory routing — ILegacyCd45SyncPipeline only needed in unit tests)
+            builder.RegisterType<Data.MultiProject.GenericRedcapRepository>().As<Data.InterfaceDA.MultiProject.IGenericRedcapRepository>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.RedcapSync.GenericRedcapSyncHandler>().InstancePerRequest();
+            builder.Register(c => new Data.MultiProject.RedcapSync.CD45DreamhSyncHandler(null)).InstancePerRequest();
+            builder.Register(c => new Data.MultiProject.RedcapSync.LegacySyncHandler(null)).InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.RedcapSync.RedcapSyncHandlerFactory>().As<Data.InterfaceDA.MultiProject.IRedcapSyncHandlerFactory>().InstancePerRequest();
+
             // Khá»Ÿi táº¡o container
             var container = builder.Build();
 
