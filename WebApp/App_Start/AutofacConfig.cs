@@ -64,6 +64,11 @@ namespace WebApp.App_Start
             builder.RegisterType<Data.API.InsertDataDA>().As<Data.InterfaceDA.API.IInsertDataDA>().InstancePerRequest();
             builder.RegisterType<Data.API.GetDataFromAPI>().As<Data.InterfaceDA.API.IGetDataFromAPI>().InstancePerRequest();
             builder.RegisterType<Data.API.SyncDataFromApi_SaveToDB>().As<Data.InterfaceDA.API.ISyncDataFromApi_SaveToDB>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.ProjectRepository>().As<Data.InterfaceDA.MultiProject.IProjectRepository>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.ProjectValidityService>().As<Data.InterfaceDA.MultiProject.IProjectValidityService>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.ProjectAccessService>().As<Data.InterfaceDA.MultiProject.IProjectAccessService>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.ProjectManagementRepository>().As<Data.InterfaceDA.MultiProject.IProjectManagementRepository>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.ProjectManagementService>().As<Data.InterfaceDA.MultiProject.IProjectManagementService>().InstancePerRequest();
 
             // Khá»Ÿi táº¡o container
             var container = builder.Build();

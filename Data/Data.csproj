@@ -155,9 +155,13 @@
     <Compile Include="InterfaceDA\MultiProject\IProjectRepository.cs" />
     <Compile Include="InterfaceDA\MultiProject\IProjectValidityService.cs" />
     <Compile Include="InterfaceDA\MultiProject\IProjectAccessService.cs" />
+    <Compile Include="InterfaceDA\MultiProject\IProjectManagementRepository.cs" />
+    <Compile Include="InterfaceDA\MultiProject\IProjectManagementService.cs" />
     <Compile Include="MultiProject\ProjectRepository.cs" />
     <Compile Include="MultiProject\ProjectValidityService.cs" />
     <Compile Include="MultiProject\ProjectAccessService.cs" />
+    <Compile Include="MultiProject\ProjectManagementRepository.cs" />
+    <Compile Include="MultiProject\ProjectManagementService.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>

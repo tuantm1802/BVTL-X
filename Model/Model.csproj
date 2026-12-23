@@ -103,6 +103,7 @@
     <Compile Include="ModelExtend\BVTL_NHOM_TBH_Extend.cs" />
     <Compile Include="ModelExtend\BVTL_DU_AN_Extend.cs" />
     <Compile Include="ModelExtend\MultiProject\ProjectAccessModels.cs" />
+    <Compile Include="ModelExtend\MultiProject\ProjectManagementModels.cs" />
     <Compile Include="ModelExtend\MultiProject\MultiProjectConstants.cs" />
     <Compile Include="ModelExtend\MultiProject\ProjectLifecycleDtos.cs" />
     <Compile Include="ModelExtend\MultiProject\ApiSyncDtos.cs" />

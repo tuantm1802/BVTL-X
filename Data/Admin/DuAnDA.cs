@@ -108,11 +108,44 @@ namespace Data.Admin
                 if (user.IsAdmin)
                     return allDuAn;
 
-                // MaDuAn rỗng: trả về rỗng, không để lộ toàn bộ dự án
+                // Ưu tiên bảng phân quyền chuẩn BVTL_QT_NGUOI_DUNG_DU_AN (từ DAS-03)
+                var hasAssignmentTable = db.Database
+                    .SqlQuery<int?>("SELECT OBJECT_ID('dbo.BVTL_QT_NGUOI_DUNG_DU_AN', 'U')")
+                    .FirstOrDefault() != null;
+
+                if (hasAssignmentTable)
+                {
+                    var now = DateTime.Now;
+                    var assignedCodes = db.Database.SqlQuery<string>(@"
+                        SELECT MaDuAn
+                        FROM dbo.BVTL_QT_NGUOI_DUNG_DU_AN
+                        WHERE NguoiDungId = @UserId
+                          AND IsActive = 1
+                          AND (ValidFrom IS NULL OR ValidFrom <= @Now)
+                          AND (ValidTo IS NULL OR ValidTo >= @Now)",
+                        new SqlParameter("UserId", (long)userId),
+                        new SqlParameter("Now", now)).ToList();
+
+                    var totalRowsForUser = db.Database.SqlQuery<int>(
+                        "SELECT COUNT(1) FROM dbo.BVTL_QT_NGUOI_DUNG_DU_AN WHERE NguoiDungId = @UserId",
+                        new SqlParameter("UserId", (long)userId)).FirstOrDefault();
+
+                    if (totalRowsForUser > 0)
+                    {
+                        var assignedSet = new HashSet<string>(
+                            assignedCodes.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()),
+                            StringComparer.OrdinalIgnoreCase);
+                        return allDuAn.Where(x => assignedSet.Contains(x.maduan)).ToList();
+                    }
+                }
+
+                // Fallback CSV tương thích ngược (so khớp chính xác, không dùng Contains chuỗi con)
                 if (string.IsNullOrEmpty(user.MaDuAn))
                     return result;
 
-                var listMaDuAn = user.MaDuAn.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToList();
+                var listMaDuAn = new HashSet<string>(
+                    user.MaDuAn.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()),
+                    StringComparer.OrdinalIgnoreCase);
                 return allDuAn.Where(x => listMaDuAn.Contains(x.maduan)).ToList();
             }
             catch (Exception ex)

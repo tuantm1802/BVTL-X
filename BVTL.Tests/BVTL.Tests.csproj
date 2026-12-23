@@ -96,6 +96,7 @@
     <Compile Include="TelegramNotifierTests.cs" />
     <Compile Include="MultiProjectSchemaTests.cs" />
     <Compile Include="ProjectValidityServiceTests.cs" />
+    <Compile Include="ProjectManagementTests.cs" />
     <Compile Include="ProjectAccessServiceTests.cs" />
     <Compile Include="RequireActiveProjectAttributeTests.cs" />
   </ItemGroup>
