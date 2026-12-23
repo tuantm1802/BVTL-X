@@ -1,10 +1,12 @@
-﻿using Data.InterfaceDA.MultiProject;
+﻿using ClosedXML.Excel;
+using Data.InterfaceDA.MultiProject;
 using Data.MultiProject;
 using Model.ModelExtend;
 using Model.ModelExtend.Base;
 using Model.ModelExtend.MultiProject;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Web.Mvc;
@@ -19,19 +21,22 @@ namespace WebApp.Controllers
         private readonly IProjectValidityService _projectValidityService;
         private readonly IProjectLifecycleWatchdogService _watchdogService;
         private readonly IMenuProjectFilterService _menuFilterService;
+        private readonly IProjectArchiveService _archiveService;
 
         public ControlProjectController(
             IProjectManagementService projectMgmtService = null,
             IProjectAccessService projectAccessService = null,
             IProjectValidityService projectValidityService = null,
             IProjectLifecycleWatchdogService watchdogService = null,
-            IMenuProjectFilterService menuFilterService = null)
+            IMenuProjectFilterService menuFilterService = null,
+            IProjectArchiveService archiveService = null)
         {
             _projectValidityService = projectValidityService ?? new ProjectValidityService();
             _projectMgmtService = projectMgmtService ?? new ProjectManagementService(null, _projectValidityService);
             _projectAccessService = projectAccessService ?? new ProjectAccessService(null, _projectValidityService);
             _watchdogService = watchdogService ?? new ProjectLifecycleWatchdogService(null, _projectValidityService, null);
             _menuFilterService = menuFilterService ?? new MenuProjectFilterService();
+            _archiveService = archiveService ?? new ProjectArchiveService();
         }
 
         // GET: ControlProject
@@ -259,6 +264,181 @@ namespace WebApp.Controllers
                 canSync = access.CanSync,
                 validity = access.Validity
             });
+        }
+
+        // ── DAS-14: Frozen Snapshot, Handover ZIP & Audit Trail Viewer ─────────────
+
+        protected virtual string ResolveArchiveRootDir()
+        {
+            if (Server != null)
+                return Server.MapPath("~/App_Data/ProjectArchives");
+            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "App_Data", "ProjectArchives");
+        }
+
+        [HttpGet]
+        public ActionResult GetSnapshots(string maDuAn = null)
+        {
+            var user = GetCurrentUserSession();
+            if (user == null)
+                return StatusJson(401, false, "UNAUTHENTICATED", "Vui lòng đăng nhập.", null);
+
+            if (!IsCurrentUserAdmin())
+            {
+                string scoped = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: null);
+                if (string.IsNullOrWhiteSpace(scoped) || scoped == "__NO_ACCESS__")
+                    return StatusJson(403, false, "PROJECT_ACCESS_DENIED", "Bạn không có quyền xem snapshot của dự án này.", null);
+                maDuAn = scoped;
+            }
+
+            var list = _archiveService.GetSnapshots(maDuAn);
+            return Json(new { success = true, data = list }, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost]
+        public ActionResult CreateSnapshot(SnapshotCreateRequest request)
+        {
+            if (!IsCurrentUserAdmin())
+                return AdminDeniedResult();
+
+            var user = GetCurrentUserSession();
+            var result = _archiveService.CreateFrozenSnapshot(
+                request,
+                ResolveArchiveRootDir(),
+                user != null ? user.UserName : "ADMIN",
+                user != null ? (long?)user.UserID : null,
+                GetClientIpAddress());
+
+            if (!result.Success)
+                return StatusJson(400, false, result.ErrorCode, result.Message, null);
+
+            return Json(new { success = true, message = result.Message, data = result.Data });
+        }
+
+        [HttpPost]
+        public ActionResult ProcessPendingSnapshots()
+        {
+            if (!IsCurrentUserAdmin())
+                return AdminDeniedResult();
+
+            var user = GetCurrentUserSession();
+            var summary = _archiveService.ProcessPendingSnapshots(
+                ResolveArchiveRootDir(),
+                user != null ? user.UserName : "ADMIN",
+                user != null ? (long?)user.UserID : null,
+                GetClientIpAddress());
+
+            return Json(new
+            {
+                success = summary.Failed == 0,
+                message = $"Đã xử lý {summary.Processed}/{summary.PendingFound} snapshot pending (lỗi: {summary.Failed}).",
+                data = summary
+            });
+        }
+
+        [HttpGet]
+        public ActionResult DownloadSnapshot(long id)
+        {
+            var user = GetCurrentUserSession();
+            if (user == null)
+                return StatusJson(401, false, "UNAUTHENTICATED", "Vui lòng đăng nhập.", null);
+
+            var all = _archiveService.GetSnapshots(null);
+            var target = all != null ? all.FirstOrDefault(s => s.Id == id) : null;
+            if (target == null)
+                return StatusJson(404, false, "SNAPSHOT_NOT_FOUND", "Không tìm thấy bản ghi snapshot.", null);
+
+            if (!IsCurrentUserAdmin())
+            {
+                // Mode A: cho phép user thuộc dự án (kể cả Expired/Archived còn trong ArchiveAccessUntil) tải ZIP khóa sổ
+                var access = _projectAccessService.CheckAccess(user, target.MaDuAn);
+                if (access == null || !access.CanAccess || !access.CanRead)
+                    return StatusJson(403, false, "PROJECT_ACCESS_DENIED", "Bạn không có quyền tải gói bàn giao của dự án này.", null);
+            }
+
+            var result = _archiveService.LoadSnapshotForDownload(
+                id,
+                ResolveArchiveRootDir(),
+                user.UserName,
+                user.UserID,
+                GetClientIpAddress());
+
+            if (!result.Success || result.Data == null)
+                return StatusJson(404, false, result.ErrorCode, result.Message, null);
+
+            return File(result.Data.ContentBytes, result.Data.ContentType, result.Data.FileName);
+        }
+
+        [HttpGet]
+        public ActionResult GetAuditLogs(string maDuAn = null, string actionCode = null, string userName = null, string keyword = null, DateTime? fromDate = null, DateTime? toDate = null, int pageIndex = 1, int pageSize = 30)
+        {
+            if (!IsCurrentUserAdmin())
+                return AdminDeniedResult();
+
+            var data = _archiveService.QueryAuditLogs(new AuditLogFilterRequest
+            {
+                MaDuAn = maDuAn,
+                ActionCode = actionCode,
+                UserName = userName,
+                Keyword = keyword,
+                FromDate = fromDate,
+                ToDate = toDate,
+                PageIndex = pageIndex,
+                PageSize = pageSize
+            });
+            return Json(new { success = true, data }, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpGet]
+        public ActionResult ExportAuditLogsExcel(string maDuAn = null, string actionCode = null, string userName = null, string keyword = null, DateTime? fromDate = null, DateTime? toDate = null)
+        {
+            if (!IsCurrentUserAdmin())
+                return AdminDeniedResult();
+
+            var rows = _archiveService.GetAuditLogsForExport(new AuditLogFilterRequest
+            {
+                MaDuAn = maDuAn,
+                ActionCode = actionCode,
+                UserName = userName,
+                Keyword = keyword,
+                FromDate = fromDate,
+                ToDate = toDate
+            });
+
+            using (var wb = new XLWorkbook())
+            {
+                var ws = wb.Worksheets.Add("AuditTrail");
+                string[] headers = { "ID", "Thời gian", "Dự án", "Người thực hiện", "Hành động", "Đối tượng", "Mã đối tượng", "Chi tiết (Redacted)", "IP" };
+                for (int c = 0; c < headers.Length; c++)
+                {
+                    var cell = ws.Cell(1, c + 1);
+                    cell.Value = headers[c];
+                    cell.Style.Font.Bold = true;
+                    cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#EEF2FF");
+                }
+
+                for (int r = 0; r < rows.Count; r++)
+                {
+                    var item = rows[r];
+                    int rowIdx = r + 2;
+                    ws.Cell(rowIdx, 1).Value = item.Id;
+                    ws.Cell(rowIdx, 2).Value = item.CreatedDate.ToString("yyyy-MM-dd HH:mm:ss");
+                    ws.Cell(rowIdx, 3).Value = item.MaDuAn ?? "";
+                    ws.Cell(rowIdx, 4).Value = item.UserName ?? "";
+                    ws.Cell(rowIdx, 5).Value = item.ActionCode ?? "";
+                    ws.Cell(rowIdx, 6).Value = item.TargetType ?? "";
+                    ws.Cell(rowIdx, 7).Value = item.TargetId ?? "";
+                    ws.Cell(rowIdx, 8).Value = item.DetailRedacted ?? "";
+                    ws.Cell(rowIdx, 9).Value = item.IpAddress ?? "";
+                }
+
+                ws.Columns().AdjustToContents(1, Math.Min(rows.Count + 1, 200), 10, 60);
+                using (var ms = new MemoryStream())
+                {
+                    wb.SaveAs(ms);
+                    string fileName = $"AuditTrail_{(string.IsNullOrWhiteSpace(maDuAn) ? "ALL" : maDuAn.Trim())}_{DateTime.Now:yyyyMMddHHmmss}.xlsx";
+                    return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+                }
+            }
         }
 
         protected virtual void SetCurrentProjectSession(string maDuAn)

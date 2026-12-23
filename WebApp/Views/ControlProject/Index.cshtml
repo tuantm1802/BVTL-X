@@ -80,6 +80,9 @@
         <button type="button" class="btn btn-sm btn-outline-primary mp-tab-btn" :class="{ active: activeTab === 'matrix' }" @@click="switchTab('matrix')">
             <i class="fas fa-users-cog me-1"></i>Ma trận Phân quyền &amp; Excel
         </button>
+        <button type="button" class="btn btn-sm btn-outline-primary mp-tab-btn" :class="{ active: activeTab === 'archive' }" @@click="switchTab('archive')">
+            <i class="fas fa-archive me-1"></i>Snapshot, Bàn giao &amp; Audit
+        </button>
     </div>
 
     <!-- TAB 1: PORTFOLIO & LIFECYCLE -->
@@ -518,6 +521,162 @@
         </div>
     </div>
 
+    <!-- TAB 5: FROZEN SNAPSHOT, HANDOVER ZIP & AUDIT TRAIL -->
+    <div x-show="activeTab === 'archive'">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <h6 class="m-0 fw-bold text-primary"><i class="fas fa-box-archive me-1"></i>Frozen Snapshot &amp; Gói Bàn Giao (.ZIP)</h6>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <select class="form-select form-select-sm w-auto" x-model="snapshotFilterProject" @@change="loadSnapshots()">
+                        <option value="">Tất cả dự án</option>
+                        <template x-for="x in (portfolio.Items || [])" :key="x.Project.MaDuAn">
+                            <option :value="x.Project.MaDuAn" x-text="x.Project.MaDuAn"></option>
+                        </template>
+                    </select>
+                    <select class="form-select form-select-sm w-auto" x-model="snapshotForm.SnapshotType">
+                        <option value="MANUAL_SNAPSHOT">Manual Snapshot</option>
+                        <option value="EXPIRED_FROZEN">Expired Frozen</option>
+                        <option value="FINAL_ARCHIVE">Final Archive</option>
+                    </select>
+                    <input type="text" class="form-control form-control-sm" style="width:110px" x-model="snapshotForm.PeriodLabel" placeholder="YYYY-MM" />
+                    <div class="form-check form-check-inline mb-0 small">
+                        <input class="form-check-input" type="checkbox" id="chkMaskPiiSnap" x-model="snapshotForm.ForceMaskPii" />
+                        <label class="form-check-label" for="chkMaskPiiSnap">Che PII</label>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm" @@click="createSnapshotNow()" :disabled="busy || !snapshotFilterProject">
+                        <i class="fas fa-camera me-1"></i>Tạo Snapshot
+                    </button>
+                    <button type="button" class="btn btn-outline-warning btn-sm" @@click="processPendingSnapshots()" :disabled="busy">
+                        <i class="fas fa-cogs me-1"></i>Xử lý Pending (<span x-text="pendingSnapshotCount()"></span>)
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0 table-responsive">
+                <table class="table table-sm table-hover mb-0 align-middle small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Dự án</th>
+                            <th>Loại</th>
+                            <th>Kỳ</th>
+                            <th>Dung lượng</th>
+                            <th>SHA-256</th>
+                            <th>Người tạo / Lúc</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="s in snapshots" :key="s.Id">
+                            <tr>
+                                <td x-text="s.Id"></td>
+                                <td class="fw-bold" x-text="s.MaDuAn"></td>
+                                <td>
+                                    <span class="badge" :class="s.SnapshotType === 'EXPIRED_AUTO_PENDING' ? 'bg-warning text-dark' : 'bg-info text-dark'" x-text="s.SnapshotType"></span>
+                                </td>
+                                <td x-text="s.PeriodLabel || '—'"></td>
+                                <td x-text="formatBytes(s.FileSizeBytes)"></td>
+                                <td><code class="small" :title="s.Sha256Hash || ''" x-text="s.Sha256Hash ? (s.Sha256Hash.substring(0, 14) + '...') : '—'"></code></td>
+                                <td x-text="(s.CreatedBy || '') + ' — ' + fmtDateTime(s.CreatedAt)"></td>
+                                <td class="text-end">
+                                    <template x-if="s.FilePath">
+                                        <a class="btn btn-outline-success btn-sm py-0 px-2" :href="'/ControlProject/DownloadSnapshot?id=' + s.Id">
+                                            <i class="fas fa-download me-1"></i>ZIP
+                                        </a>
+                                    </template>
+                                    <template x-if="!s.FilePath">
+                                        <span class="text-muted fst-italic">Chờ xử lý</span>
+                                    </template>
+                                </td>
+                            </tr>
+                        </template>
+                        <tr x-show="(snapshots || []).length === 0">
+                            <td colspan="8" class="text-center text-muted py-3">Chưa có gói Snapshot nào.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <h6 class="m-0 fw-bold text-primary"><i class="fas fa-clipboard-list me-1"></i>Audit Trail Viewer (Nhật ký Hệ thống — Redacted)</h6>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm" @@click="loadAuditLogs(1)">
+                        <i class="fas fa-search me-1"></i>Lọc
+                    </button>
+                    <a class="btn btn-success btn-sm" :href="auditExportUrl()">
+                        <i class="fas fa-file-excel me-1"></i>Xuất Excel
+                    </a>
+                </div>
+            </div>
+            <div class="card-body py-2 border-bottom">
+                <div class="row g-2 small">
+                    <div class="col-md-2">
+                        <input type="text" class="form-control form-control-sm" x-model="auditFilter.maDuAn" placeholder="Mã dự án" />
+                    </div>
+                    <div class="col-md-2">
+                        <select class="form-select form-select-sm" x-model="auditFilter.actionCode">
+                            <option value="">Tất cả hành động</option>
+                            <template x-for="ac in audit.AvailableActionCodes" :key="ac">
+                                <option :value="ac" x-text="ac"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <input type="text" class="form-control form-control-sm" x-model="auditFilter.userName" placeholder="Username" />
+                    </div>
+                    <div class="col-md-2">
+                        <input type="date" class="form-control form-control-sm" x-model="auditFilter.fromDate" />
+                    </div>
+                    <div class="col-md-2">
+                        <input type="date" class="form-control form-control-sm" x-model="auditFilter.toDate" />
+                    </div>
+                    <div class="col-md-2">
+                        <input type="text" class="form-control form-control-sm" x-model="auditFilter.keyword" placeholder="Từ khóa..." />
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-0 table-responsive">
+                <table class="table table-sm table-hover mb-0 align-middle small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Thời gian</th>
+                            <th>Dự án</th>
+                            <th>Người thực hiện</th>
+                            <th>Hành động</th>
+                            <th>Đối tượng</th>
+                            <th>Chi tiết (Redacted)</th>
+                            <th>IP</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="a in audit.Items" :key="a.Id">
+                            <tr>
+                                <td class="text-nowrap" x-text="fmtDateTime(a.CreatedDate)"></td>
+                                <td class="fw-semibold" x-text="a.MaDuAn || '—'"></td>
+                                <td x-text="a.UserName || '—'"></td>
+                                <td><code x-text="a.ActionCode || ''"></code></td>
+                                <td x-text="(a.TargetType || '') + (a.TargetId ? (' #' + a.TargetId) : '')"></td>
+                                <td style="max-width:360px; word-break:break-word;" x-text="a.DetailRedacted || ''"></td>
+                                <td x-text="a.IpAddress || '—'"></td>
+                            </tr>
+                        </template>
+                        <tr x-show="(audit.Items || []).length === 0">
+                            <td colspan="7" class="text-center text-muted py-3">Không có bản ghi Audit phù hợp.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer py-2 d-flex justify-content-between align-items-center small">
+                <span class="text-muted">Tổng: <strong x-text="audit.TotalRows || 0"></strong> dòng (Trang <span x-text="audit.PageIndex || 1"></span>/<span x-text="audit.TotalPages || 1"></span>)</span>
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary" :disabled="(audit.PageIndex || 1) <= 1" @@click="loadAuditLogs((audit.PageIndex || 1) - 1)">Trước</button>
+                    <button type="button" class="btn btn-outline-secondary" :disabled="(audit.PageIndex || 1) >= (audit.TotalPages || 1)" @@click="loadAuditLogs((audit.PageIndex || 1) + 1)">Sau</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL: EXTEND PROJECT -->
     <div class="modal fade" id="mpExtendModal" tabindex="-1">
         <div class="modal-dialog">
@@ -788,6 +947,11 @@ function multiProjectAdmin() {
         dictFields: [],
         matrix: { users: [], projects: [], roles: [], assignments: [] },
         matrixFilterProject: '',
+        snapshots: [],
+        snapshotFilterProject: '',
+        snapshotForm: { SnapshotType: 'MANUAL_SNAPSHOT', PeriodLabel: '', ForceMaskPii: false },
+        audit: { Items: [], AvailableActionCodes: [], TotalRows: 0, PageIndex: 1, TotalPages: 1 },
+        auditFilter: { maDuAn: '', actionCode: '', userName: '', fromDate: '', toDate: '', keyword: '' },
         extendForm: { MaDuAn: '', AddMonths: 12, NewEndDate: '', Reason: '' },
         statusForm: { MaDuAn: '', TargetStatus: 'Suspended', Reason: '' },
         flagsForm: { MaDuAn: '', Flags: [] },
@@ -796,11 +960,12 @@ function multiProjectAdmin() {
 
         init() {
             const hash = (window.location.hash || '').replace('#', '');
-            if (['portfolio', 'wizard', 'api', 'matrix'].includes(hash)) this.activeTab = hash;
+            if (['portfolio', 'wizard', 'api', 'matrix', 'archive'].includes(hash)) this.activeTab = hash;
             this.loadPortfolio();
             this.loadSchedulerFlag();
             if (this.activeTab === 'api') { this.loadApis(); this.loadSyncLogs(); }
             if (this.activeTab === 'matrix') { this.loadMatrix(); }
+            if (this.activeTab === 'archive') { this.loadSnapshots(); this.loadAuditLogs(1); }
         },
         switchTab(tab) {
             this.activeTab = tab;
@@ -808,6 +973,7 @@ function multiProjectAdmin() {
             if (tab === 'portfolio') this.loadPortfolio();
             if (tab === 'api') { this.loadApis(); this.loadSyncLogs(); }
             if (tab === 'matrix') this.loadMatrix();
+            if (tab === 'archive') { this.loadSnapshots(); this.loadAuditLogs(1); }
         },
         notify(msg, isError) { this.notice = { type: isError ? 'error' : 'ok', text: msg }; },
         fmtDate(v) { return v ? String(v).substring(0, 10) : '—'; },
@@ -1030,6 +1196,63 @@ function multiProjectAdmin() {
             this.notify(j.Title || 'Đã import.', !!j.Error);
             ev.target.value = '';
             this.loadMatrix();
+        },
+        pendingSnapshotCount() {
+            return (this.snapshots || []).filter(s => s.SnapshotType === 'EXPIRED_AUTO_PENDING').length;
+        },
+        formatBytes(b) {
+            const n = Number(b || 0);
+            if (!n) return '—';
+            if (n < 1024) return n + ' B';
+            if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+            return (n / 1048576).toFixed(2) + ' MB';
+        },
+        async loadSnapshots() {
+            const r = await fetch('/ControlProject/GetSnapshots?maDuAn=' + encodeURIComponent(this.snapshotFilterProject || ''));
+            const j = await r.json();
+            if (j.success) this.snapshots = j.data || [];
+        },
+        async createSnapshotNow() {
+            if (!this.snapshotFilterProject) { this.notify('Vui lòng chọn dự án cần tạo Snapshot.', true); return; }
+            this.busy = true;
+            try {
+                const r = await fetch('/ControlProject/CreateSnapshot', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ MaDuAn: this.snapshotFilterProject, SnapshotType: this.snapshotForm.SnapshotType, PeriodLabel: this.snapshotForm.PeriodLabel, ForceMaskPii: this.snapshotForm.ForceMaskPii })
+                });
+                const j = await r.json();
+                this.notify(j.message || 'Hoàn tất.', !j.success);
+                if (j.success) this.loadSnapshots();
+            } finally { this.busy = false; }
+        },
+        async processPendingSnapshots() {
+            this.busy = true;
+            try {
+                const r = await fetch('/ControlProject/ProcessPendingSnapshots', { method: 'POST' });
+                const j = await r.json();
+                this.notify(j.message || 'Đã xử lý hàng đợi pending.', !j.success);
+                this.loadSnapshots();
+            } finally { this.busy = false; }
+        },
+        buildAuditQueryString(page) {
+            const qs = new URLSearchParams();
+            if (this.auditFilter.maDuAn) qs.set('maDuAn', this.auditFilter.maDuAn);
+            if (this.auditFilter.actionCode) qs.set('actionCode', this.auditFilter.actionCode);
+            if (this.auditFilter.userName) qs.set('userName', this.auditFilter.userName);
+            if (this.auditFilter.fromDate) qs.set('fromDate', this.auditFilter.fromDate);
+            if (this.auditFilter.toDate) qs.set('toDate', this.auditFilter.toDate);
+            if (this.auditFilter.keyword) qs.set('keyword', this.auditFilter.keyword);
+            if (page) { qs.set('pageIndex', page); qs.set('pageSize', 30); }
+            return qs.toString();
+        },
+        auditExportUrl() {
+            return '/ControlProject/ExportAuditLogsExcel?' + this.buildAuditQueryString(null);
+        },
+        async loadAuditLogs(page) {
+            const r = await fetch('/ControlProject/GetAuditLogs?' + this.buildAuditQueryString(page || 1));
+            const j = await r.json();
+            if (j.success && j.data) this.audit = j.data;
+            else this.notify(j.message || 'Lỗi tải Audit log.', true);
         }
     };
 }

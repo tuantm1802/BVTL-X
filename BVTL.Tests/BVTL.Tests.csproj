@@ -109,6 +109,7 @@
     <Compile Include="GenericRedcapSyncTests.cs" />
     <Compile Include="ProjectScopingAndMenuTests.cs" />
     <Compile Include="MultiProjectUiEndpointsTests.cs" />
+    <Compile Include="ProjectArchiveAndAuditTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config">

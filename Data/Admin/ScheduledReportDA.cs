@@ -288,7 +288,7 @@ namespace Data.Admin
             }
         }
 
-        public List<ExportedReportLogModel> GetExportLogs(string reportType, int? year, int? month, int pageIndex, int pageSize, out int totalRows, string periodType = null, string format = null)
+        public List<ExportedReportLogModel> GetExportLogs(string reportType, int? year, int? month, int pageIndex, int pageSize, out int totalRows, string periodType = null, string format = null, string maDuAn = null)
         {
             var list = new List<ExportedReportLogModel>();
             totalRows = 0;
@@ -309,6 +309,11 @@ namespace Data.Admin
                     {
                         filter += " AND ReportType = @ReportType";
                         parameters.Add(new SqlParameter("@ReportType", reportType));
+                    }
+                    if (!string.IsNullOrWhiteSpace(maDuAn))
+                    {
+                        filter += " AND MaDuAn = @MaDuAn";
+                        parameters.Add(new SqlParameter("@MaDuAn", maDuAn.Trim()));
                     }
                     if (!string.IsNullOrEmpty(periodType))
                     {

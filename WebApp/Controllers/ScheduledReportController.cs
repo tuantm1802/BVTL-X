@@ -1,6 +1,8 @@
 using Common.Common;
 using Data.Admin;
 using Data.InterfaceDA.Admin;
+using Data.InterfaceDA.MultiProject;
+using Data.MultiProject;
 using log4net;
 using Model.ModelExtend.Base;
 using Model.ModelExtend.MultiProject;
@@ -22,13 +24,33 @@ namespace WebApp.Controllers
         private static readonly ILog log = LogManager.GetLogger(typeof(ScheduledReportController));
         private readonly IScheduledReportDA _scheduledReportDA;
         private readonly IReportExportService _reportExportService;
+        private readonly IProjectRepository _projectRepo;
+        private readonly IProjectAccessService _projectAccessService;
 
         public ScheduledReportController(
             IScheduledReportDA scheduledReportDA = null,
-            IReportExportService reportExportService = null)
+            IReportExportService reportExportService = null,
+            IProjectRepository projectRepo = null,
+            IProjectAccessService projectAccessService = null)
         {
             _scheduledReportDA = scheduledReportDA ?? new ScheduledReportDA();
             _reportExportService = reportExportService ?? new ReportExportService(_scheduledReportDA);
+            _projectRepo = projectRepo ?? new ProjectRepository();
+            _projectAccessService = projectAccessService ?? new ProjectAccessService(_projectRepo);
+        }
+
+        private string ResolveScopedProjectForReport(string requestedMaDuAn)
+        {
+            var user = GetCurrentUserSession();
+            string candidate = string.IsNullOrWhiteSpace(requestedMaDuAn) ? GetCurrentProjectCode() : requestedMaDuAn.Trim();
+            if (IsCurrentUserAdmin())
+                return string.IsNullOrWhiteSpace(candidate) ? null : candidate;
+
+            if (user == null || string.IsNullOrWhiteSpace(candidate))
+                return "__NO_ACCESS__";
+
+            var access = _projectAccessService.CheckAccess(user, candidate);
+            return (access != null && access.CanAccess && access.CanRead) ? access.MaDuAn : "__NO_ACCESS__";
         }
 
         // GET: ScheduledReport
@@ -130,15 +152,23 @@ namespace WebApp.Controllers
 
         [HttpGet]
         [RequireActiveProject(Mode = ProjectAccessMode.Read)]
-        public JsonResult GetLogs(string reportType = null, int? year = null, int? month = null, int pageIndex = 1, int pageSize = 15, string periodType = null, string format = null)
+        public JsonResult GetLogs(string reportType = null, int? year = null, int? month = null, int pageIndex = 1, int pageSize = 15, string periodType = null, string format = null, string maDuAn = null)
         {
             try
             {
+                string scopedProject = ResolveScopedProjectForReport(maDuAn);
+                if (scopedProject == "__NO_ACCESS__")
+                {
+                    if (Response != null) { Response.StatusCode = 403; Response.TrySkipIisCustomErrors = true; }
+                    return Json(new { Success = false, ErrorCode = "PROJECT_ACCESS_DENIED", Message = "Bạn không có quyền xem báo cáo của dự án này." }, JsonRequestBehavior.AllowGet);
+                }
+
                 int totalRows = 0;
-                var logs = _scheduledReportDA.GetExportLogs(reportType, year, month, pageIndex, pageSize, out totalRows, periodType, format);
+                var logs = _scheduledReportDA.GetExportLogs(reportType, year, month, pageIndex, pageSize, out totalRows, periodType, format, scopedProject);
                 return Json(new
                 {
                     Success = true,
+                    ProjectCode = scopedProject,
                     Data = logs,
                     TotalRows = totalRows,
                     PageIndex = pageIndex,
@@ -161,6 +191,28 @@ namespace WebApp.Controllers
             {
                 var user = Session["USER_SESSION"] as UserLogin;
                 string userName = user != null ? user.UserName : "Admin";
+
+                string activeProject = ResolveScopedProjectForReport(null);
+                if (activeProject == "__NO_ACCESS__")
+                {
+                    if (Response != null) { Response.StatusCode = 403; Response.TrySkipIisCustomErrors = true; }
+                    return Json(new { Success = false, ErrorCode = "PROJECT_ACCESS_DENIED", Message = "Bạn không có quyền xuất báo cáo dự án này." });
+                }
+
+                // Chặn xuất nhầm báo cáo CD45 cho dự án GENERIC_REDCAP
+                if (!string.IsNullOrWhiteSpace(activeProject) && !string.Equals(activeProject, "CD45", StringComparison.OrdinalIgnoreCase))
+                {
+                    var proj = _projectRepo.GetProjectByCode(activeProject);
+                    if (proj != null && string.Equals(proj.ProjectType, ProjectType.GenericRedcap, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Json(new
+                        {
+                            Success = false,
+                            ErrorCode = "REPORT_NOT_APPLICABLE_FOR_GENERIC_PROJECT",
+                            Message = $"Dự án {activeProject} (GENERIC_REDCAP) không sử dụng mẫu báo cáo CD45. Vui lòng xuất Excel tại 'Khai thác Dữ liệu Đa dự án' (/GenericExplorer) hoặc tạo 'Frozen Snapshot' tại /ControlProject#archive."
+                        });
+                    }
+                }
 
                 var now = DateTime.Now;
                 int targetYear = year.HasValue && year.Value > 2000 ? year.Value : now.Year;
@@ -254,6 +306,22 @@ namespace WebApp.Controllers
                 }
 
                 string filePath;
+                var existing = _scheduledReportDA.GetById(id);
+                if (existing == null)
+                {
+                    return Json(new { Success = false, Message = "Không tìm thấy bản ghi báo cáo để xóa." });
+                }
+
+                if (!IsCurrentUserAdmin() && !string.IsNullOrWhiteSpace(existing.MaDuAn))
+                {
+                    var access = _projectAccessService.CheckAccess(user, existing.MaDuAn);
+                    if (access == null || !access.CanAccess || !access.CanWrite)
+                    {
+                        if (Response != null) { Response.StatusCode = 403; Response.TrySkipIisCustomErrors = true; }
+                        return Json(new { Success = false, ErrorCode = "PROJECT_ACCESS_DENIED", Message = "Bạn không có quyền xóa báo cáo của dự án này." });
+                    }
+                }
+
                 bool deletedFromDb = _scheduledReportDA.DeleteExportLog(id, out filePath);
                 if (!deletedFromDb)
                 {
@@ -309,6 +377,17 @@ namespace WebApp.Controllers
                 if (logItem == null || string.IsNullOrEmpty(logItem.FileName))
                 {
                     return Content("<script>alert('Không tìm thấy bản ghi báo cáo!'); window.history.back();</script>");
+                }
+
+                var currentUser = GetCurrentUserSession();
+                if (!IsCurrentUserAdmin() && !string.IsNullOrWhiteSpace(logItem.MaDuAn))
+                {
+                    var access = _projectAccessService.CheckAccess(currentUser, logItem.MaDuAn);
+                    if (access == null || !access.CanAccess || !access.CanRead)
+                    {
+                        if (Response != null) { Response.StatusCode = 403; Response.TrySkipIisCustomErrors = true; }
+                        return Content("Bạn không có quyền tải báo cáo của dự án này.");
+                    }
                 }
 
                 string resolvedPath = logItem.FilePath;

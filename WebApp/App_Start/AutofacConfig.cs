@@ -81,6 +81,8 @@ namespace WebApp.App_Start
             builder.RegisterType<Data.MultiProject.MenuProjectFilterService>().As<Data.InterfaceDA.MultiProject.IMenuProjectFilterService>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.GenericDataExplorerRepository>().As<Data.InterfaceDA.MultiProject.IGenericDataExplorerRepository>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.GenericDataExplorerService>().As<Data.InterfaceDA.MultiProject.IGenericDataExplorerService>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.ProjectArchiveRepository>().As<Data.InterfaceDA.MultiProject.IProjectArchiveRepository>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.ProjectArchiveService>().As<Data.InterfaceDA.MultiProject.IProjectArchiveService>().InstancePerRequest();
             builder.RegisterType<global::Common.Common.SecretProtector>().As<global::Common.ICommon.ISecretProtector>().SingleInstance();
             builder.RegisterType<global::Common.Common.ApiBase>().As<global::Common.ICommon.IApiBase>().SingleInstance();
 
