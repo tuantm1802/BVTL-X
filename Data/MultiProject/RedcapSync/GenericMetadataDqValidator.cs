@@ -34,6 +34,51 @@ namespace Data.MultiProject.RedcapSync
                     // Skip fields with branching logic (unevaluable in generic context)
                     if (!string.IsNullOrWhiteSpace(field.BranchingLogic)) continue;
 
+                    var vtype = (field.ValidationType ?? "").ToLowerInvariant();
+                    var fieldType = (field.FieldType ?? "").ToLowerInvariant();
+
+                    // Standard REDCap checkbox base field (e.g. "symptoms") expands to "symptoms___1", "symptoms___2" in exports
+                    if (fieldType == "checkbox" && !field.FieldName.Contains("___"))
+                    {
+                        string prefix = field.FieldName + "___";
+                        var expandedCols = record
+                            .Where(kv => kv.Key != null && kv.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                            .ToList();
+
+                        if (expandedCols.Any())
+                        {
+                            HashSet<string> validCheckboxCodes;
+                            choicesMap.TryGetValue(field.FieldName, out validCheckboxCodes);
+                            bool anyChecked = false;
+
+                            foreach (var kv in expandedCols)
+                            {
+                                string cbVal = kv.Value?.ToString() ?? "";
+                                string choiceCode = kv.Key.Substring(prefix.Length);
+
+                                if (cbVal == "1") anyChecked = true;
+                                if (cbVal != "0" && cbVal != "1")
+                                {
+                                    issues.Add(Issue(recordId, field, "ERROR", "INVALID_CHOICE",
+                                        string.Format("Checkbox column '{0}' expected 0 or 1.", kv.Key)));
+                                }
+                                else if (validCheckboxCodes != null && validCheckboxCodes.Any()
+                                         && !validCheckboxCodes.Contains(choiceCode))
+                                {
+                                    issues.Add(Issue(recordId, field, "ERROR", "INVALID_CHOICE",
+                                        string.Format("Checkbox column '{0}' code '{1}' not in allowed choices.", kv.Key, choiceCode)));
+                                }
+                            }
+
+                            if (field.IsRequired == true && !anyChecked)
+                            {
+                                issues.Add(Issue(recordId, field, "ERROR", "REQUIRED_MISSING",
+                                    string.Format("Checkbox field '{0}' is required but no option selected.", field.FieldName)));
+                            }
+                            continue;
+                        }
+                    }
+
                     record.TryGetValue(field.FieldName, out var rawValue);
                     var strValue = rawValue?.ToString() ?? "";
 
@@ -46,9 +91,6 @@ namespace Data.MultiProject.RedcapSync
                     }
 
                     if (string.IsNullOrWhiteSpace(strValue)) continue;
-
-                    var vtype = (field.ValidationType ?? "").ToLowerInvariant();
-                    var fieldType = (field.FieldType ?? "").ToLowerInvariant();
 
                     // Numeric/integer validation
                     if (vtype == "integer")

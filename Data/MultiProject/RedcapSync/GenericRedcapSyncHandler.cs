@@ -41,6 +41,9 @@ namespace Data.MultiProject.RedcapSync
             if (ctx == null) return false;
             if (string.Equals(ctx.ProjectType, ProjectType.GenericRedcap, StringComparison.OrdinalIgnoreCase))
                 return true;
+            if (string.Equals(ctx.ProjectType, ProjectType.DreamH, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ctx.ProjectType, ProjectType.Legacy, StringComparison.OrdinalIgnoreCase))
+                return false;
             // No legacy/CD45 table mapping → treat as generic
             if (ctx.TableNames == null || !ctx.TableNames.Any()) return true;
             return !ctx.TableNames.Any(t =>
@@ -52,6 +55,12 @@ namespace Data.MultiProject.RedcapSync
         public async Task<RedcapSyncExecutionResult> SyncAsync(RedcapSyncContext ctx)
         {
             var result = new RedcapSyncExecutionResult();
+            if (ctx == null || ctx.ApiId <= 0)
+            {
+                result.Success = false;
+                result.MessageRedacted = "Invalid Api_Id (<= 0) for generic REDCap sync.";
+                return result;
+            }
             try
             {
                 var options = new RedcapApiRequestOptions
@@ -85,9 +94,20 @@ namespace Data.MultiProject.RedcapSync
                     return result;
                 }
 
-                // REDCap error: [{"error":"..."}]
+                // REDCap error: [{"error":"..."}] or {"error":"..."}
                 var trimmed = body.TrimStart();
-                if (trimmed.StartsWith("[{\"error\"", StringComparison.OrdinalIgnoreCase))
+                bool isRedcapError = trimmed.StartsWith("[{\"error\"", StringComparison.OrdinalIgnoreCase)
+                    || trimmed.StartsWith("{\"error\"", StringComparison.OrdinalIgnoreCase);
+                if (!isRedcapError && trimmed.StartsWith("{"))
+                {
+                    try
+                    {
+                        var errObj = JObject.Parse(trimmed);
+                        isRedcapError = errObj.Property("error", StringComparison.OrdinalIgnoreCase) != null;
+                    }
+                    catch { }
+                }
+                if (isRedcapError)
                 {
                     result.Success = false;
                     result.MessageRedacted = _secrets.RedactText("REDCap error response for " + ctx.MaDuAn);
@@ -158,7 +178,7 @@ namespace Data.MultiProject.RedcapSync
                     RedcapRawRecordDto existingRec;
                     if (existingMap.TryGetValue(uniqueKey, out existingRec))
                     {
-                        if (existingRec.PayloadHash != payloadHash)
+                        if (existingRec.PayloadHash != payloadHash || existingRec.IsDeletedInSource)
                         {
                             dto.Id = existingRec.Id;
                             _repo.UpdateRawRecord(dto);

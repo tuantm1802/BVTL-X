@@ -102,7 +102,7 @@ namespace Data.API
             }
             catch (Exception exDispatch)
             {
-                log.Warn("DAS-09 dispatch skip, fallback to legacy pipeline: " + exDispatch.Message);
+                log.Warn("DAS-09 dispatch skip, fallback to legacy pipeline: " + new SecretProtector().RedactText(exDispatch.Message));
             }
 
             try

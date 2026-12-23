@@ -31,12 +31,15 @@ namespace BVTL.Tests
             private static string Key(string r, string ri, int rp) => $"{r}|{ri}|{rp}";
 
             public List<RedcapRawRecordDto> GetExistingKeys(string maDuAn, int apiId) =>
-                Records.Values.Where(r => r.MaDuAn == maDuAn && r.Api_Id == apiId && !r.IsDeletedInSource).ToList();
+                Records.Values.Where(r => r.MaDuAn == maDuAn && r.Api_Id == apiId).ToList();
 
             public int InsertRawRecord(RedcapRawRecordDto record)
             {
+                var k = Key(record.RecordId, record.RepeatInstrument, record.RepeatInstance);
+                if (Records.ContainsKey(k))
+                    throw new InvalidOperationException("UQ_REDCAP_RAW_RECORD violation for key: " + k);
                 record.Id = Records.Count + 1;
-                Records[Key(record.RecordId, record.RepeatInstrument, record.RepeatInstance)] = record;
+                Records[k] = record;
                 InsertCount++;
                 return (int)record.Id;
             }
@@ -709,6 +712,142 @@ namespace BVTL.Tests
 
             Assert.IsTrue(result.Success);
             Assert.AreEqual(1, pipeline.CallCount);
+        }
+
+        // ─── 8. P1 review fixes (soft-delete restore, routing precedence, object error, ApiId guard, base checkbox DQ) ───
+
+        [TestMethod]
+        public async Task GenericHandler_SoftDeletedRecordReappears_UpdatesAndRestoresWithoutUniqueViolation()
+        {
+            var repo = new FakeGenericRedcapRepo();
+            var payload = "[{\"record_id\":\"R1\",\"field_a\":\"same\"}]";
+            var recDict = new Dictionary<string, object> { { "record_id", "R1" }, { "field_a", "same" } };
+            repo.Records["R1||0"] = new RedcapRawRecordDto
+            {
+                Id = 1,
+                MaDuAn = "PROJ_GEN",
+                Api_Id = 10,
+                RecordId = "R1",
+                RepeatInstrument = "",
+                RepeatInstance = 0,
+                PayloadHash = RedcapPayloadHasher.ComputeHash(recDict),
+                IsDeletedInSource = true
+            };
+
+            var apiBase = new StubRedcapApiBase
+            {
+                OnPostRedcap = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(payload) }
+            };
+            var handler = new GenericRedcapSyncHandler(apiBase, repo, new FakeApiRegistryRepo(), new EchoSecretProtector());
+            var ctx = MakeCtx(ProjectType.GenericRedcap);
+            ctx.MaDuAn = "PROJ_GEN";
+            ctx.ApiId = 10;
+
+            var result = await handler.SyncAsync(ctx);
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(0, repo.InsertCount);
+            Assert.AreEqual(1, repo.UpdateCount);
+            Assert.AreEqual(1, result.RecordsUpdated);
+            Assert.IsFalse(repo.Records["R1||0"].IsDeletedInSource);
+        }
+
+        [TestMethod]
+        public void Factory_DreamHWithEmptyTables_RoutesToCD45_NotGeneric()
+        {
+            var generic = new GenericRedcapSyncHandler(new StubRedcapApiBase(), new FakeGenericRedcapRepo(), new FakeApiRegistryRepo(), new EchoSecretProtector());
+            var cd45 = new CD45DreamhSyncHandler(new FakeLegacyPipeline());
+            var legacy = new LegacySyncHandler(new FakeLegacyPipeline());
+            var factory = new RedcapSyncHandlerFactory(generic, cd45, legacy);
+
+            var resolved = factory.Resolve(MakeCtx(ProjectType.DreamH, new List<string>()));
+            Assert.IsInstanceOfType(resolved, typeof(CD45DreamhSyncHandler));
+        }
+
+        [TestMethod]
+        public void Factory_LegacyWithEmptyTables_RoutesToLegacy_NotGeneric()
+        {
+            var generic = new GenericRedcapSyncHandler(new StubRedcapApiBase(), new FakeGenericRedcapRepo(), new FakeApiRegistryRepo(), new EchoSecretProtector());
+            var cd45 = new CD45DreamhSyncHandler(new FakeLegacyPipeline());
+            var legacy = new LegacySyncHandler(new FakeLegacyPipeline());
+            var factory = new RedcapSyncHandlerFactory(generic, cd45, legacy);
+
+            var resolved = factory.Resolve(MakeCtx(ProjectType.Legacy, new List<string>()));
+            Assert.IsInstanceOfType(resolved, typeof(LegacySyncHandler));
+        }
+
+        [TestMethod]
+        public async Task GenericHandler_RedcapObjectErrorJson_ReturnsFailAndNoDeletes()
+        {
+            var repo = new FakeGenericRedcapRepo();
+            repo.InsertRawRecord(new RedcapRawRecordDto
+            {
+                MaDuAn = "PROJ_GEN", Api_Id = 10, RecordId = "KEEP1", RepeatInstrument = "", RepeatInstance = 0, PayloadHash = "h"
+            });
+            var apiBase = new StubRedcapApiBase
+            {
+                OnPostRedcap = _ => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"error\":\"Invalid token\"}")
+                }
+            };
+            var handler = new GenericRedcapSyncHandler(apiBase, repo, new FakeApiRegistryRepo(), new EchoSecretProtector());
+            var ctx = MakeCtx(ProjectType.GenericRedcap);
+            ctx.MaDuAn = "PROJ_GEN";
+            ctx.ApiId = 10;
+
+            var result = await handler.SyncAsync(ctx);
+            Assert.IsFalse(result.Success);
+            Assert.AreEqual(0, result.RecordsMarkedDeleted);
+            Assert.IsFalse(repo.Records["KEEP1||0"].IsDeletedInSource);
+        }
+
+        [TestMethod]
+        public async Task GenericHandler_InvalidApiIdZero_FailsCleanlyWithoutCallingApi()
+        {
+            bool apiCalled = false;
+            var apiBase = new StubRedcapApiBase
+            {
+                OnPostRedcap = _ => { apiCalled = true; return new HttpResponseMessage(HttpStatusCode.OK); }
+            };
+            var handler = new GenericRedcapSyncHandler(apiBase, new FakeGenericRedcapRepo(), new FakeApiRegistryRepo(), new EchoSecretProtector());
+            var ctx = MakeCtx(ProjectType.GenericRedcap);
+            ctx.ApiId = 0;
+
+            var result = await handler.SyncAsync(ctx);
+            Assert.IsFalse(result.Success);
+            Assert.IsFalse(apiCalled);
+        }
+
+        [TestMethod]
+        public void DqValidator_BaseCheckboxField_ExpandedColumns_ValidatesValuesChoicesAndRequired()
+        {
+            var dict = new List<RedcapDataDictionaryDto>
+            {
+                new RedcapDataDictionaryDto
+                {
+                    FieldName = "symptoms",
+                    FieldType = "checkbox",
+                    IsRequired = true,
+                    ChoicesJson = "[{\"code\":\"1\",\"label\":\"Fever\"},{\"code\":\"2\",\"label\":\"Cough\"}]"
+                }
+            };
+
+            // Valid expanded checkbox satisfies IsRequired
+            var validRec = new List<IDictionary<string, object>>
+            {
+                new Dictionary<string, object> { { "record_id", "1" }, { "symptoms___1", "1" }, { "symptoms___2", "0" } }
+            };
+            Assert.AreEqual(0, GenericMetadataDqValidator.Validate(validRec, dict).Count);
+
+            // Invalid value + unknown choice code + required missing (none == "1")
+            var badRec = new List<IDictionary<string, object>>
+            {
+                new Dictionary<string, object> { { "record_id", "2" }, { "symptoms___1", "2" }, { "symptoms___99", "0" } }
+            };
+            var issues = GenericMetadataDqValidator.Validate(badRec, dict);
+            Assert.IsTrue(issues.Any(i => i.RuleCode == "INVALID_CHOICE" && i.MessageRedacted.Contains("symptoms___1")));
+            Assert.IsTrue(issues.Any(i => i.RuleCode == "INVALID_CHOICE" && i.MessageRedacted.Contains("symptoms___99")));
+            Assert.IsTrue(issues.Any(i => i.RuleCode == "REQUIRED_MISSING" && i.FieldName == "symptoms"));
         }
     }
 }

@@ -32,8 +32,7 @@ namespace Data.MultiProject
                              RepeatInstance, PayloadHash,
                              ISNULL(IsDeletedInSource, 0) AS IsDeletedInSource
                       FROM dbo.REDCAP_RAW_RECORD
-                      WHERE MaDuAn = @MaDuAn AND Api_Id = @ApiId
-                        AND ISNULL(IsDeletedInSource, 0) = 0",
+                      WHERE MaDuAn = @MaDuAn AND Api_Id = @ApiId",
                     new SqlParameter("MaDuAn", maDuAn),
                     new SqlParameter("ApiId", apiId)).ToList();
             }
