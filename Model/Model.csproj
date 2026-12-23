@@ -111,6 +111,7 @@
     <Compile Include="ModelExtend\MultiProject\ApiSyncDtos.cs" />
     <Compile Include="ModelExtend\MultiProject\RedcapHybridDtos.cs" />
     <Compile Include="ModelExtend\MultiProject\GovernanceDtos.cs" />
+    <Compile Include="ModelExtend\MultiProject\SyncGovernanceDtos.cs" />
     <Compile Include="ModelExtend\CustomerPageModel.cs" />
     <Compile Include="ModelExtend\DuongSuDungPageModel.cs" />
     <Compile Include="ModelExtend\KetQuaACEPageModel.cs" />

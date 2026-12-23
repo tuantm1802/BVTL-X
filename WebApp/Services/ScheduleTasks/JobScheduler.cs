@@ -1,5 +1,7 @@
 using Data.Admin;
 using Data.InterfaceDA.Admin;
+using Data.InterfaceDA.MultiProject;
+using Data.MultiProject;
 using log4net;
 using Model.Model;
 using Model.ModelExtend.API;
@@ -22,23 +24,27 @@ namespace WebApp.Services.ScheduleTasks
         private static readonly ISysLogDA _sysLogDA = new SysLogDA();
 
         public static IScheduler Scheduler { get; set; }
-        public static bool IsAutoSyncEnabled { get; set; } = true;
+        public static bool IsAutoSyncEnabled { get; set; } = false;
         public static DateTime? LastStartedTime { get; set; }
+
+        public static bool ShouldScheduleAutoSync()
+        {
+            try
+            {
+                ISyncGovernanceService gov = new SyncGovernanceService();
+                return gov.IsGlobalAutoSyncEnabled();
+            }
+            catch
+            {
+                return false;
+            }
+        }
 
         public static async Task StartAll()
         {
             try
             {
-                if (!IsAutoSyncEnabled)
-                {
-                    log.Info("AutoSync is currently DISABLED by configuration.");
-                    return;
-                }
-
                 ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls;
-
-                ProcessService processService = new ProcessService();
-                List<ProcessModel> processModels = processService.GetListProcess();
 
                 NameValueCollection properties = new NameValueCollection();
                 properties["quartz.threadPool.threadCount"] = "50";
@@ -57,60 +63,9 @@ namespace WebApp.Services.ScheduleTasks
                 }
 
                 LastStartedTime = DateTime.Now;
-
-                // Lên lịch cho các API active
-                // Lên lịch cho các API active
                 int scheduledCount = 0;
-                foreach (ProcessModel item in processModels)
-                {
-                    if (item.Active)
-                    {
-                        try
-                        {
-                            // Ưu tiên dùng Mã API (Code) duy nhất để tránh xung đột JobKey khi các API có chung ReportId
-                            string jobIdentifier = !string.IsNullOrEmpty(item.Code) ? item.Code : item.ReportId;
-                            JobKey jobKey = new JobKey(jobIdentifier + "_Job", "AutoSyncGroup");
-                            TriggerKey triggerKey = new TriggerKey("trigger_" + jobIdentifier + "Job", "AutoSyncGroup");
 
-                            IJobDetail job = JobBuilder.Create<GetDataAPIJob>()
-                                .WithIdentity(jobKey)
-                                .Build();
-                            job.JobDataMap["Data"] = item;
-
-                            ITrigger trigger;
-                            if (item.TimeLoop <= 23 && item.TimeLoop >= 0)
-                            {
-                                // Chạy theo giờ cố định mỗi ngày (VD: 23 = 23:00)
-                                trigger = TriggerBuilder.Create()
-                                    .WithIdentity(triggerKey)
-                                    .StartNow()
-                                    .WithCronSchedule($"0 0 {item.TimeLoop} * * ?")
-                                    .Build();
-                            }
-                            else
-                            {
-                                // Chạy lặp lại theo giây (hoặc tối thiểu 30s)
-                                int interval = item.TimeLoop >= 30 ? item.TimeLoop : 60;
-                                trigger = TriggerBuilder.Create()
-                                    .WithIdentity(triggerKey)
-                                    .StartNow()
-                                    .WithSimpleSchedule(x => x
-                                        .WithIntervalInSeconds(interval)
-                                        .RepeatForever())
-                                    .Build();
-                            }
-
-                            await Scheduler.ScheduleJob(job, trigger);
-                            scheduledCount++;
-                        }
-                        catch (Exception exItem)
-                        {
-                            log.Error($"[JobScheduler.StartAll] Lỗi khi đăng ký Job cho API [{item.Code}] (ReportId: {item.ReportId}): {exItem.Message}", exItem);
-                        }
-                    }
-                }
-
-                // Đăng ký Job tự động xuất báo cáo định kỳ (mùng 5 hàng tháng)
+                // --- PeriodicReportExportJob is ALWAYS scheduled regardless of GlobalAutoSyncEnabled ---
                 try
                 {
                     var scheduledReportDA = new ScheduledReportDA();
@@ -138,15 +93,77 @@ namespace WebApp.Services.ScheduleTasks
                     log.Error("Lỗi đăng ký PeriodicReportExportJob: " + exReport.Message, exReport);
                 }
 
+                // --- AutoSyncGroup: only if GlobalAutoSyncEnabled=true ---
+                bool autoSyncEnabled = ShouldScheduleAutoSync();
+                IsAutoSyncEnabled = autoSyncEnabled;
+
+                if (!autoSyncEnabled)
+                {
+                    log.Info("[JobScheduler.StartAll] GlobalAutoSyncEnabled=false — AutoSyncGroup SKIPPED. PeriodicReportExportJob is running.");
+                }
+                else
+                {
+                    ProcessService processService = new ProcessService();
+                    List<ProcessModel> processModels = processService.GetListProcess();
+
+                    foreach (ProcessModel item in processModels)
+                    {
+                        if (item.Active)
+                        {
+                            try
+                            {
+                                string jobIdentifier = !string.IsNullOrEmpty(item.Code) ? item.Code : item.ReportId;
+                                JobKey jobKey = new JobKey(jobIdentifier + "_Job", "AutoSyncGroup");
+                                TriggerKey triggerKey = new TriggerKey("trigger_" + jobIdentifier + "Job", "AutoSyncGroup");
+
+                                IJobDetail job = JobBuilder.Create<GetDataAPIJob>()
+                                    .WithIdentity(jobKey)
+                                    .Build();
+                                job.JobDataMap["Data"] = item;
+                                job.JobDataMap["IsManual"] = false;
+                                job.JobDataMap["IsAdmin"] = false;
+
+                                ITrigger trigger;
+                                if (item.TimeLoop <= 23 && item.TimeLoop >= 0)
+                                {
+                                    trigger = TriggerBuilder.Create()
+                                        .WithIdentity(triggerKey)
+                                        .StartNow()
+                                        .WithCronSchedule($"0 0 {item.TimeLoop} * * ?")
+                                        .Build();
+                                }
+                                else
+                                {
+                                    int interval = item.TimeLoop >= 30 ? item.TimeLoop : 60;
+                                    trigger = TriggerBuilder.Create()
+                                        .WithIdentity(triggerKey)
+                                        .StartNow()
+                                        .WithSimpleSchedule(x => x
+                                            .WithIntervalInSeconds(interval)
+                                            .RepeatForever())
+                                        .Build();
+                                }
+
+                                await Scheduler.ScheduleJob(job, trigger);
+                                scheduledCount++;
+                            }
+                            catch (Exception exItem)
+                            {
+                                log.Error($"[JobScheduler.StartAll] Lỗi khi đăng ký Job cho API [{item.Code}] (ReportId: {item.ReportId}): {exItem.Message}", exItem);
+                            }
+                        }
+                    }
+                }
+
                 var sysLog = new BVTL_QT_LOG
                 {
                     ControllerName = "JobScheduler",
                     UserName = "SYSTEM",
                     DateLog = DateTime.Now,
-                    Content = $"Khởi động Quartz.NET Scheduler thành công với {scheduledCount} tiến trình tự động (bao gồm xuất báo cáo định kỳ)."
+                    Content = $"Khởi động Quartz.NET Scheduler thành công. AutoSync={autoSyncEnabled}. Tổng {scheduledCount} tiến trình (bao gồm xuất báo cáo định kỳ)."
                 };
                 _sysLogDA.Add(sysLog);
-                log.Info($"Quartz Scheduler started with {scheduledCount} jobs.");
+                log.Info($"Quartz Scheduler started. AutoSync={autoSyncEnabled}, {scheduledCount} jobs scheduled.");
             }
             catch (Exception ex)
             {
@@ -170,27 +187,30 @@ namespace WebApp.Services.ScheduleTasks
             }
         }
 
-        public static async Task PauseAll()
+        /// <summary>
+        /// Pauses only AutoSyncGroup triggers; PeriodicReportExportJob (ReportingGroup) continues unaffected.
+        /// </summary>
+        public static async Task PauseAutoSyncGroup()
         {
             if (Scheduler != null && Scheduler.IsStarted)
             {
-                await Scheduler.PauseAll();
+                await Scheduler.PauseJobs(GroupMatcher<JobKey>.GroupEquals("AutoSyncGroup"));
                 IsAutoSyncEnabled = false;
             }
         }
 
+        /// <summary>
+        /// Legacy alias kept for callers that do not need report-job safety.
+        /// Internally delegates to PauseAutoSyncGroup to avoid pausing PeriodicReportExportJob.
+        /// </summary>
+        public static Task PauseAll() => PauseAutoSyncGroup();
+
         public static async Task ResumeAll()
         {
-            if (Scheduler != null && Scheduler.IsStarted)
-            {
-                await Scheduler.ResumeAll();
-                IsAutoSyncEnabled = true;
-            }
-            else
-            {
-                IsAutoSyncEnabled = true;
-                await StartAll();
-            }
+            // Always call StartAll so that AutoSync jobs are created when the flag
+            // was OFF at startup and no AutoSyncGroup entries exist yet.
+            IsAutoSyncEnabled = true;
+            await StartAll();
         }
 
         public static async Task TriggerJobNow(string key)
@@ -206,7 +226,11 @@ namespace WebApp.Services.ScheduleTasks
 
                 if (await Scheduler.CheckExists(jobKey))
                 {
-                    await Scheduler.TriggerJob(jobKey);
+                    // Trigger with manual/admin flags so governance gate is bypassed correctly
+                    var triggerDataMap = new JobDataMap();
+                    triggerDataMap["IsManual"] = true;
+                    triggerDataMap["IsAdmin"] = true;
+                    await Scheduler.TriggerJob(jobKey, triggerDataMap);
                 }
                 else
                 {
@@ -222,6 +246,8 @@ namespace WebApp.Services.ScheduleTasks
                             .WithIdentity(tempJobKey)
                             .Build();
                         job.JobDataMap["Data"] = item;
+                        job.JobDataMap["IsManual"] = true;
+                        job.JobDataMap["IsAdmin"] = true;
 
                         ITrigger trigger = TriggerBuilder.Create()
                             .WithIdentity("temp_trigger_" + jobIdentifier, "AutoSyncGroup")

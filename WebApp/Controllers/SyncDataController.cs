@@ -5,11 +5,14 @@ using Data.Admin;
 using Data.API;
 using Data.InterfaceDA.Admin;
 using Data.InterfaceDA.API;
+using Data.InterfaceDA.MultiProject;
+using Data.MultiProject;
 using log4net;
 using Model.Model;
 using Model.ModelExtend;
 using Model.ModelExtend.API;
 using Model.ModelExtend.Base;
+using Model.ModelExtend.MultiProject;
 using Quartz;
 using Quartz.Impl.Matchers;
 using WebApp.Common;
@@ -36,11 +39,17 @@ namespace WebApp.Controllers
         readonly ProcessService _processService = new ProcessService();
         BaseController _helperController = new BaseController();
 
-        public SyncDataController(ISyncDataDA syncDataDA = null, IInsertDataDA insertDataDA = null, ISysLogDA sysLogDA = null)
+        readonly ISyncGovernanceService _governance;
+        readonly IApiRegistryService _apiRegistryService;
+
+        public SyncDataController(ISyncDataDA syncDataDA = null, IInsertDataDA insertDataDA = null, ISysLogDA sysLogDA = null,
+            ISyncGovernanceService governance = null, IApiRegistryService apiRegistryService = null)
         {
             _syncDataDA = syncDataDA ?? new SyncDataDA();
             _insertDataDA = insertDataDA ?? new InsertDataDA();
             _sysLogDA = sysLogDA ?? new SysLogDA();
+            _governance = governance ?? new SyncGovernanceService();
+            _apiRegistryService = apiRegistryService ?? new ApiRegistryService();
         }
 
         // GET: SyncData
@@ -120,32 +129,103 @@ namespace WebApp.Controllers
 
                 var tableNames = new List<string>();
                 var infoApi = _insertDataDA.GetApiInfo(Id, ref tableNames);
-
-                var apiResult = await _syncDataFromApi_SaveToDB.GetDataFromApi_SaveToDB(
-                    infoApi.HrefApi,
-                    infoApi.TokenApi,
-                    infoApi.ReportId,
-                    infoApi.maduan,
-                    tableNames,
-                    infoApi.Api_Code,
-                    infoApi.RawOrLabel
-                );
-
-                obj.Error = !apiResult.Success;
-                obj.Title = apiResult.Success ? "Đồng bộ thành công." : apiResult.Message;
-
-                var chatIds = TelegramConfig.GetDefaultChatIds();
-                foreach (var chatId in chatIds)
+                if (infoApi == null)
                 {
-                    await SendTelegramMessage(chatId, "🎉 API " + infoApi.ReportId + " đồng bộ thủ công thành công! [SyncDataFromApi][Manual Sync]");
+                    return Json(new ObjectMessage { Error = true, Title = "Không tìm thấy thông tin API." });
                 }
 
-                if (obj.Error)
-                    AddLog("Lấy dữ liệu từ api (" + infoApi.HrefApi + ") lỗi: " + obj.Title);
-                else
-                    AddLog("Lấy dữ liệu từ api (" + infoApi.HrefApi + ") thành công.");
+                string apiCode = !string.IsNullOrEmpty(infoApi.Api_Code) ? infoApi.Api_Code : infoApi.ReportId;
+                var startedAt = DateTime.Now;
 
-                return Json(obj);
+                using (var ticket = _governance.BeginSyncRun(apiCode, infoApi.maduan, isAdmin: true, isManual: true, now: startedAt))
+                {
+                    if (!ticket.Proceed)
+                    {
+                        _governance.WriteSyncLog(new SyncLogEntry
+                        {
+                            ApiId = infoApi.Api_Id,
+                            ApiCode = apiCode,
+                            MaDuAn = infoApi.maduan,
+                            Status = ticket.SkipStatus,
+                            Message = ticket.SkipReason,
+                            IsManual = true,
+                            StartedAt = startedAt
+                        });
+                        AddLog($"Bỏ qua đồng bộ thủ công API [{apiCode}] ({ticket.SkipStatus}): {ticket.SkipReason}");
+                        return Json(new ObjectMessage { Error = true, Title = "Không thể đồng bộ (" + ticket.SkipStatus + "): " + ticket.SkipReason });
+                    }
+
+                    // Resolve decrypted token before calling REDCap
+                    string resolvedToken;
+                    try
+                    {
+                        resolvedToken = _apiRegistryService.ResolveDecryptedToken(infoApi.TokenApi);
+                    }
+                    catch (Exception exToken)
+                    {
+                        string errMsg = "Không thể giải mã token: " + exToken.Message;
+                        _governance.WriteSyncLog(new SyncLogEntry
+                        {
+                            ApiId = infoApi.Api_Id,
+                            ApiCode = apiCode,
+                            MaDuAn = infoApi.maduan,
+                            Status = "FAILED",
+                            Message = errMsg,
+                            IsManual = true,
+                            StartedAt = startedAt,
+                            DurationMs = (long)(DateTime.Now - startedAt).TotalMilliseconds
+                        });
+                        return Json(new ObjectMessage { Error = true, Title = errMsg });
+                    }
+
+                    var apiResult = await _syncDataFromApi_SaveToDB.GetDataFromApi_SaveToDB(
+                        infoApi.HrefApi,
+                        resolvedToken,
+                        infoApi.ReportId,
+                        infoApi.maduan,
+                        tableNames,
+                        infoApi.Api_Code,
+                        infoApi.RawOrLabel
+                    );
+
+                    long durationMs = (long)(DateTime.Now - startedAt).TotalMilliseconds;
+                    bool isSuccess = apiResult != null && apiResult.Success;
+                    string resultMessage = apiResult != null ? apiResult.Message : "Không có kết quả.";
+
+                    _governance.WriteSyncLog(new SyncLogEntry
+                    {
+                        ApiId = infoApi.Api_Id,
+                        ApiCode = apiCode,
+                        MaDuAn = infoApi.maduan,
+                        Status = isSuccess ? "SUCCESS" : "FAILED",
+                        Message = isSuccess ? "Đồng bộ thủ công thành công." : resultMessage,
+                        IsManual = true,
+                        StartedAt = startedAt,
+                        DurationMs = durationMs
+                    });
+
+                    obj.Error = !isSuccess;
+                    obj.Title = isSuccess ? "Đồng bộ thành công." : resultMessage;
+
+                    // Per-project telegram routing
+                    try
+                    {
+                        var notifier = new TelegramNotifier(null, _governance);
+                        string tgMsg = $"API {infoApi.ReportId} ({apiCode}) đồng bộ thủ công {(isSuccess ? "thành công" : "lỗi: " + resultMessage)} [Manual Sync]";
+                        await notifier.SendProjectMessageAsync(infoApi.maduan, tgMsg);
+                    }
+                    catch (Exception exTg)
+                    {
+                        log.Warn($"Manual sync Telegram error: {exTg.Message}");
+                    }
+
+                    if (obj.Error)
+                        AddLog("Lấy dữ liệu từ api (" + infoApi.HrefApi + ") lỗi: " + obj.Title);
+                    else
+                        AddLog("Lấy dữ liệu từ api (" + infoApi.HrefApi + ") thành công.");
+
+                    return Json(obj);
+                }
             }
             catch (Exception ex)
             {
@@ -251,14 +331,16 @@ namespace WebApp.Controllers
                     return Json(new { success = false, message = "Bạn không có quyền quản trị để thay đổi cài đặt này." });
                 }
 
+                _governance.SetGlobalAutoSyncEnabled(enable, user.UserName);
+
                 if (enable)
                 {
-                    await JobScheduler.ResumeAll();
+                    await JobScheduler.StartAll();
                     AddLog("Quản trị viên đã BẬT tính năng Tự động Đồng bộ hệ thống.");
                 }
                 else
                 {
-                    await JobScheduler.PauseAll();
+                    await JobScheduler.PauseAutoSyncGroup();
                     AddLog("Quản trị viên đã TẠM DỪNG tính năng Tự động Đồng bộ hệ thống.");
                 }
 
@@ -397,7 +479,7 @@ namespace WebApp.Controllers
                 {
                     if (item.Active)
                     {
-                        await JobScheduler.TriggerJobNow(item.ReportId);
+                        await JobScheduler.TriggerJobNow(!string.IsNullOrEmpty(item.Code) ? item.Code : item.ReportId);
                         triggered++;
                     }
                 }
@@ -410,6 +492,99 @@ namespace WebApp.Controllers
                 log.Error("TriggerAllNow Error: " + ex.Message, ex);
                 return Json(new { success = false, message = ex.Message });
             }
+        }
+
+        #endregion
+
+        #region DAS-08 Admin Endpoints
+
+        /// <summary>
+        /// Bật/tắt GlobalAutoSyncEnabled trong BVTL_SYS_SETTING (Chỉ Admin)
+        /// </summary>
+        [HttpPost]
+        public async Task<JsonResult> SetGlobalAutoSync(bool enable)
+        {
+            try
+            {
+                var user = Session["USER_SESSION"] as UserLogin;
+                if (user == null || !user.IsAdmin)
+                {
+                    return Json(new { success = false, message = "Bạn không có quyền quản trị để thay đổi cài đặt này." });
+                }
+
+                _governance.SetGlobalAutoSyncEnabled(enable, user.UserName);
+
+                if (enable)
+                {
+                    await JobScheduler.StartAll();
+                    AddLog($"[DAS-08] Admin BẬT GlobalAutoSyncEnabled.");
+                }
+                else
+                {
+                    await JobScheduler.PauseAutoSyncGroup();
+                    AddLog($"[DAS-08] Admin TẮT GlobalAutoSyncEnabled.");
+                }
+
+                return Json(new { success = true, globalAutoSyncEnabled = enable, message = enable ? "Đã bật GlobalAutoSync." : "Đã tắt GlobalAutoSync." });
+            }
+            catch (Exception ex)
+            {
+                log.Error("SetGlobalAutoSync Error: " + ex.Message, ex);
+                return Json(new { success = false, message = ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Xem nhật ký đồng bộ BVTL_API_SYNC_LOG (Chỉ Admin)
+        /// </summary>
+        [HttpPost]
+        public JsonResult GetSyncLogs(ModelSearch modelSearch, string maDuAn = null)
+        {
+            try
+            {
+                var user = Session["USER_SESSION"] as UserLogin;
+                if (user == null || !user.IsAdmin)
+                {
+                    return Json(new { success = false, message = "Bạn không có quyền xem nhật ký đồng bộ." });
+                }
+
+                using (var db = new BVTL_REPORTINGEntities())
+                {
+                    int page = modelSearch != null && modelSearch.currentPage > 0 ? modelSearch.currentPage : 1;
+                    int pageSize = modelSearch != null && modelSearch.pageSize > 0 ? modelSearch.pageSize : 20;
+                    int skip = (page - 1) * pageSize;
+
+                    var query = db.Database.SqlQuery<SyncLogQueryRow>(@"
+                        SELECT Id, Api_Code AS ApiCode, MaDuAn, Status, MessageRedacted, TriggerType, StartedAt, EndedAt
+                        FROM dbo.BVTL_API_SYNC_LOG
+                        WHERE (@MaDuAn IS NULL OR MaDuAn = @MaDuAn)
+                        ORDER BY StartedAt DESC
+                        OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY",
+                        new System.Data.SqlClient.SqlParameter("MaDuAn", (object)maDuAn ?? System.DBNull.Value),
+                        new System.Data.SqlClient.SqlParameter("Skip", skip),
+                        new System.Data.SqlClient.SqlParameter("Take", pageSize));
+
+                    var rows = query.ToList();
+                    return Json(new { success = true, data = rows, page = page, pageSize = pageSize });
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Error("GetSyncLogs Error: " + ex.Message, ex);
+                return Json(new { success = false, message = ex.Message });
+            }
+        }
+
+        private class SyncLogQueryRow
+        {
+            public long Id { get; set; }
+            public string ApiCode { get; set; }
+            public string MaDuAn { get; set; }
+            public string Status { get; set; }
+            public string MessageRedacted { get; set; }
+            public string TriggerType { get; set; }
+            public DateTime? StartedAt { get; set; }
+            public DateTime? EndedAt { get; set; }
         }
 
         #endregion
