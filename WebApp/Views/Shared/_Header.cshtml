@@ -22,18 +22,42 @@
         </button>
     </form>
 
-    <!-- Topbar Search -->
-    <form class="d-none d-sm-inline-block form-inline mr-auto ml-md-3 my-2 my-md-0 mw-100 navbar-search">
-        @*<div class="input-group">
-                <input type="text" class="form-control bg-light border-0 small" placeholder="Search for..."
-                       aria-label="Search" aria-describedby="basic-addon2">
-                <div class="input-group-append">
-                    <button class="btn btn-primary" type="button">
-                        <i class="fas fa-search fa-sm"></i>
-                    </button>
-                </div>
-            </div>*@
-    </form>
+    <!-- Smart Project Switcher + Freshness (DAS-13) -->
+    <div class="d-flex align-items-center gap-2 ms-2" x-data="smartProjectHeader()" x-init="init()">
+        <div class="dropdown">
+            <button class="btn btn-sm btn-outline-primary dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <span style="width:9px;height:9px;border-radius:50%;display:inline-block;" :style="'background:' + (activeTheme || '#4e73df')"></span>
+                <span class="fw-bold" x-text="currentCode || 'Chọn dự án'"></span>
+                <span class="badge bg-light text-dark border d-none d-md-inline" x-show="lifecycleLabel" x-text="lifecycleLabel"></span>
+            </button>
+            <ul class="dropdown-menu shadow border-0" style="min-width: 260px;">
+                <li class="dropdown-header small fw-bold">Chuyển đổi Dự án</li>
+                <template x-for="p in projects" :key="p.MaDuAn">
+                    <li>
+                        <a class="dropdown-item d-flex justify-content-between align-items-center py-2 small" href="#" @@click.prevent="switchProject(p.MaDuAn)" :class="{ 'active fw-bold': p.MaDuAn === currentCode }">
+                            <span>
+                                <strong x-text="p.MaDuAn"></strong>
+                                <div class="text-muted" style="font-size:11px;" x-show="p.MaDuAn !== currentCode" x-text="p.Validity ? p.Validity.EffectiveLifecycleStatus : ''"></div>
+                            </span>
+                            <span class="badge" :class="p.CanWrite ? 'bg-success' : 'bg-warning text-dark'" x-text="p.CanWrite ? 'Ghi' : 'Chỉ đọc'"></span>
+                        </a>
+                    </li>
+                </template>
+                <li x-show="projects.length === 0"><span class="dropdown-item small text-muted">Không có dự án khả dụng</span></li>
+            </ul>
+        </div>
+
+        <!-- Per-Tab Project Lock warning -->
+        <button type="button" class="btn btn-sm btn-warning py-0 px-2 small" x-show="tabMismatch" style="display:none;" @@click="syncTabProject()">
+            <i class="fas fa-exchange-alt me-1"></i>Tab khác đã đổi sang <strong x-text="currentCode"></strong>
+        </button>
+
+        <!-- Data Freshness Badge -->
+        <span class="badge d-none d-lg-inline-flex align-items-center gap-1 py-1 px-2" :class="freshnessClass()" x-show="currentCode" :title="'Lần đồng bộ gần nhất: ' + (freshness.LastSyncStatus || 'N/A')">
+            <i class="fas fa-clock"></i>
+            <span x-text="freshnessLabel()"></span>
+        </span>
+    </div>
 
     <!-- Topbar Navbar -->
     <ul class="navbar-nav ml-auto">
@@ -62,18 +86,30 @@
             </div>
         </li>
 
-        <!-- Nav Item - Alerts -->
-        <li class="nav-item dropdown no-arrow mx-1">
+        <!-- Nav Item - Alerts (Merged System + Per-Project Notifications) -->
+        <li class="nav-item dropdown no-arrow mx-1" x-data="projectNotificationBell()" x-init="init()">
             <a class="nav-link dropdown-toggle" href="#" id="alertsDropdown" role="button"
                data-bs-toggle="dropdown" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                 <i class="fas fa-bell fa-fw"></i>
-                <span class="badge bg-danger text-white badge-counter" style="position: absolute; transform: scale(.7); transform-origin: top right; right: .25rem; margin-top: -.25rem;">@(notifications != null ? notifications.Count : 0)</span>
+                <span class="badge bg-danger text-white badge-counter" style="position: absolute; transform: scale(.7); transform-origin: top right; right: .25rem; margin-top: -.25rem;"
+                      x-text="@(notifications != null ? notifications.Count : 0) + items.length">@(notifications != null ? notifications.Count : 0)</span>
             </a>
             <div class="dropdown-list dropdown-menu dropdown-menu-end dropdown-menu-right shadow animated--grow-in"
-                 aria-labelledby="alertsDropdown">
+                 aria-labelledby="alertsDropdown" style="min-width: 320px; max-height: 420px; overflow-y: auto;">
                 <h6 class="dropdown-header bg-primary text-white py-2">
-                    <i class="fas fa-bell me-1"></i> Thông báo hệ thống
+                    <i class="fas fa-bell me-1"></i> Thông báo dự án &amp; hệ thống
                 </h6>
+                <template x-for="n in items" :key="n.Id">
+                    <a class="dropdown-item d-flex align-items-start py-2 border-bottom" href="/GenericExplorer/Index">
+                        <div class="me-2 mt-1">
+                            <span class="badge" :class="n.Severity === 'ERROR' ? 'bg-danger' : (n.Severity === 'WARNING' ? 'bg-warning text-dark' : 'bg-info text-dark')" x-text="n.Category"></span>
+                        </div>
+                        <div class="small">
+                            <div class="fw-bold" x-text="n.Title"></div>
+                            <div class="text-muted" x-text="n.Message"></div>
+                        </div>
+                    </a>
+                </template>
                 @if (notifications != null && notifications.Any())
                 {
                     foreach (var item in notifications)
@@ -90,10 +126,7 @@
                         </a>
                     }
                 }
-                else
-                {
-                    <div class="dropdown-item text-center small text-muted py-3">Không có thông báo mới</div>
-                }
+                <div class="dropdown-item text-center small text-muted py-3" x-show="items.length === 0 && @(notifications != null && notifications.Any() ? "false" : "true")">Không có thông báo mới</div>
 
                 <a class="dropdown-item text-center small text-gray-500 py-2 border-top" href="/Notification/Index">Xem tất cả thông báo</a>
             </div>
@@ -148,6 +181,98 @@
 
 </nav>
 <!-- End of Topbar -->
+
+<script>
+function smartProjectHeader() {
+    return {
+        projects: [],
+        currentCode: '',
+        activeTheme: '#4e73df',
+        lifecycleLabel: '',
+        tabMismatch: false,
+        freshness: { FreshnessLevel: 'Never', HoursSinceSync: null, LastSyncStatus: '' },
+        async init() {
+            try {
+                const r = await fetch('/ControlProject/GetAccessibleProjects');
+                if (!r.ok) return;
+                const j = await r.json();
+                if (!j.success) return;
+                this.projects = j.data || [];
+                this.currentCode = j.currentProjectCode || (this.projects[0] ? this.projects[0].MaDuAn : '');
+                const active = this.projects.find(p => p.MaDuAn === this.currentCode) || null;
+                if (active && active.Validity) {
+                    this.lifecycleLabel = active.Validity.EffectiveLifecycleStatus || '';
+                }
+                const tabKey = 'DAS_TAB_PROJECT';
+                const storedTabProj = sessionStorage.getItem(tabKey);
+                if (!storedTabProj && this.currentCode) {
+                    sessionStorage.setItem(tabKey, this.currentCode);
+                } else if (storedTabProj && this.currentCode && storedTabProj !== this.currentCode) {
+                    this.tabMismatch = true;
+                }
+                const state = { currentCode: this.currentCode, active: active, projects: this.projects };
+                window.__dasProjectState = state;
+                window.dispatchEvent(new CustomEvent('das:project-loaded', { detail: state }));
+                if (this.currentCode) this.loadFreshness();
+            } catch {}
+        },
+        async loadFreshness() {
+            try {
+                const r = await fetch('/GenericExplorer/GetFreshness?maDuAn=' + encodeURIComponent(this.currentCode));
+                if (!r.ok) return;
+                const j = await r.json();
+                if (j.success && j.data) this.freshness = j.data;
+            } catch {}
+        },
+        async switchProject(code) {
+            const r = await fetch('/ControlProject/SwitchCurrentProject?maDuAn=' + encodeURIComponent(code), { method: 'POST' });
+            const j = await r.json();
+            if (j.success) {
+                sessionStorage.setItem('DAS_TAB_PROJECT', code);
+                window.location.reload();
+            }
+        },
+        syncTabProject() {
+            sessionStorage.setItem('DAS_TAB_PROJECT', this.currentCode);
+            this.tabMismatch = false;
+            window.location.reload();
+        },
+        freshnessClass() {
+            if (this.freshness.FreshnessLevel === 'Fresh') return 'bg-success text-white';
+            if (this.freshness.FreshnessLevel === 'Stale') return 'bg-warning text-dark';
+            if (this.freshness.FreshnessLevel === 'Outdated') return 'bg-danger text-white';
+            return 'bg-light text-muted border';
+        },
+        freshnessLabel() {
+            if (this.freshness.FreshnessLevel === 'Fresh') return 'Mới (' + this.freshness.HoursSinceSync + 'h)';
+            if (this.freshness.FreshnessLevel === 'Stale') return 'Cũ (' + this.freshness.HoursSinceSync + 'h)';
+            if (this.freshness.FreshnessLevel === 'Outdated') return 'Quá hạn (' + this.freshness.HoursSinceSync + 'h)';
+            return 'Chưa đồng bộ';
+        }
+    };
+}
+function projectNotificationBell() {
+    return {
+        items: [],
+        init() {
+            if (window.__dasProjectState && window.__dasProjectState.currentCode) {
+                this.load(window.__dasProjectState.currentCode);
+            }
+            window.addEventListener('das:project-loaded', (ev) => {
+                if (ev.detail && ev.detail.currentCode) this.load(ev.detail.currentCode);
+            });
+        },
+        async load(code) {
+            try {
+                const r = await fetch('/GenericExplorer/GetNotifications?maDuAn=' + encodeURIComponent(code) + '&limit=10');
+                if (!r.ok) return;
+                const j = await r.json();
+                if (j.success && Array.isArray(j.data)) this.items = j.data;
+            } catch {}
+        }
+    };
+}
+</script>
 
 @section scripts{
 } 

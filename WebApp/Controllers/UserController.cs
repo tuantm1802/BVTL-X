@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using Common;
 using Data.Admin;
 using Model.Model;
@@ -982,6 +983,275 @@ namespace WebApp.Controllers
                 GetClientIpAddress());
 
             return Json(new { Error = !res.Success, ErrorCode = res.ErrorCode, Title = res.Message, count = res.Data });
+        }
+
+        [HttpGet]
+        public JsonResult GetProjectAssignmentMatrix(string maDuAn = null)
+        {
+            if (!IsCurrentUserAdmin())
+                return AccessDeniedJson();
+
+            var users = (_userDA.GetAllByPage(new ModelSearch { currentPage = 1, pageSize = 500 }) ?? new List<UserPageModel>())
+                .Select(u => new
+                {
+                    u.ID,
+                    u.UserName,
+                    u.Name,
+                    u.GroupID,
+                    u.IsAdmin,
+                    u.MaDuAn,
+                    u.IsActive
+                }).ToList();
+
+            var projects = (_DuAnDA.GetAll() ?? new List<BVTL_DU_AN>())
+                .Select(p => new
+                {
+                    MaDuAn = p.maduan,
+                    TenDuAn = p.tenduan,
+                    p.IsActive
+                }).OrderBy(p => p.MaDuAn).ToList();
+
+            var roles = (_RoleDA.GetAll() ?? new List<BVTL_QT_QUYEN>())
+                .Select(r => new
+                {
+                    r.ID,
+                    r.Name
+                }).OrderBy(r => r.ID).ToList();
+
+            var assignments = new List<NguoiDungDuAnDto>();
+            if (!string.IsNullOrWhiteSpace(maDuAn))
+            {
+                assignments = _userProjectAssignmentDA.GetByProject(maDuAn.Trim()) ?? new List<NguoiDungDuAnDto>();
+            }
+            else
+            {
+                foreach (var p in projects)
+                {
+                    var list = _userProjectAssignmentDA.GetByProject(p.MaDuAn);
+                    if (list != null) assignments.AddRange(list);
+                }
+            }
+
+            return Json(new { Error = false, users, projects, roles, assignments }, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpGet]
+        public ActionResult ExportProjectMatrixExcel(string maDuAn = null)
+        {
+            if (!IsCurrentUserAdmin())
+                return AccessDeniedJson();
+
+            var users = _userDA.GetAllByPage(new ModelSearch { currentPage = 1, pageSize = 500 }) ?? new List<UserPageModel>();
+            var userMap = users.GroupBy(u => u.ID).ToDictionary(g => g.Key, g => g.First());
+
+            var projects = _DuAnDA.GetAll() ?? new List<BVTL_DU_AN>();
+            var assignments = new List<NguoiDungDuAnDto>();
+            if (!string.IsNullOrWhiteSpace(maDuAn))
+            {
+                assignments = _userProjectAssignmentDA.GetByProject(maDuAn.Trim()) ?? new List<NguoiDungDuAnDto>();
+            }
+            else
+            {
+                foreach (var p in projects)
+                {
+                    var list = _userProjectAssignmentDA.GetByProject(p.maduan);
+                    if (list != null) assignments.AddRange(list);
+                }
+            }
+
+            using (var wb = new XLWorkbook())
+            {
+                var ws = wb.Worksheets.Add("MaTran_User_DuAn");
+                string[] headers = {
+                    "MaDuAn", "NguoiDungId", "UserName", "FullName", "RoleId",
+                    "CityScopeMode", "CustomCityCodes", "ValidFrom", "ValidTo", "IsDefault", "IsActive"
+                };
+                for (int i = 0; i < headers.Length; i++)
+                {
+                    var cell = ws.Cell(1, i + 1);
+                    cell.Value = headers[i];
+                    cell.Style.Font.Bold = true;
+                    cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#4E73DF");
+                    cell.Style.Font.FontColor = XLColor.White;
+                }
+
+                int row = 2;
+                foreach (var a in assignments)
+                {
+                    UserPageModel u = null;
+                    userMap.TryGetValue(a.NguoiDungId, out u);
+                    ws.Cell(row, 1).Value = a.MaDuAn ?? string.Empty;
+                    ws.Cell(row, 2).Value = a.NguoiDungId;
+                    ws.Cell(row, 3).Value = u != null ? u.UserName : string.Empty;
+                    ws.Cell(row, 4).Value = u != null ? u.Name : string.Empty;
+                    ws.Cell(row, 5).Value = a.RoleId ?? string.Empty;
+                    ws.Cell(row, 6).Value = a.CityScopeMode ?? CityScopeMode.Inherit;
+                    ws.Cell(row, 7).Value = a.CustomCityCodes ?? string.Empty;
+                    ws.Cell(row, 8).Value = a.ValidFrom.HasValue ? a.ValidFrom.Value.ToString("yyyy-MM-dd") : string.Empty;
+                    ws.Cell(row, 9).Value = a.ValidTo.HasValue ? a.ValidTo.Value.ToString("yyyy-MM-dd") : string.Empty;
+                    ws.Cell(row, 10).Value = a.IsDefault ? "true" : "false";
+                    ws.Cell(row, 11).Value = a.IsActive ? "true" : "false";
+                    row++;
+                }
+
+                ws.Columns().AdjustToContents();
+                using (var ms = new MemoryStream())
+                {
+                    wb.SaveAs(ms);
+                    string scope = string.IsNullOrWhiteSpace(maDuAn) ? "ALL" : maDuAn.Trim();
+                    return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        $"MaTran_PhanQuyen_{scope}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx");
+                }
+            }
+        }
+
+        public static List<UserProjectAssignmentRequest> ParseProjectMatrixExcel(Stream excelStream, List<string> parseErrors)
+        {
+            var results = new List<UserProjectAssignmentRequest>();
+            if (parseErrors == null) parseErrors = new List<string>();
+            if (excelStream == null)
+            {
+                parseErrors.Add("File Excel rỗng.");
+                return results;
+            }
+
+            using (var wb = new XLWorkbook(excelStream))
+            {
+                var ws = wb.Worksheets.FirstOrDefault();
+                if (ws == null)
+                {
+                    parseErrors.Add("Không tìm thấy sheet dữ liệu.");
+                    return results;
+                }
+
+                int lastRow = ws.LastRowUsed()?.RowNumber() ?? 1;
+                for (int r = 2; r <= lastRow; r++)
+                {
+                    string maDuAn = ws.Cell(r, 1).GetString().Trim();
+                    string uidStr = ws.Cell(r, 2).GetString().Trim();
+                    string roleId = ws.Cell(r, 5).GetString().Trim();
+
+                    if (string.IsNullOrEmpty(maDuAn) && string.IsNullOrEmpty(uidStr) && string.IsNullOrEmpty(roleId))
+                        continue;
+
+                    long userId;
+                    if (!long.TryParse(uidStr, out userId) || userId <= 0)
+                    {
+                        parseErrors.Add($"Dòng {r}: NguoiDungId '{uidStr}' không hợp lệ.");
+                        continue;
+                    }
+                    if (string.IsNullOrEmpty(maDuAn))
+                    {
+                        parseErrors.Add($"Dòng {r}: Thiếu MaDuAn.");
+                        continue;
+                    }
+                    if (string.IsNullOrEmpty(roleId))
+                    {
+                        parseErrors.Add($"Dòng {r}: Thiếu RoleId.");
+                        continue;
+                    }
+
+                    string scope = ws.Cell(r, 6).GetString().Trim();
+                    if (string.IsNullOrEmpty(scope)) scope = CityScopeMode.Inherit;
+                    string customCities = ws.Cell(r, 7).GetString().Trim();
+
+                    DateTime? validFrom = ParseNullableDate(ws.Cell(r, 8).GetString());
+                    DateTime? validTo = ParseNullableDate(ws.Cell(r, 9).GetString());
+                    bool isDefault = ParseBool(ws.Cell(r, 10).GetString(), false);
+                    bool isActive = ParseBool(ws.Cell(r, 11).GetString(), true);
+
+                    results.Add(new UserProjectAssignmentRequest
+                    {
+                        MaDuAn = maDuAn,
+                        NguoiDungId = userId,
+                        RoleId = roleId,
+                        CityScopeMode = scope,
+                        CustomCityCodes = string.IsNullOrEmpty(customCities) ? null : customCities,
+                        ValidFrom = validFrom,
+                        ValidTo = validTo,
+                        IsDefault = isDefault,
+                        IsActive = isActive
+                    });
+                }
+            }
+            return results;
+        }
+
+        [HttpPost]
+        public JsonResult ImportProjectMatrixExcel(HttpPostedFileBase file)
+        {
+            if (!IsCurrentUserAdmin())
+                return AccessDeniedJson();
+
+            var summary = new MatrixExcelImportResultDto();
+            if (file == null || file.ContentLength <= 0)
+            {
+                summary.ErrorCount = 1;
+                summary.Errors.Add("Vui lòng chọn file Excel (.xlsx).");
+                return Json(new { Error = true, Title = "File không hợp lệ.", data = summary });
+            }
+
+            List<UserProjectAssignmentRequest> rows;
+            try
+            {
+                rows = ParseProjectMatrixExcel(file.InputStream, summary.Errors);
+            }
+            catch (Exception ex)
+            {
+                summary.ErrorCount = 1;
+                summary.Errors.Add("Không thể đọc file Excel: " + ex.Message);
+                return Json(new { Error = true, Title = "Lỗi đọc file Excel.", data = summary });
+            }
+
+            var actor = GetCurrentUserSession();
+            string actorName = actor != null ? actor.UserName : "system";
+            long? actorId = actor != null ? (long?)actor.UserID : null;
+            string ip = GetClientIpAddress();
+
+            foreach (var req in rows)
+            {
+                var dto = new NguoiDungDuAnDto
+                {
+                    NguoiDungId = req.NguoiDungId,
+                    MaDuAn = req.MaDuAn,
+                    RoleId = req.RoleId,
+                    CityScopeMode = req.CityScopeMode,
+                    CustomCityCodes = req.CustomCityCodes,
+                    ValidFrom = req.ValidFrom,
+                    ValidTo = req.ValidTo,
+                    IsDefault = req.IsDefault,
+                    IsActive = req.IsActive
+                };
+                var res = _userProjectAssignmentDA.UpsertAssignment(dto, actorName, actorId, ip);
+                if (res.Success)
+                    summary.ImportedCount++;
+                else
+                    summary.Errors.Add($"{req.MaDuAn} / User {req.NguoiDungId}: {res.Message}");
+            }
+
+            summary.ErrorCount = summary.Errors.Count;
+            return Json(new
+            {
+                Error = summary.ImportedCount == 0 && summary.ErrorCount > 0,
+                Title = $"Đã nhập {summary.ImportedCount} dòng (lỗi: {summary.ErrorCount}).",
+                data = summary
+            });
+        }
+
+        private static DateTime? ParseNullableDate(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return null;
+            DateTime dt;
+            return DateTime.TryParse(raw.Trim(), out dt) ? (DateTime?)dt : null;
+        }
+
+        private static bool ParseBool(string raw, bool fallback)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return fallback;
+            string v = raw.Trim();
+            if (v.Equals("true", StringComparison.OrdinalIgnoreCase) || v == "1" || v.Equals("yes", StringComparison.OrdinalIgnoreCase)) return true;
+            if (v.Equals("false", StringComparison.OrdinalIgnoreCase) || v == "0" || v.Equals("no", StringComparison.OrdinalIgnoreCase)) return false;
+            return fallback;
         }
 
         protected virtual bool CanManageUsers()

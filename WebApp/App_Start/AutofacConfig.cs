@@ -79,6 +79,8 @@ namespace WebApp.App_Start
             // DAS-11: Multi-project scoping
             builder.RegisterType<Data.MultiProject.ProjectUnitResolver>().As<Data.InterfaceDA.MultiProject.IProjectUnitResolver>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.MenuProjectFilterService>().As<Data.InterfaceDA.MultiProject.IMenuProjectFilterService>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.GenericDataExplorerRepository>().As<Data.InterfaceDA.MultiProject.IGenericDataExplorerRepository>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.GenericDataExplorerService>().As<Data.InterfaceDA.MultiProject.IGenericDataExplorerService>().InstancePerRequest();
             builder.RegisterType<global::Common.Common.SecretProtector>().As<global::Common.ICommon.ISecretProtector>().SingleInstance();
             builder.RegisterType<global::Common.Common.ApiBase>().As<global::Common.ICommon.IApiBase>().SingleInstance();
 

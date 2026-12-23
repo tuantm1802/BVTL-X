@@ -1,0 +1,63 @@
+﻿<div x-data="projectStatusBanner()" x-init="init()" x-show="visible" style="display:none;" class="px-4 mb-3">
+    <div class="alert d-flex align-items-center justify-content-between py-2 mb-0 shadow-sm small" :class="bannerClass()">
+        <div>
+            <i class="fas me-2" :class="iconClass()"></i>
+            <strong x-text="title"></strong>
+            <span class="ms-1" x-text="message"></span>
+        </div>
+        <span class="badge bg-dark bg-opacity-25 text-white" x-text="statusLabel"></span>
+    </div>
+</div>
+<script>
+function projectStatusBanner() {
+    return {
+        visible: false,
+        title: '',
+        message: '',
+        statusLabel: '',
+        level: 'info',
+        init() {
+            if (window.__dasProjectState) this.apply(window.__dasProjectState);
+            window.addEventListener('das:project-loaded', (ev) => this.apply(ev.detail));
+        },
+        apply(state) {
+            if (!state || !state.active) { this.visible = false; return; }
+            const v = state.active.Validity || {};
+            const st = (v.EffectiveLifecycleStatus || '').toLowerCase();
+            if (!state.active.CanWrite) {
+                document.body.dataset.projectReadonly = 'true';
+                document.querySelectorAll('[data-write-action]').forEach(el => el.setAttribute('disabled', 'disabled'));
+            } else {
+                delete document.body.dataset.projectReadonly;
+            }
+            if (st === 'expired') {
+                this.visible = true;
+                this.level = 'danger';
+                this.statusLabel = 'MODE A — CHỈ ĐỌC';
+                this.title = 'Dự án ' + state.active.MaDuAn + ' đã hết hạn:';
+                this.message = 'Bạn vẫn có thể xem dữ liệu chỉ đọc và tải báo cáo khóa sổ. Mọi thao tác ghi và đồng bộ đã bị khóa.';
+            } else if (st === 'graceperiod') {
+                this.visible = true;
+                this.level = 'warning';
+                this.statusLabel = 'ÂN HẠN (GRACE)';
+                this.title = 'Dự án ' + state.active.MaDuAn + ' đang trong thời gian ân hạn:';
+                this.message = 'Người dùng thường ở chế độ chỉ đọc. Vui lòng gia hạn dự án sớm.';
+            } else if (st === 'expiringsoon') {
+                this.visible = true;
+                this.level = 'warning';
+                this.statusLabel = 'SẮP HẾT HẠN';
+                this.title = 'Dự án ' + state.active.MaDuAn + ' còn ' + (v.DaysUntilExpiry ?? 0) + ' ngày hiệu lực:';
+                this.message = 'Vui lòng liên hệ quản trị viên để gia hạn trước khi hết hạn.';
+            } else {
+                this.visible = false;
+            }
+        },
+        bannerClass() {
+            return this.level === 'danger' ? 'alert-danger border-danger' : 'alert-warning border-warning';
+        },
+        iconClass() {
+            return this.level === 'danger' ? 'fa-lock' : 'fa-exclamation-triangle';
+        }
+    };
+}
+</script>

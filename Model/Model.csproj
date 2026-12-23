@@ -114,6 +114,7 @@
     <Compile Include="ModelExtend\MultiProject\GovernanceDtos.cs" />
     <Compile Include="ModelExtend\MultiProject\SyncGovernanceDtos.cs" />
     <Compile Include="ModelExtend\MultiProject\LifecycleWatchdogDtos.cs" />
+    <Compile Include="ModelExtend\MultiProject\GenericExplorerDtos.cs" />
     <Compile Include="ModelExtend\MultiProject\UnitResolution.cs" />
     <Compile Include="ModelExtend\CustomerPageModel.cs" />
     <Compile Include="ModelExtend\DuongSuDungPageModel.cs" />

@@ -170,8 +170,12 @@
     <Compile Include="InterfaceDA\MultiProject\ILegacyCd45SyncPipeline.cs" />
     <Compile Include="InterfaceDA\MultiProject\IProjectUnitResolver.cs" />
     <Compile Include="InterfaceDA\MultiProject\IMenuProjectFilterService.cs" />
+    <Compile Include="InterfaceDA\MultiProject\IGenericDataExplorerRepository.cs" />
+    <Compile Include="InterfaceDA\MultiProject\IGenericDataExplorerService.cs" />
     <Compile Include="MultiProject\ProjectUnitResolver.cs" />
     <Compile Include="MultiProject\MenuProjectFilterService.cs" />
+    <Compile Include="MultiProject\GenericDataExplorerRepository.cs" />
+    <Compile Include="MultiProject\GenericDataExplorerService.cs" />
     <Compile Include="MultiProject\ProjectRepository.cs" />
     <Compile Include="MultiProject\ProjectValidityService.cs" />
     <Compile Include="MultiProject\ProjectAccessService.cs" />

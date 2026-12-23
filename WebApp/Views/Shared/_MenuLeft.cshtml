@@ -32,6 +32,23 @@
         };
         menus = menus.Where(x => x.IS_ACTIVE != false && (string.IsNullOrEmpty(x.HREF_URL) || !hiddenReportUrls.Contains(x.HREF_URL))).ToList();
 
+        // Dynamic multi-project & feature-flag menu filtering (fail-open)
+        try
+        {
+            var currentProjCode = Session["CURRENT_PROJECT_CODE"] as string;
+            if (!string.IsNullOrWhiteSpace(currentProjCode))
+            {
+                var projRepo = new Data.MultiProject.ProjectManagementRepository();
+                var proj = projRepo.GetProjectByCode(currentProjCode);
+                if (proj != null)
+                {
+                    var flags = projRepo.GetFeatureFlags(currentProjCode);
+                    menus = new Data.MultiProject.MenuProjectFilterService().FilterMenusForProject(menus, proj, flags);
+                }
+            }
+        }
+        catch { }
+
         menuLevel1 = menus.Where(x => x.PARENT_PAGE_ID == null || x.PARENT_PAGE_ID == 0).OrderBy(x => x.ORDER_BY).ToList();
 
         if (menuLevel1 != null && menuLevel1.Count > 0)
@@ -85,6 +102,14 @@
         <a class="nav-link" href="/Home/Index">
             <i class="fas fa-fw fa-tachometer-alt"></i>
             <span>Dashboard</span>
+        </a>
+    </li>
+
+    <!-- Nav Item - Generic REDCap Data Explorer (DAS-13) -->
+    <li class="nav-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/genericexplorer") ? "active" : "")">
+        <a class="nav-link" href="/GenericExplorer/Index">
+            <i class="fas fa-fw fa-table"></i>
+            <span>Khai thác Dữ liệu Đa dự án</span>
         </a>
     </li>
 
@@ -168,6 +193,26 @@
 
     @if (userSession != null && userSession.IsAdmin)
     {
+        <!-- Divider -->
+        <hr class="sidebar-divider">
+        <div class="sidebar-heading" style="color: rgba(255,255,255,0.7); font-size: 0.75rem; text-transform: uppercase; padding: 0 1rem; font-weight: 700;">
+            Quản trị Đa dự án
+        </div>
+        <li class="nav-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/controlproject") ? "active" : "")">
+            <a class="nav-link @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/controlproject") ? "" : "collapsed")" href="#" data-bs-toggle="collapse" data-bs-target="#collapseMultiProject" aria-expanded="false" aria-controls="collapseMultiProject">
+                <i class="fas fa-fw fa-layer-group"></i>
+                <span>Đa dự án &amp; Vòng đời</span>
+            </a>
+            <div id="collapseMultiProject" class="collapse @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/controlproject") ? "show" : "")" data-bs-parent="#accordionSidebar">
+                <div class="bg-white py-2 collapse-inner rounded">
+                    <a class="collapse-item" href="/ControlProject/Index#portfolio"><i class="fas fa-th-large me-1"></i> Portfolio &amp; Gia hạn</a>
+                    <a class="collapse-item" href="/ControlProject/Index#wizard"><i class="fas fa-magic me-1"></i> Wizard Tạo Dự án</a>
+                    <a class="collapse-item" href="/ControlProject/Index#api"><i class="fas fa-plug me-1"></i> API Registry &amp; Sync</a>
+                    <a class="collapse-item" href="/ControlProject/Index#matrix"><i class="fas fa-users-cog me-1"></i> Ma trận Phân quyền</a>
+                </div>
+            </div>
+        </li>
+
         <!-- Divider -->
         <hr class="sidebar-divider">
         <div class="sidebar-heading" style="color: rgba(255,255,255,0.7); font-size: 0.75rem; text-transform: uppercase; padding: 0 1rem; font-weight: 700;">

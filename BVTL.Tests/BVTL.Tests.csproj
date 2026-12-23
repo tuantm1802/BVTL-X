@@ -108,6 +108,7 @@
     <Compile Include="ProjectLifecycleWatchdogTests.cs" />
     <Compile Include="GenericRedcapSyncTests.cs" />
     <Compile Include="ProjectScopingAndMenuTests.cs" />
+    <Compile Include="MultiProjectUiEndpointsTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config">

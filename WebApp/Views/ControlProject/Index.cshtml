@@ -1,0 +1,1037 @@
+﻿@{
+    ViewBag.Title = "Quản trị Đa dự án & Vòng đời";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<style>
+    .mp-tab-btn.active {
+        background-color: #4e73df !important;
+        color: #fff !important;
+        border-color: #4e73df !important;
+    }
+    .mp-dot {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        margin-right: 6px;
+        vertical-align: middle;
+    }
+    .mp-wizard-step {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        background: #eef2ff;
+        color: #4b5563;
+    }
+    .mp-wizard-step.active {
+        background: #4e73df;
+        color: #fff;
+    }
+    .mp-wizard-step.done {
+        background: #d1fae5;
+        color: #065f46;
+    }
+    [x-cloak] { display: none !important; }
+</style>
+
+<div class="container-fluid" x-data="multiProjectAdmin()" x-init="init()" x-cloak>
+    <!-- Header -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-2">
+        <div>
+            <h1 class="h4 mb-0 text-gray-800 fw-bold">
+                <i class="fas fa-layer-group text-primary me-2"></i>Quản trị Đa dự án &amp; Vòng đời (Multi-Project Console)
+            </h1>
+            <small class="text-muted">Quản lý Portfolio dự án, Wizard khởi tạo, API REDCap &amp; Data Dictionary, và ma trận phân quyền người dùng.</small>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-warning btn-sm" @@click="runWatchdogNow()" :disabled="busy">
+                <i class="fas fa-heartbeat me-1" :class="busy ? 'fa-spin' : ''"></i>Chạy Watchdog ngay
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" @@click="switchTab('wizard')">
+                <i class="fas fa-plus me-1"></i>Tạo dự án mới (Wizard)
+            </button>
+        </div>
+    </div>
+
+    <!-- Alert toast bar -->
+    <template x-if="notice.text">
+        <div class="alert alert-dismissible fade show py-2 small" :class="notice.type === 'error' ? 'alert-danger' : 'alert-success'">
+            <span x-text="notice.text"></span>
+            <button type="button" class="btn-close py-2" @@click="notice.text = ''"></button>
+        </div>
+    </template>
+
+    <!-- Nav Tabs -->
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <button type="button" class="btn btn-sm btn-outline-primary mp-tab-btn" :class="{ active: activeTab === 'portfolio' }" @@click="switchTab('portfolio')">
+            <i class="fas fa-th-large me-1"></i>Portfolio &amp; Vòng đời
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-primary mp-tab-btn" :class="{ active: activeTab === 'wizard' }" @@click="switchTab('wizard')">
+            <i class="fas fa-magic me-1"></i>Wizard Tạo Dự Án (4 Bước)
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-primary mp-tab-btn" :class="{ active: activeTab === 'api' }" @@click="switchTab('api')">
+            <i class="fas fa-plug me-1"></i>API Registry, Drift &amp; Sync
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-primary mp-tab-btn" :class="{ active: activeTab === 'matrix' }" @@click="switchTab('matrix')">
+            <i class="fas fa-users-cog me-1"></i>Ma trận Phân quyền &amp; Excel
+        </button>
+    </div>
+
+    <!-- TAB 1: PORTFOLIO & LIFECYCLE -->
+    <div x-show="activeTab === 'portfolio'">
+        <div class="row g-3 mb-3">
+            <div class="col-md-3 col-6">
+                <div class="card border-start border-4 border-primary shadow-sm h-100">
+                    <div class="card-body py-3">
+                        <div class="text-xs fw-bold text-primary text-uppercase mb-1">Tổng số dự án</div>
+                        <div class="h4 mb-0 fw-bold" x-text="portfolio.TotalProjects || 0"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card border-start border-4 border-success shadow-sm h-100">
+                    <div class="card-body py-3">
+                        <div class="text-xs fw-bold text-success text-uppercase mb-1">Đang hoạt động</div>
+                        <div class="h4 mb-0 fw-bold" x-text="portfolio.ActiveCount || 0"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card border-start border-4 border-warning shadow-sm h-100">
+                    <div class="card-body py-3">
+                        <div class="text-xs fw-bold text-warning text-uppercase mb-1">Sắp hết hạn / Ân hạn</div>
+                        <div class="h4 mb-0 fw-bold" x-text="(portfolio.ExpiringSoonCount || 0) + (portfolio.GracePeriodCount || 0)"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card border-start border-4 border-danger shadow-sm h-100">
+                    <div class="card-body py-3">
+                        <div class="text-xs fw-bold text-danger text-uppercase mb-1">Hết hạn / Lưu trữ</div>
+                        <div class="h4 mb-0 fw-bold" x-text="(portfolio.ExpiredCount || 0) + (portfolio.ArchivedCount || 0)"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="fw-bold text-gray-800"><i class="fas fa-list me-1"></i>Danh sách dự án</span>
+                <div class="d-flex gap-2">
+                    <input type="text" class="form-control form-control-sm" style="width: 220px;" placeholder="Tìm mã / tên dự án..." x-model="portfolioSearch" />
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @@click="loadPortfolio()">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Dự án</th>
+                            <th>Loại / Đơn vị</th>
+                            <th>Hiệu lực</th>
+                            <th>Trạng thái</th>
+                            <th class="text-center">API / User</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="item in filteredPortfolioItems()" :key="item.Project.MaDuAn">
+                            <tr>
+                                <td>
+                                    <span class="mp-dot" :style="'background:' + (item.Project.ThemeColor || '#4e73df')"></span>
+                                    <strong x-text="item.Project.MaDuAn"></strong>
+                                    <div class="small text-muted" x-text="item.Project.TenDuAn"></div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-dark border" x-text="item.Project.ProjectType || 'LEGACY'"></span>
+                                    <div class="small text-muted">Mode: <span x-text="item.Project.UnitMappingMode || 'None'"></span></div>
+                                </td>
+                                <td class="small">
+                                    <div>Từ: <span x-text="fmtDate(item.Project.StartDate)"></span></div>
+                                    <div>Đến: <strong x-text="fmtDate(item.Project.EndDate)"></strong></div>
+                                    <template x-if="item.Validity && item.Validity.DaysUntilExpiry !== null">
+                                        <span class="text-muted">Còn <strong x-text="item.Validity.DaysUntilExpiry"></strong> ngày</span>
+                                    </template>
+                                </td>
+                                <td>
+                                    <span class="badge" :class="statusBadgeClass(item.Validity ? item.Validity.EffectiveLifecycleStatus : item.Project.LifecycleStatus)"
+                                          x-text="item.Validity ? item.Validity.EffectiveLifecycleStatus : item.Project.LifecycleStatus"></span>
+                                    <div class="small text-muted" x-show="item.Project.ReadOnlyOnExpire">Mode A: Chỉ đọc khi hết hạn</div>
+                                </td>
+                                <td class="text-center small">
+                                    <span class="badge bg-info text-dark" x-text="(item.Metrics ? item.Metrics.ActiveApiCount : 0) + ' API'"></span>
+                                    <span class="badge bg-secondary" x-text="(item.Metrics ? item.Metrics.UserCount : 0) + ' User'"></span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-outline-success btn-sm" @@click="openExtendModal(item.Project)">
+                                        <i class="fas fa-calendar-plus me-1"></i>Gia hạn
+                                    </button>
+                                    <button type="button" class="btn btn-outline-warning btn-sm" @@click="openStatusModal(item.Project)">
+                                        <i class="fas fa-exchange-alt me-1"></i>Trạng thái
+                                    </button>
+                                    <button type="button" class="btn btn-outline-primary btn-sm" @@click="openFlagsModal(item.Project)">
+                                        <i class="fas fa-toggle-on me-1"></i>Cờ
+                                    </button>
+                                </td>
+                            </tr>
+                        </template>
+                        <tr x-show="filteredPortfolioItems().length === 0">
+                            <td colspan="6" class="text-center text-muted py-4">Không có dự án phù hợp.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: 4-STEP WIZARD -->
+    <div x-show="activeTab === 'wizard'">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-2 mb-4">
+                    <div class="mp-wizard-step" :class="{ active: wizardStep === 1, done: wizardStep > 1 }">1. Thông tin cơ bản</div>
+                    <div class="mp-wizard-step" :class="{ active: wizardStep === 2, done: wizardStep > 2 }">2. Vòng đời &amp; Chính sách</div>
+                    <div class="mp-wizard-step" :class="{ active: wizardStep === 3, done: wizardStep > 3 }">3. API REDCap đầu tiên</div>
+                    <div class="mp-wizard-step" :class="{ active: wizardStep === 4 }">4. Xác nhận &amp; Khởi tạo</div>
+                </div>
+
+                <!-- Step 1 -->
+                <div x-show="wizardStep === 1" class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Mã dự án <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" x-model="wizard.project.MaDuAn" placeholder="VD: DEMO_P2" />
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label fw-semibold">Tên dự án <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" x-model="wizard.project.TenDuAn" placeholder="VD: Dự án Khảo sát Mẫu P2" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Loại dự án</label>
+                        <select class="form-select" x-model="wizard.project.ProjectType">
+                            <option value="GENERIC_REDCAP">GENERIC_REDCAP (Schema linh hoạt 3 tầng)</option>
+                            <option value="DREAMH">DREAMH (Chuẩn CD45)</option>
+                            <option value="LEGACY">LEGACY (Dự án cũ)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Chế độ phân đơn vị (UnitMappingMode)</label>
+                        <select class="form-select" x-model="wizard.project.UnitMappingMode">
+                            <option value="DAG">DAG (Data Access Group)</option>
+                            <option value="FieldName">FieldName (Theo trường JSON)</option>
+                            <option value="None">None (Toàn cục)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2" x-show="wizard.project.UnitMappingMode === 'FieldName'">
+                        <label class="form-label fw-semibold">Tên trường</label>
+                        <input type="text" class="form-control" x-model="wizard.project.UnitMappingField" placeholder="site_code" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">Màu nhận diện</label>
+                        <input type="color" class="form-control form-control-color w-100" x-model="wizard.project.ThemeColor" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Mô tả</label>
+                        <textarea class="form-control" rows="2" x-model="wizard.project.Description"></textarea>
+                    </div>
+                </div>
+
+                <!-- Step 2 -->
+                <div x-show="wizardStep === 2" class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Ngày bắt đầu</label>
+                        <input type="date" class="form-control" x-model="wizard.project.StartDate" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Thời hạn dự án</label>
+                        <select class="form-select" x-model.number="wizard.project.DurationMonths">
+                            <option value="6">6 tháng</option>
+                            <option value="12">12 tháng</option>
+                            <option value="24">24 tháng</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Số ngày ân hạn (GracePeriodDays)</label>
+                        <input type="number" class="form-control" min="0" max="180" x-model.number="wizard.project.GracePeriodDays" />
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" x-model="wizard.project.ReadOnlyOnExpire" id="wizReadOnly" />
+                            <label class="form-check-label" for="wizReadOnly">Mode A: Cho phép xem chỉ đọc khi hết hạn</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" x-model="wizard.project.AutoPauseSyncOnExpire" id="wizPauseSync" />
+                            <label class="form-check-label" for="wizPauseSync">Tự dừng đồng bộ khi hết hạn</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" x-model="wizard.project.MaskPiiAfterExpiry" id="wizMaskPii" />
+                            <label class="form-check-label" for="wizMaskPii">Che thông tin cá nhân sau khi hết hạn</label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3 -->
+                <div x-show="wizardStep === 3" class="row g-3">
+                    <div class="col-12">
+                        <div class="alert alert-info py-2 small mb-0">
+                            Tùy chọn: cấu hình API REDCap đầu tiên cho dự án (có thể bỏ qua và thêm sau tại tab API Registry).
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Mã API</label>
+                        <input type="text" class="form-control" x-model="wizard.api.Api_Code" placeholder="VD: API_DEMO_P2_01" />
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label fw-semibold">REDCap Endpoint URL</label>
+                        <input type="url" class="form-control" x-model="wizard.api.HrefApi" placeholder="https://redcap.example.org/api/" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">API Token (sẽ được mã hóa AES-256)</label>
+                        <input type="password" class="form-control" x-model="wizard.api.PlainToken" placeholder="Nhập token REDCap..." autocomplete="new-password" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">FormNames (CSV)</label>
+                        <input type="text" class="form-control" x-model="wizard.api.FormNames" placeholder="form_a,form_b" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Timeout (giây)</label>
+                        <input type="number" class="form-control" min="10" max="300" x-model.number="wizard.api.TimeoutSeconds" />
+                    </div>
+                    <div class="col-12 d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-outline-info btn-sm" @@click="testWizardApi()" :disabled="busy || !wizard.api.HrefApi || !wizard.api.PlainToken">
+                            <i class="fas fa-vial me-1"></i>Test Connection
+                        </button>
+                        <span class="small" :class="wizard.testResult.ok ? 'text-success' : 'text-danger'" x-text="wizard.testResult.msg"></span>
+                    </div>
+                </div>
+
+                <!-- Step 4 -->
+                <div x-show="wizardStep === 4">
+                    <div class="border rounded p-3 bg-light">
+                        <h6 class="fw-bold mb-2">Xác nhận thông tin khởi tạo</h6>
+                        <ul class="small mb-0">
+                            <li>Dự án: <strong x-text="wizard.project.MaDuAn"></strong> — <span x-text="wizard.project.TenDuAn"></span></li>
+                            <li>Loại: <strong x-text="wizard.project.ProjectType"></strong> | Đơn vị: <strong x-text="wizard.project.UnitMappingMode"></strong></li>
+                            <li>Hiệu lực: <strong x-text="wizard.project.DurationMonths + ' tháng'"></strong> (bắt đầu <span x-text="wizard.project.StartDate || 'hôm nay'"></span>, ân hạn <span x-text="wizard.project.GracePeriodDays"></span> ngày)</li>
+                            <li>API đầu tiên: <span x-text="wizard.api.Api_Code || 'Chưa cấu hình (sẽ thêm sau)'"></span></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Wizard nav -->
+                <div class="d-flex justify-content-between mt-4 pt-3 border-top">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="wizardStep === 1" @@click="wizardStep--">
+                        <i class="fas fa-arrow-left me-1"></i>Quay lại
+                    </button>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-primary btn-sm" x-show="wizardStep < 4" @@click="wizardStep++">
+                            Tiếp tục <i class="fas fa-arrow-right ms-1"></i>
+                        </button>
+                        <button type="button" class="btn btn-success btn-sm" x-show="wizardStep === 4" :disabled="busy" @@click="submitWizard()">
+                            <i class="fas fa-check me-1"></i>Khởi tạo Dự án
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: API REGISTRY, DRIFT & GLOBAL AUTO-SYNC -->
+    <div x-show="activeTab === 'api'">
+        <!-- Global Auto-Sync Bar -->
+        <div class="card shadow-sm mb-3 border-start border-4 border-info">
+            <div class="card-body py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="small">
+                    <strong>Global Auto-Sync Scheduler (WebApp IIS):</strong>
+                    <span class="badge ms-1" :class="globalSyncEnabled ? 'bg-success' : 'bg-secondary'" x-text="globalSyncEnabled ? 'ĐANG BẬT' : 'ĐANG TẮT (Mặc định an toàn)'"></span>
+                    <span class="text-muted ms-2">PeriodicReportExportJob &amp; LifecycleWatchdogJob luôn hoạt động độc lập.</span>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm" :class="globalSyncEnabled ? 'btn-outline-danger' : 'btn-outline-success'" @@click="toggleGlobalAutoSync(!globalSyncEnabled)" :disabled="busy">
+                        <i class="fas fa-power-off me-1"></i><span x-text="globalSyncEnabled ? 'Tắt Auto-Sync' : 'Bật Auto-Sync'"></span>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-primary" @@click="openApiModal(null)">
+                        <i class="fas fa-plus me-1"></i>Thêm API REDCap
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="fw-bold"><i class="fas fa-plug me-1"></i>Danh sách API REDCap (Token đã che)</span>
+                <select class="form-select form-select-sm" style="width: 200px;" x-model="apiFilterProject" @@change="loadApis()">
+                    <option value="">Tất cả dự án</option>
+                    <template x-for="item in (portfolio.Items || [])" :key="item.Project.MaDuAn">
+                        <option :value="item.Project.MaDuAn" x-text="item.Project.MaDuAn"></option>
+                    </template>
+                </select>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mã API / Dự án</th>
+                            <th>URL / FormNames</th>
+                            <th>Token (Masked)</th>
+                            <th>Trạng thái</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="a in apis" :key="a.Api_Id">
+                            <tr>
+                                <td>
+                                    <strong x-text="a.Api_Code"></strong>
+                                    <div class="small text-muted" x-text="a.MaDuAn"></div>
+                                </td>
+                                <td class="small">
+                                    <div class="text-truncate" style="max-width: 260px;" x-text="a.HrefApi"></div>
+                                    <div class="text-muted" x-text="a.FormNames || ('ReportId: ' + (a.ReportId || '—'))"></div>
+                                </td>
+                                <td class="small font-monospace" x-text="a.TokenMaskedPreview || '••••••••'"></td>
+                                <td>
+                                    <span class="badge" :class="a.IsActive ? 'bg-success' : 'bg-secondary'" x-text="a.IsActive ? 'Active' : 'Inactive'"></span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-outline-info btn-sm" @@click="testSavedApi(a.Api_Id)">Test</button>
+                                    <button type="button" class="btn btn-outline-warning btn-sm" @@click="syncMetadata(a)">Drift/Meta</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" @@click="openDictModal(a)">Dictionary</button>
+                                    <button type="button" class="btn btn-outline-primary btn-sm" @@click="openApiModal(a)">Sửa</button>
+                                </td>
+                            </tr>
+                        </template>
+                        <tr x-show="apis.length === 0">
+                            <td colspan="5" class="text-center text-muted py-3">Chưa có API nào.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Sync Logs -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+                <span class="fw-bold"><i class="fas fa-history me-1"></i>Nhật ký Đồng bộ gần đây (BVTL_API_SYNC_LOG)</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @@click="loadSyncLogs()"><i class="fas fa-sync-alt"></i></button>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 small">
+                    <thead class="table-light">
+                        <tr><th>Thời gian</th><th>Dự án</th><th>API</th><th>Loại</th><th>Trạng thái</th><th>Nội dung (đã che secret)</th></tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="lg in syncLogs" :key="lg.Id">
+                            <tr>
+                                <td x-text="fmtDateTime(lg.StartedAt)"></td>
+                                <td x-text="lg.MaDuAn"></td>
+                                <td x-text="lg.ApiCode"></td>
+                                <td x-text="lg.TriggerType"></td>
+                                <td><span class="badge" :class="lg.Status === 'SUCCESS' ? 'bg-success' : (lg.Status === 'FAILED' ? 'bg-danger' : 'bg-warning text-dark')" x-text="lg.Status"></span></td>
+                                <td x-text="lg.MessageRedacted"></td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 4: USER × PROJECT MATRIX -->
+    <div x-show="activeTab === 'matrix'">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="fw-bold"><i class="fas fa-users-cog me-1"></i>Ma trận Phân quyền Người dùng × Dự án</span>
+                    <select class="form-select form-select-sm" style="width: 180px;" x-model="matrixFilterProject" @@change="loadMatrix()">
+                        <option value="">Tất cả dự án</option>
+                        <template x-for="p in matrix.projects" :key="p.MaDuAn">
+                            <option :value="p.MaDuAn" x-text="p.MaDuAn"></option>
+                        </template>
+                    </select>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-sm btn-outline-success" :href="'/User/ExportProjectMatrixExcel?maDuAn=' + encodeURIComponent(matrixFilterProject)">
+                        <i class="fas fa-file-excel me-1"></i>Xuất Excel
+                    </a>
+                    <label class="btn btn-sm btn-outline-primary mb-0">
+                        <i class="fas fa-file-upload me-1"></i>Import Excel
+                        <input type="file" class="d-none" accept=".xlsx" @@change="importMatrixExcel($event)" />
+                    </label>
+                    <button type="button" class="btn btn-sm btn-primary" @@click="openAssignModal(null)">
+                        <i class="fas fa-user-plus me-1"></i>Gán quyền
+                    </button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Người dùng</th>
+                            <th>Dự án</th>
+                            <th>RoleId</th>
+                            <th>CityScopeMode</th>
+                            <th>Hiệu lực</th>
+                            <th>Mặc định</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="asgn in matrix.assignments" :key="asgn.NguoiDungId + '-' + asgn.MaDuAn">
+                            <tr>
+                                <td>
+                                    <strong x-text="getUserLabel(asgn.NguoiDungId)"></strong>
+                                    <div class="small text-muted">ID: <span x-text="asgn.NguoiDungId"></span></div>
+                                </td>
+                                <td><span class="badge bg-light text-dark border" x-text="asgn.MaDuAn"></span></td>
+                                <td x-text="asgn.RoleId"></td>
+                                <td class="small">
+                                    <span x-text="asgn.CityScopeMode"></span>
+                                    <div class="text-muted" x-show="asgn.CustomCityCodes" x-text="asgn.CustomCityCodes"></div>
+                                </td>
+                                <td class="small">
+                                    <span x-text="fmtDate(asgn.ValidFrom)"></span> → <span x-text="fmtDate(asgn.ValidTo)"></span>
+                                </td>
+                                <td><span class="badge" :class="asgn.IsDefault ? 'bg-primary' : 'bg-light text-muted'" x-text="asgn.IsDefault ? 'Mặc định' : '—'"></span></td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" @@click="openAssignModal(asgn)">Sửa</button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" @@click="revokeAssignment(asgn)">Thu hồi</button>
+                                </td>
+                            </tr>
+                        </template>
+                        <tr x-show="(matrix.assignments || []).length === 0">
+                            <td colspan="7" class="text-center text-muted py-3">Chưa có dữ liệu phân quyền v2.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: EXTEND PROJECT -->
+    <div class="modal fade" id="mpExtendModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title fw-bold">Gia hạn dự án: <span x-text="extendForm.MaDuAn"></span></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Gia hạn thêm</label>
+                        <div class="btn-group w-100">
+                            <button type="button" class="btn btn-sm" :class="extendForm.AddMonths === 6 ? 'btn-primary' : 'btn-outline-primary'" @@click="extendForm.AddMonths = 6; extendForm.NewEndDate = ''">+6 tháng</button>
+                            <button type="button" class="btn btn-sm" :class="extendForm.AddMonths === 12 ? 'btn-primary' : 'btn-outline-primary'" @@click="extendForm.AddMonths = 12; extendForm.NewEndDate = ''">+12 tháng</button>
+                            <button type="button" class="btn btn-sm" :class="extendForm.AddMonths === 24 ? 'btn-primary' : 'btn-outline-primary'" @@click="extendForm.AddMonths = 24; extendForm.NewEndDate = ''">+24 tháng</button>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Hoặc chọn ngày kết thúc mới</label>
+                        <input type="date" class="form-control form-control-sm" x-model="extendForm.NewEndDate" @@input="if(extendForm.NewEndDate) extendForm.AddMonths = null" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Số QĐ / Lý do gia hạn</label>
+                        <input type="text" class="form-control form-control-sm" x-model="extendForm.Reason" placeholder="VD: Gia hạn theo PLHĐ số 02/2026" />
+                    </div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-success btn-sm" @@click="submitExtend()" :disabled="busy">Xác nhận gia hạn</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: CHANGE STATUS -->
+    <div class="modal fade" id="mpStatusModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title fw-bold">Đổi trạng thái: <span x-text="statusForm.MaDuAn"></span></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Trạng thái mới</label>
+                        <select class="form-select form-select-sm" x-model="statusForm.TargetStatus">
+                            <option value="Active">Active (Hoạt động)</option>
+                            <option value="Suspended">Suspended (Tạm dừng)</option>
+                            <option value="Archived">Archived (Lưu trữ khóa sổ)</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Lý do (bắt buộc khi Tạm dừng / Lưu trữ)</label>
+                        <textarea class="form-control form-control-sm" rows="2" x-model="statusForm.Reason"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-warning btn-sm" @@click="submitStatus()" :disabled="busy">Lưu trạng thái</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: FEATURE FLAGS -->
+    <div class="modal fade" id="mpFlagsModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title fw-bold">Feature Flags: <span x-text="flagsForm.MaDuAn"></span></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <template x-for="f in flagsForm.Flags" :key="f.FlagCode">
+                        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                            <span class="font-monospace small" x-text="f.FlagCode"></span>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" :checked="f.IsEnabled" @@change="toggleFlag(f.FlagCode, $event.target.checked)" />
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: API UPSERT -->
+    <div class="modal fade" id="mpApiModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title fw-bold" x-text="apiForm.Api_Id ? 'Cập nhật API: ' + apiForm.Api_Code : 'Thêm API REDCap mới'"></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Dự án</label>
+                        <input type="text" class="form-control form-control-sm" x-model="apiForm.MaDuAn" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Mã API</label>
+                        <input type="text" class="form-control form-control-sm" x-model="apiForm.Api_Code" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Tên mô tả</label>
+                        <input type="text" class="form-control form-control-sm" x-model="apiForm.NameSyncdata" />
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">URL Endpoint</label>
+                        <input type="url" class="form-control form-control-sm" x-model="apiForm.HrefApi" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">ReportId (tùy chọn)</label>
+                        <input type="text" class="form-control form-control-sm" x-model="apiForm.ReportId" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Token REDCap <span class="text-muted" x-show="apiForm.Api_Id">(để trống giữ nguyên token cũ)</span></label>
+                        <input type="password" class="form-control form-control-sm" x-model="apiForm.PlainToken" autocomplete="new-password" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">FormNames (CSV)</label>
+                        <input type="text" class="form-control form-control-sm" x-model="apiForm.FormNames" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Timeout (giây)</label>
+                        <input type="number" class="form-control form-control-sm" x-model.number="apiForm.TimeoutSeconds" />
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">FilterLogic</label>
+                        <input type="text" class="form-control form-control-sm" x-model="apiForm.FilterLogic" />
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end gap-3">
+                        <div class="form-check"><input class="form-check-input" type="checkbox" x-model="apiForm.ExportDataAccessGroups" id="apiDag" /><label class="form-check-label small" for="apiDag">Export DAG</label></div>
+                        <div class="form-check"><input class="form-check-input" type="checkbox" x-model="apiForm.IsActive" id="apiAct" /><label class="form-check-label small" for="apiAct">Active</label></div>
+                    </div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-primary btn-sm" @@click="submitApi()" :disabled="busy">Lưu API</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: DATA DICTIONARY -->
+    <div class="modal fade" id="mpDictModal" tabindex="-1">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title fw-bold">Data Dictionary: <span x-text="dictTitle"></span></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body table-responsive" style="max-height: 70vh;">
+                    <table class="table table-sm small mb-0">
+                        <thead class="table-light">
+                            <tr><th>Ver</th><th>FieldName</th><th>Form</th><th>Type</th><th>Label</th><th>Required</th><th>Validation</th></tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="f in dictFields" :key="f.Id || f.FieldName">
+                                <tr>
+                                    <td x-text="f.DictVersion"></td>
+                                    <td class="font-monospace" x-text="f.FieldName"></td>
+                                    <td x-text="f.FormName"></td>
+                                    <td x-text="f.FieldType"></td>
+                                    <td x-text="f.FieldLabel"></td>
+                                    <td x-text="f.IsRequired ? 'Yes' : ''"></td>
+                                    <td x-text="f.ValidationType"></td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ASSIGN USER TO PROJECT -->
+    <div class="modal fade" id="mpAssignModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title fw-bold">Phân quyền Người dùng × Dự án</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Người dùng</label>
+                        <select class="form-select form-select-sm" x-model.number="assignForm.NguoiDungId">
+                            <option value="0">-- Chọn --</option>
+                            <template x-for="u in matrix.users" :key="u.ID">
+                                <option :value="u.ID" x-text="u.UserName + ' — ' + (u.Name || '')"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Dự án</label>
+                        <select class="form-select form-select-sm" x-model="assignForm.MaDuAn">
+                            <option value="">-- Chọn --</option>
+                            <template x-for="p in matrix.projects" :key="p.MaDuAn">
+                                <option :value="p.MaDuAn" x-text="p.MaDuAn + ' — ' + (p.TenDuAn || '')"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Vai trò (RoleId)</label>
+                        <select class="form-select form-select-sm" x-model="assignForm.RoleId">
+                            <option value="">-- Chọn --</option>
+                            <template x-for="r in matrix.roles" :key="r.ID">
+                                <option :value="r.ID" x-text="r.ID + ' — ' + (r.Name || '')"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">CityScopeMode</label>
+                        <select class="form-select form-select-sm" x-model="assignForm.CityScopeMode">
+                            <option value="Inherit">Inherit</option>
+                            <option value="Custom">Custom</option>
+                            <option value="All">All</option>
+                        </select>
+                    </div>
+                    <div class="col-12" x-show="assignForm.CityScopeMode === 'Custom'">
+                        <label class="form-label small fw-semibold">CustomCityCodes (CSV)</label>
+                        <input type="text" class="form-control form-control-sm" x-model="assignForm.CustomCityCodes" placeholder="HNO,HCM" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">ValidFrom</label>
+                        <input type="date" class="form-control form-control-sm" x-model="assignForm.ValidFrom" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">ValidTo</label>
+                        <input type="date" class="form-control form-control-sm" x-model="assignForm.ValidTo" />
+                    </div>
+                    <div class="col-12 d-flex gap-3">
+                        <div class="form-check"><input class="form-check-input" type="checkbox" x-model="assignForm.IsDefault" id="asgnDef" /><label class="form-check-label small" for="asgnDef">Dự án mặc định</label></div>
+                        <div class="form-check"><input class="form-check-input" type="checkbox" x-model="assignForm.IsActive" id="asgnAct" /><label class="form-check-label small" for="asgnAct">Đang hiệu lực</label></div>
+                    </div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-primary btn-sm" @@click="submitAssign()" :disabled="busy">Lưu phân quyền</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+<script>
+function multiProjectAdmin() {
+    const ALL_FLAGS = ['BAO_CAO_CHI_SO','BAO_CAO_BAC_SI','BAO_CAO_TU_VAN','DATA_QUALITY','NHOM_TCV','SCHEDULED_REPORT','KHO_VAT_PHAM'];
+    return {
+        activeTab: 'portfolio',
+        busy: false,
+        notice: { type: 'ok', text: '' },
+        portfolio: { Items: [] },
+        portfolioSearch: '',
+        wizardStep: 1,
+        wizard: {
+            project: { MaDuAn: '', TenDuAn: '', ProjectType: 'GENERIC_REDCAP', UnitMappingMode: 'DAG', UnitMappingField: '', ThemeColor: '#4e73df', Description: '', StartDate: '', DurationMonths: 12, GracePeriodDays: 30, ReadOnlyOnExpire: true, AutoPauseSyncOnExpire: true, MaskPiiAfterExpiry: false },
+            api: { Api_Code: '', HrefApi: '', PlainToken: '', FormNames: '', TimeoutSeconds: 60 },
+            testResult: { ok: false, msg: '' }
+        },
+        apis: [],
+        apiFilterProject: '',
+        globalSyncEnabled: false,
+        syncLogs: [],
+        dictTitle: '',
+        dictFields: [],
+        matrix: { users: [], projects: [], roles: [], assignments: [] },
+        matrixFilterProject: '',
+        extendForm: { MaDuAn: '', AddMonths: 12, NewEndDate: '', Reason: '' },
+        statusForm: { MaDuAn: '', TargetStatus: 'Suspended', Reason: '' },
+        flagsForm: { MaDuAn: '', Flags: [] },
+        apiForm: { Api_Id: 0, MaDuAn: '', Api_Code: '', NameSyncdata: '', HrefApi: '', ReportId: '', PlainToken: '', FormNames: '', FilterLogic: '', ExportDataAccessGroups: false, TimeoutSeconds: 60, IsActive: true },
+        assignForm: { NguoiDungId: 0, MaDuAn: '', RoleId: '', CityScopeMode: 'Inherit', CustomCityCodes: '', ValidFrom: '', ValidTo: '', IsDefault: false, IsActive: true },
+
+        init() {
+            const hash = (window.location.hash || '').replace('#', '');
+            if (['portfolio', 'wizard', 'api', 'matrix'].includes(hash)) this.activeTab = hash;
+            this.loadPortfolio();
+            this.loadSchedulerFlag();
+            if (this.activeTab === 'api') { this.loadApis(); this.loadSyncLogs(); }
+            if (this.activeTab === 'matrix') { this.loadMatrix(); }
+        },
+        switchTab(tab) {
+            this.activeTab = tab;
+            window.location.hash = tab;
+            if (tab === 'portfolio') this.loadPortfolio();
+            if (tab === 'api') { this.loadApis(); this.loadSyncLogs(); }
+            if (tab === 'matrix') this.loadMatrix();
+        },
+        notify(msg, isError) { this.notice = { type: isError ? 'error' : 'ok', text: msg }; },
+        fmtDate(v) { return v ? String(v).substring(0, 10) : '—'; },
+        fmtDateTime(v) {
+            if (!v) return '—';
+            const m = /\/Date\((\d+)\)\//.exec(v);
+            const d = m ? new Date(Number(m[1])) : new Date(v);
+            return isNaN(d) ? String(v) : d.toLocaleString('vi-VN');
+        },
+        statusBadgeClass(st) {
+            const s = (st || '').toLowerCase();
+            if (s === 'active') return 'bg-success';
+            if (s === 'expiringsoon') return 'bg-warning text-dark';
+            if (s === 'graceperiod') return 'bg-warning text-dark';
+            if (s === 'expired') return 'bg-danger';
+            if (s === 'suspended') return 'bg-secondary';
+            return 'bg-dark';
+        },
+        filteredPortfolioItems() {
+            const list = (this.portfolio && this.portfolio.Items) ? this.portfolio.Items : [];
+            const q = (this.portfolioSearch || '').trim().toLowerCase();
+            if (!q) return list;
+            return list.filter(x => (x.Project.MaDuAn || '').toLowerCase().includes(q) || (x.Project.TenDuAn || '').toLowerCase().includes(q));
+        },
+        async loadPortfolio() {
+            const r = await fetch('/ControlProject/GetPortfolio');
+            const j = await r.json();
+            if (j.success) this.portfolio = j.data || { Items: [] };
+        },
+        async loadSchedulerFlag() {
+            try {
+                const r = await fetch('/SyncData/GetSchedulerStatus', { method: 'POST' });
+                const j = await r.json();
+                if (j.success) this.globalSyncEnabled = !!j.isAutoSyncEnabled;
+            } catch {}
+        },
+        async toggleGlobalAutoSync(enable) {
+            this.busy = true;
+            try {
+                const r = await fetch('/SyncData/SetGlobalAutoSync?enable=' + enable, { method: 'POST' });
+                const j = await r.json();
+                this.globalSyncEnabled = !!j.globalAutoSyncEnabled;
+                this.notify(j.message || 'Đã cập nhật Auto-Sync.', !j.success);
+            } finally { this.busy = false; }
+        },
+        async runWatchdogNow() {
+            this.busy = true;
+            try {
+                const r = await fetch('/ControlProject/RunLifecycleWatchdog', { method: 'POST' });
+                const j = await r.json();
+                if (j.success && j.data) {
+                    this.notify(`Watchdog hoàn tất: quét ${j.data.ProjectsScanned}, cập nhật ${j.data.StatusesUpdated}, cảnh báo ${j.data.WarningsSent}, snapshot ${j.data.SnapshotsQueued}.`, false);
+                    this.loadPortfolio();
+                } else this.notify(j.message || 'Lỗi chạy Watchdog.', true);
+            } finally { this.busy = false; }
+        },
+        openExtendModal(proj) {
+            this.extendForm = { MaDuAn: proj.MaDuAn, AddMonths: 12, NewEndDate: '', Reason: '' };
+            new bootstrap.Modal(document.getElementById('mpExtendModal')).show();
+        },
+        async submitExtend() {
+            this.busy = true;
+            try {
+                const r = await fetch('/ControlProject/ExtendProject', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(this.extendForm)
+                });
+                const j = await r.json();
+                this.notify(j.message || 'Xong.', !j.success);
+                if (j.success) { bootstrap.Modal.getInstance(document.getElementById('mpExtendModal')).hide(); this.loadPortfolio(); }
+            } finally { this.busy = false; }
+        },
+        openStatusModal(proj) {
+            this.statusForm = { MaDuAn: proj.MaDuAn, TargetStatus: 'Suspended', Reason: '' };
+            new bootstrap.Modal(document.getElementById('mpStatusModal')).show();
+        },
+        async submitStatus() {
+            this.busy = true;
+            try {
+                const r = await fetch('/ControlProject/ChangeStatus', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(this.statusForm)
+                });
+                const j = await r.json();
+                this.notify(j.message || 'Xong.', !j.success);
+                if (j.success) { bootstrap.Modal.getInstance(document.getElementById('mpStatusModal')).hide(); this.loadPortfolio(); }
+            } finally { this.busy = false; }
+        },
+        async openFlagsModal(proj) {
+            const r = await fetch('/ControlProject/GetProjectDetail?maDuAn=' + encodeURIComponent(proj.MaDuAn));
+            const j = await r.json();
+            const existing = (j.success && j.data && j.data.FeatureFlags) ? j.data.FeatureFlags : [];
+            const map = {};
+            existing.forEach(x => map[x.FlagCode] = !!x.IsEnabled);
+            this.flagsForm = { MaDuAn: proj.MaDuAn, Flags: ALL_FLAGS.map(c => ({ FlagCode: c, IsEnabled: map[c] !== undefined ? map[c] : true })) };
+            new bootstrap.Modal(document.getElementById('mpFlagsModal')).show();
+        },
+        async toggleFlag(code, enabled) {
+            const r = await fetch('/ControlProject/SetFeatureFlag', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ MaDuAn: this.flagsForm.MaDuAn, FlagCode: code, IsEnabled: enabled })
+            });
+            const j = await r.json();
+            this.notify(j.message || ('Cập nhật cờ ' + code), !j.success);
+        },
+        async testWizardApi() {
+            this.busy = true;
+            try {
+                const r = await fetch('/Api/TestConnection', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ hrefApi: this.wizard.api.HrefApi, plainToken: this.wizard.api.PlainToken, timeoutSeconds: this.wizard.api.TimeoutSeconds || 30 })
+                });
+                const j = await r.json();
+                this.wizard.testResult = { ok: !!j.success, msg: (j.data && j.data.Message) || (j.success ? 'Kết nối thành công!' : 'Thất bại.') };
+            } finally { this.busy = false; }
+        },
+        async submitWizard() {
+            this.busy = true;
+            try {
+                const r1 = await fetch('/ControlProject/CreateProject', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(this.wizard.project)
+                });
+                const j1 = await r1.json();
+                if (!j1.success) { this.notify(j1.message || 'Lỗi tạo dự án.', true); return; }
+
+                if (this.wizard.api.Api_Code && this.wizard.api.HrefApi && this.wizard.api.PlainToken) {
+                    const r2 = await fetch('/Api/SaveApi', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ...this.wizard.api, MaDuAn: this.wizard.project.MaDuAn, IsActive: true })
+                    });
+                    const j2 = await r2.json();
+                    if (j2.success && j2.data && j2.data.Api_Id) {
+                        await fetch('/Api/SyncMetadata?apiId=' + j2.data.Api_Id, { method: 'POST' });
+                    }
+                }
+                this.notify('Khởi tạo dự án ' + this.wizard.project.MaDuAn + ' thành công!', false);
+                this.wizardStep = 1;
+                this.switchTab('portfolio');
+            } finally { this.busy = false; }
+        },
+        async loadApis() {
+            const r = await fetch('/Api/GetRegistry?maDuAn=' + encodeURIComponent(this.apiFilterProject || ''));
+            const j = await r.json();
+            if (j.success) this.apis = j.data || [];
+        },
+        async loadSyncLogs() {
+            const r = await fetch('/SyncData/GetSyncLogs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelSearch: { currentPage: 1, pageSize: 20 } }) });
+            const j = await r.json();
+            if (j.success) this.syncLogs = j.data || [];
+        },
+        openApiModal(a) {
+            this.apiForm = a ? { ...a, PlainToken: '' } : { Api_Id: 0, MaDuAn: this.apiFilterProject || '', Api_Code: '', NameSyncdata: '', HrefApi: '', ReportId: '', PlainToken: '', FormNames: '', FilterLogic: '', ExportDataAccessGroups: false, TimeoutSeconds: 60, IsActive: true };
+            new bootstrap.Modal(document.getElementById('mpApiModal')).show();
+        },
+        async submitApi() {
+            this.busy = true;
+            try {
+                const r = await fetch('/Api/SaveApi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(this.apiForm) });
+                const j = await r.json();
+                this.notify(j.message || 'Xong.', !j.success);
+                if (j.success) { bootstrap.Modal.getInstance(document.getElementById('mpApiModal')).hide(); this.loadApis(); }
+            } finally { this.busy = false; }
+        },
+        async testSavedApi(apiId) {
+            const r = await fetch('/Api/TestConnection?apiId=' + apiId, { method: 'POST' });
+            const j = await r.json();
+            this.notify((j.data && j.data.Message) || (j.success ? 'Kết nối OK!' : 'Lỗi kết nối.'), !j.success);
+        },
+        async syncMetadata(a) {
+            const r = await fetch('/Api/SyncMetadata?apiId=' + a.Api_Id, { method: 'POST' });
+            const j = await r.json();
+            this.notify(j.message || 'Đã đồng bộ Data Dictionary.', !j.success);
+        },
+        async openDictModal(a) {
+            this.dictTitle = a.Api_Code + ' (' + a.MaDuAn + ')';
+            const r = await fetch('/Api/GetDataDictionary?maDuAn=' + encodeURIComponent(a.MaDuAn) + '&apiId=' + a.Api_Id);
+            const j = await r.json();
+            this.dictFields = (j.success && j.data) ? j.data : [];
+            new bootstrap.Modal(document.getElementById('mpDictModal')).show();
+        },
+        async loadMatrix() {
+            const r = await fetch('/User/GetProjectAssignmentMatrix?maDuAn=' + encodeURIComponent(this.matrixFilterProject || ''));
+            const j = await r.json();
+            if (!j.Error) this.matrix = j;
+        },
+        getUserLabel(uid) {
+            const u = (this.matrix.users || []).find(x => x.ID === uid);
+            return u ? (u.UserName + ' (' + (u.Name || '') + ')') : ('User #' + uid);
+        },
+        openAssignModal(asgn) {
+            this.assignForm = asgn
+                ? { NguoiDungId: asgn.NguoiDungId, MaDuAn: asgn.MaDuAn, RoleId: asgn.RoleId || '', CityScopeMode: asgn.CityScopeMode || 'Inherit', CustomCityCodes: asgn.CustomCityCodes || '', ValidFrom: this.fmtDate(asgn.ValidFrom) === '—' ? '' : this.fmtDate(asgn.ValidFrom), ValidTo: this.fmtDate(asgn.ValidTo) === '—' ? '' : this.fmtDate(asgn.ValidTo), IsDefault: !!asgn.IsDefault, IsActive: asgn.IsActive !== false }
+                : { NguoiDungId: 0, MaDuAn: this.matrixFilterProject || '', RoleId: '', CityScopeMode: 'Inherit', CustomCityCodes: '', ValidFrom: '', ValidTo: '', IsDefault: false, IsActive: true };
+            new bootstrap.Modal(document.getElementById('mpAssignModal')).show();
+        },
+        async submitAssign() {
+            this.busy = true;
+            try {
+                const r = await fetch('/User/UpsertProjectAssignment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(this.assignForm) });
+                const j = await r.json();
+                this.notify(j.Title || 'Xong.', !!j.Error);
+                if (!j.Error) { bootstrap.Modal.getInstance(document.getElementById('mpAssignModal')).hide(); this.loadMatrix(); }
+            } finally { this.busy = false; }
+        },
+        async revokeAssignment(asgn) {
+            if (!confirm('Thu hồi quyền dự án ' + asgn.MaDuAn + ' của user ID ' + asgn.NguoiDungId + '?')) return;
+            const r = await fetch('/User/RemoveProjectAssignment?userId=' + asgn.NguoiDungId + '&maDuAn=' + encodeURIComponent(asgn.MaDuAn), { method: 'POST' });
+            const j = await r.json();
+            this.notify(j.Title || 'Đã thu hồi.', !!j.Error);
+            this.loadMatrix();
+        },
+        async importMatrixExcel(ev) {
+            const file = ev.target.files[0];
+            if (!file) return;
+            const fd = new FormData();
+            fd.append('file', file);
+            const r = await fetch('/User/ImportProjectMatrixExcel', { method: 'POST', body: fd });
+            const j = await r.json();
+            this.notify(j.Title || 'Đã import.', !!j.Error);
+            ev.target.value = '';
+            this.loadMatrix();
+        }
+    };
+}
+</script>
+}

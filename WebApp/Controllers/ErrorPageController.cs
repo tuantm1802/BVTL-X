@@ -22,6 +22,26 @@ namespace WebApp.Controllers
             Response.StatusCode = 403;
             return View("~/Views/ErrorPage/Error404.cshtml");
         }
+        public ActionResult Forbidden(string errorCode = null)
+        {
+            if (Response != null)
+            {
+                Response.StatusCode = 403;
+                Response.TrySkipIisCustomErrors = true;
+            }
+            ViewBag.ErrorCode = string.IsNullOrWhiteSpace(errorCode) ? "PROJECT_ACCESS_DENIED" : errorCode.Trim();
+            if (string.Equals(ViewBag.ErrorCode, "PROJECT_EXPIRED_READONLY", StringComparison.OrdinalIgnoreCase))
+            {
+                ViewBag.Title = "Dự án ở chế độ chỉ đọc";
+                ViewBag.Message = "Dự án này đã hết hạn hoặc đang trong thời gian ân hạn. Theo chế độ Mode A, bạn vẫn có thể xem chỉ đọc và tải báo cáo khóa sổ, nhưng mọi thao tác ghi hoặc đồng bộ dữ liệu đã bị khóa.";
+            }
+            else
+            {
+                ViewBag.Title = "Không có quyền truy cập dự án";
+                ViewBag.Message = "Tài khoản của bạn chưa được phân quyền truy cập dự án này hoặc dự án đang tạm ngưng hoạt động. Vui lòng liên hệ quản trị viên.";
+            }
+            return View();
+        }
         public ActionResult Error500()
         {
             return View();
