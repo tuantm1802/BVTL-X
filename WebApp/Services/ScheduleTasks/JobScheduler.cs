@@ -23,6 +23,9 @@ namespace WebApp.Services.ScheduleTasks
         private static readonly ILog log = LogManager.GetLogger(typeof(JobScheduler));
         private static readonly ISysLogDA _sysLogDA = new SysLogDA();
 
+        public const string ReportingGroupName = "ReportingGroup";
+        public const string LifecycleWatchdogCron = "0 0 7 * * ?";
+
         public static IScheduler Scheduler { get; set; }
         public static bool IsAutoSyncEnabled { get; set; } = false;
         public static DateTime? LastStartedTime { get; set; }
@@ -91,6 +94,27 @@ namespace WebApp.Services.ScheduleTasks
                 catch (Exception exReport)
                 {
                     log.Error("Lỗi đăng ký PeriodicReportExportJob: " + exReport.Message, exReport);
+                }
+
+                // --- ProjectLifecycleWatchdogJob is ALWAYS scheduled regardless of GlobalAutoSyncEnabled ---
+                try
+                {
+                    IJobDetail job_Watchdog = JobBuilder.Create<ProjectLifecycleWatchdogJob>()
+                        .WithIdentity("Job_ProjectLifecycleWatchdog", ReportingGroupName)
+                        .Build();
+
+                    ITrigger trigger_Watchdog = TriggerBuilder.Create()
+                        .WithIdentity("Trigger_ProjectLifecycleWatchdog", ReportingGroupName)
+                        .WithCronSchedule(LifecycleWatchdogCron)
+                        .Build();
+
+                    await Scheduler.ScheduleJob(job_Watchdog, trigger_Watchdog);
+                    scheduledCount++;
+                    log.Info($"Đăng ký ProjectLifecycleWatchdogJob thành công với Cron: {LifecycleWatchdogCron}");
+                }
+                catch (Exception exWatchdog)
+                {
+                    log.Error("Lỗi đăng ký ProjectLifecycleWatchdogJob: " + exWatchdog.Message, exWatchdog);
                 }
 
                 // --- AutoSyncGroup: only if GlobalAutoSyncEnabled=true ---
@@ -309,6 +333,31 @@ namespace WebApp.Services.ScheduleTasks
 
                     ITrigger tempTrigger = TriggerBuilder.Create()
                         .WithIdentity("Temp_Trigger_PeriodicReportExport", "ReportingGroup")
+                        .StartNow()
+                        .Build();
+
+                    await Scheduler.ScheduleJob(job, tempTrigger);
+                }
+            }
+        }
+
+        public static async Task TriggerLifecycleWatchdogNow()
+        {
+            if (Scheduler != null)
+            {
+                JobKey jobKey = new JobKey("Job_ProjectLifecycleWatchdog", ReportingGroupName);
+                if (await Scheduler.CheckExists(jobKey))
+                {
+                    await Scheduler.TriggerJob(jobKey);
+                }
+                else
+                {
+                    IJobDetail job = JobBuilder.Create<ProjectLifecycleWatchdogJob>()
+                        .WithIdentity(jobKey)
+                        .Build();
+
+                    ITrigger tempTrigger = TriggerBuilder.Create()
+                        .WithIdentity("Temp_Trigger_ProjectLifecycleWatchdog", ReportingGroupName)
                         .StartNow()
                         .Build();
 

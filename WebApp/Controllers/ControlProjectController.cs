@@ -3,7 +3,9 @@ using Data.MultiProject;
 using Model.ModelExtend.Base;
 using Model.ModelExtend.MultiProject;
 using System;
+using System.Threading.Tasks;
 using System.Web.Mvc;
+using WebApp.Services;
 
 namespace WebApp.Controllers
 {
@@ -12,15 +14,18 @@ namespace WebApp.Controllers
         private readonly IProjectManagementService _projectMgmtService;
         private readonly IProjectAccessService _projectAccessService;
         private readonly IProjectValidityService _projectValidityService;
+        private readonly IProjectLifecycleWatchdogService _watchdogService;
 
         public ControlProjectController(
             IProjectManagementService projectMgmtService = null,
             IProjectAccessService projectAccessService = null,
-            IProjectValidityService projectValidityService = null)
+            IProjectValidityService projectValidityService = null,
+            IProjectLifecycleWatchdogService watchdogService = null)
         {
             _projectValidityService = projectValidityService ?? new ProjectValidityService();
             _projectMgmtService = projectMgmtService ?? new ProjectManagementService(null, _projectValidityService);
             _projectAccessService = projectAccessService ?? new ProjectAccessService(null, _projectValidityService);
+            _watchdogService = watchdogService ?? new ProjectLifecycleWatchdogService(null, _projectValidityService, null);
         }
 
         // GET: ControlProject
@@ -54,6 +59,23 @@ namespace WebApp.Controllers
                 return StatusJson(404, false, result.ErrorCode, result.Message, null);
 
             return Json(new { success = true, data = result.Data }, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost]
+        public async Task<ActionResult> RunLifecycleWatchdog()
+        {
+            if (!IsCurrentUserAdmin())
+                return AdminDeniedResult();
+
+            var user = GetCurrentUserSession();
+            string actor = user != null && !string.IsNullOrWhiteSpace(user.UserName) ? user.UserName : "ADMIN";
+            var notifier = new TelegramNotifier(null, new SyncGovernanceService());
+            var result = await _watchdogService.RunDailyCheckAsync(
+                DateTime.Now,
+                actor,
+                (maDuAn, msg) => notifier.SendProjectMessageAsync(maDuAn, msg));
+
+            return Json(new { success = true, data = result });
         }
 
         [HttpPost]
