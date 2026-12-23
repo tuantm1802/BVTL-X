@@ -69,6 +69,11 @@ namespace WebApp.App_Start
             builder.RegisterType<Data.MultiProject.ProjectAccessService>().As<Data.InterfaceDA.MultiProject.IProjectAccessService>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.ProjectManagementRepository>().As<Data.InterfaceDA.MultiProject.IProjectManagementRepository>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.ProjectManagementService>().As<Data.InterfaceDA.MultiProject.IProjectManagementService>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.ApiRegistryRepository>().As<Data.InterfaceDA.MultiProject.IApiRegistryRepository>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.ApiRegistryService>().As<Data.InterfaceDA.MultiProject.IApiRegistryService>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.UserProjectAssignmentDA>().As<Data.InterfaceDA.MultiProject.IUserProjectAssignmentDA>().InstancePerRequest();
+            builder.RegisterType<global::Common.Common.SecretProtector>().As<global::Common.ICommon.ISecretProtector>().SingleInstance();
+            builder.RegisterType<global::Common.Common.ApiBase>().As<global::Common.ICommon.IApiBase>().SingleInstance();
 
             // Khá»Ÿi táº¡o container
             var container = builder.Build();

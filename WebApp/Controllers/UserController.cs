@@ -12,6 +12,9 @@ using System.Web;
 using System.Web.Mvc;
 using Common.Common;
 using Data.InterfaceDA.Admin;
+using Data.InterfaceDA.MultiProject;
+using Data.MultiProject;
+using Model.ModelExtend.MultiProject;
 using System.Net.Mail;
 using System.Net;
 
@@ -26,6 +29,7 @@ namespace WebApp.Controllers
         readonly IRoleDA _RoleDA;
         readonly ISysLogDA _sysLogDA;
         readonly ISysParameterDA _sysParameterDA;
+        readonly IUserProjectAssignmentDA _userProjectAssignmentDA;
         BaseController _helperController = new BaseController();
 
         public UserController(
@@ -35,7 +39,8 @@ namespace WebApp.Controllers
             IBVTL_NHOM_TBHDA bvtlNhomTbhDA = null,
             IRoleDA roleDA = null,
             ISysLogDA sysLogDA = null,
-            ISysParameterDA sysParameterDA = null)
+            ISysParameterDA sysParameterDA = null,
+            IUserProjectAssignmentDA userProjectAssignmentDA = null)
         {
             _userDA = userDA ?? new UserDA();
             _CityDA = cityDA ?? new CityDA();
@@ -44,6 +49,7 @@ namespace WebApp.Controllers
             _RoleDA = roleDA ?? new RoleDA();
             _sysLogDA = sysLogDA ?? new SysLogDA();
             _sysParameterDA = sysParameterDA ?? new SysParameterDA();
+            _userProjectAssignmentDA = userProjectAssignmentDA ?? new UserProjectAssignmentDA();
         }
         // GET: User
         [HasCredential(ControllerName = "User")]
@@ -53,7 +59,14 @@ namespace WebApp.Controllers
         }
         public ActionResult GetProfile(int Id)
         {
+            var currentUser = GetCurrentUserSession();
+            if (!IsCurrentUserAdmin() && (currentUser == null || currentUser.UserID != Id))
+            {
+                return Redirect("/ErrorPage/Error404");
+            }
+
             var model = _userDA.GetItemById(Id);
+            if (model == null) return Redirect("/ErrorPage/Error404");
 
             if (!string.IsNullOrEmpty(model.Avartar))
                 model.Avartar = GetBase64Avatar(model.Avartar);
@@ -64,6 +77,11 @@ namespace WebApp.Controllers
 
         public ActionResult ChangePassword(int Id)
         {
+            var currentUser = GetCurrentUserSession();
+            if (!IsCurrentUserAdmin() && (currentUser == null || currentUser.UserID != Id))
+            {
+                return Redirect("/ErrorPage/Error404");
+            }
             return View();
         }
 
@@ -88,6 +106,9 @@ namespace WebApp.Controllers
         [HttpPost]
         public ActionResult GetListUser(ModelSearch modelSearch)
         {
+            if (!CanManageUsers())
+                return AccessDeniedJson();
+
             ObjectMessage obj = new ObjectMessage
             {
                 Error = false
@@ -222,9 +243,15 @@ namespace WebApp.Controllers
         [HttpPost]
         public JsonResult GetItemByID(int Id)
         {
+            var currentUser = GetCurrentUserSession();
+            if (!CanManageUsers() && (currentUser == null || currentUser.UserID != Id))
+                return AccessDeniedJson();
+
             try
             {
                 var data = _userDA.GetItemById(Id);
+                if (data == null)
+                    return Json(new { Error = true, Title = "Không tìm thấy người dùng." }, JsonRequestBehavior.AllowGet);
 
                 var dataTestGroup = _BVTL_NHOM_TBHDA.GetAll().Select(x => new
                 {
@@ -234,26 +261,12 @@ namespace WebApp.Controllers
                .OrderBy(x => x.Name).ToList();
 
                 // Lấy danh sách id nhóm thu thập dữ liệu
-                var testGroupIds = data.TestGroups.Select(x => x.manhom_tbh).ToList();
+                var testGroupIds = data.TestGroups != null ? data.TestGroups.Select(x => x.manhom_tbh).ToList() : new List<string>();
 
-                if (dataTestGroup.Count == testGroupIds.Count)
+                if (dataTestGroup.Count > 0 && dataTestGroup.Count == testGroupIds.Count)
                     testGroupIds = new List<string>() { "ALL" };
 
-                if (testGroupIds == null)
-                    testGroupIds = new List<string>();
-
-                var maDuAns = new List<string>();
-                if (!string.IsNullOrEmpty(data.MaDuAn))
-                {
-                    if (data.MaDuAn.Trim().Equals("ALL", StringComparison.OrdinalIgnoreCase))
-                    {
-                        maDuAns = new List<string>() { "CD45" };
-                    }
-                    else
-                    {
-                        maDuAns = data.MaDuAn.Split(',').Select(x => x.Trim()).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
-                    }
-                }
+                var maDuAns = ResolveUserProjectCodes(Id, data.MaDuAn);
 
                 var cityCodes = new List<string>();
                 if (!string.IsNullOrEmpty(data.CityCodes))
@@ -273,6 +286,10 @@ namespace WebApp.Controllers
         [HttpPost]
         public object GetViewByID(int Id)
         {
+            var currentUser = GetCurrentUserSession();
+            if (!CanManageUsers() && (currentUser == null || currentUser.UserID != Id))
+                return AccessDeniedJson();
+
             try
             {
                 var data = _userDA.GetItemById(Id);
@@ -372,6 +389,9 @@ namespace WebApp.Controllers
         [HttpPost]
         public object Add(BVTL_QT_NGUOI_DUNG user, string fileName, List<string> testGroupMa, List<string> cityCodes)
         {
+            if (!CanManageUsers())
+                return AccessDeniedJson();
+
             ObjectMessage obj = new ObjectMessage();
             obj.Error = false;
             try
@@ -421,7 +441,7 @@ namespace WebApp.Controllers
 
                     if (string.IsNullOrWhiteSpace(user.MaDuAn) || user.MaDuAn.Trim().Equals("ALL", StringComparison.OrdinalIgnoreCase))
                     {
-                        user.MaDuAn = "CD45";
+                        user.MaDuAn = ResolveDefaultActiveProjectsCsv();
                     }
 
                     // Thu thập danh sách tỉnh quản lý: từ form + tự động bổ sung từ nhóm CBO được gán (nếu có)
@@ -550,6 +570,9 @@ namespace WebApp.Controllers
         [HttpPost]
         public object Edit(BVTL_QT_NGUOI_DUNG user, string fileName, List<string> testGroupMa, List<string> cityCodes)
         {
+            if (!CanManageUsers())
+                return AccessDeniedJson();
+
             ObjectMessage obj = new ObjectMessage();
             obj.Error = false;
             try
@@ -595,7 +618,7 @@ namespace WebApp.Controllers
 
                 if (string.IsNullOrWhiteSpace(user.MaDuAn) || user.MaDuAn.Trim().Equals("ALL", StringComparison.OrdinalIgnoreCase))
                 {
-                    user.MaDuAn = "CD45";
+                    user.MaDuAn = ResolveDefaultActiveProjectsCsv();
                 }
 
                 // Thu thập danh sách tỉnh quản lý: từ form + tự động bổ sung từ nhóm CBO được gán (nếu có)
@@ -649,6 +672,9 @@ namespace WebApp.Controllers
         [HttpPost]
         public object ResetPassword(int userId, string password)
         {
+            if (!CanManageUsers())
+                return AccessDeniedJson();
+
             ObjectMessage obj = new ObjectMessage();
             obj.Error = false;
             try
@@ -719,9 +745,12 @@ namespace WebApp.Controllers
         [HttpPost]
         public JsonResult CheckCanDeleteUser(int id)
         {
+            if (!CanManageUsers())
+                return AccessDeniedJson();
+
             try
             {
-                var userSession = Session["USER_SESSION"] as UserLogin;
+                var userSession = GetCurrentUserSession();
                 long currentUserId = userSession != null ? userSession.UserID : 0;
                 var res = _userDA.CheckCanDeleteUser(id, currentUserId);
                 return Json(res);
@@ -735,9 +764,12 @@ namespace WebApp.Controllers
         [HttpPost]
         public JsonResult DoDeleteUser(int id)
         {
+            if (!CanManageUsers())
+                return AccessDeniedJson();
+
             try
             {
-                var userSession = Session["USER_SESSION"] as UserLogin;
+                var userSession = GetCurrentUserSession();
                 long currentUserId = userSession != null ? userSession.UserID : 0;
                 string currentUserName = userSession != null ? userSession.UserName : "System";
                 var res = _userDA.DoDeleteUser(id, currentUserId, currentUserName);
@@ -752,9 +784,12 @@ namespace WebApp.Controllers
         [HttpPost]
         public JsonResult RestoreUser(int id)
         {
+            if (!CanManageUsers())
+                return AccessDeniedJson();
+
             try
             {
-                var userSession = Session["USER_SESSION"] as UserLogin;
+                var userSession = GetCurrentUserSession();
                 long currentUserId = userSession != null ? userSession.UserID : 0;
                 string currentUserName = userSession != null ? userSession.UserName : "System";
                 var res = _userDA.RestoreUser(id, currentUserId, currentUserName);
@@ -769,9 +804,12 @@ namespace WebApp.Controllers
         [HttpPost]
         public JsonResult ToggleLockUser(int id, bool isLock)
         {
+            if (!CanManageUsers())
+                return AccessDeniedJson();
+
             try
             {
-                var userSession = Session["USER_SESSION"] as UserLogin;
+                var userSession = GetCurrentUserSession();
                 string currentUserName = userSession != null ? userSession.UserName : "System";
                 var res = _userDA.ToggleLockUser(id, isLock, currentUserName);
                 return Json(res);
@@ -785,9 +823,12 @@ namespace WebApp.Controllers
         [HttpPost]
         public object Delete(int Id)
         {
+            if (!CanManageUsers())
+                return AccessDeniedJson();
+
             try
             {
-                var userSession = Session["USER_SESSION"] as UserLogin;
+                var userSession = GetCurrentUserSession();
                 long currentUserId = userSession != null ? userSession.UserID : 0;
                 string currentUserName = userSession != null ? userSession.UserName : "System";
                 var obj = _userDA.DoDeleteUser(Id, currentUserId, currentUserName);
@@ -802,9 +843,12 @@ namespace WebApp.Controllers
         [HttpPost]
         public object ActiveUser(int Id)
         {
+            if (!CanManageUsers())
+                return AccessDeniedJson();
+
             try
             {
-                var userSession = Session["USER_SESSION"] as UserLogin;
+                var userSession = GetCurrentUserSession();
                 string currentUserName = userSession != null ? userSession.UserName : "System";
                 var obj = _userDA.ToggleLockUser(Id, false, currentUserName);
                 return Json(obj);
@@ -818,7 +862,16 @@ namespace WebApp.Controllers
         [HttpPost]
         public object PostChangePassword(string passOld, string passNew)
         {
-            var user = Session["USER_SESSION"] as UserLogin;
+            var user = GetCurrentUserSession();
+            if (user == null)
+            {
+                if (Response != null)
+                {
+                    Response.StatusCode = 401;
+                    Response.TrySkipIisCustomErrors = true;
+                }
+                return Json(new { Error = true, ErrorCode = "UNAUTHENTICATED", Title = "Vui lòng đăng nhập." });
+            }
             ObjectMessage obj = new ObjectMessage();
             obj.Error = false;
             try
@@ -846,18 +899,197 @@ namespace WebApp.Controllers
             }
         }
 
+        // ── User×Project RBAC Matrix Endpoints (Admin-only, Fail-Closed) ─────────
+
+        [HttpGet]
+        public JsonResult GetProjectAssignments(long? userId = null, string maDuAn = null)
+        {
+            if (!IsCurrentUserAdmin())
+                return AccessDeniedJson();
+
+            if (userId.HasValue && userId.Value > 0)
+            {
+                var byUser = _userProjectAssignmentDA.GetByUser(userId.Value) ?? new List<NguoiDungDuAnDto>();
+                return Json(new { Error = false, data = byUser }, JsonRequestBehavior.AllowGet);
+            }
+            if (!string.IsNullOrWhiteSpace(maDuAn))
+            {
+                var byProj = _userProjectAssignmentDA.GetByProject(maDuAn.Trim()) ?? new List<NguoiDungDuAnDto>();
+                return Json(new { Error = false, data = byProj }, JsonRequestBehavior.AllowGet);
+            }
+            return Json(new { Error = true, Title = "Vui lòng truyền userId hoặc maDuAn." }, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost]
+        public JsonResult UpsertProjectAssignment(UserProjectAssignmentRequest request)
+        {
+            if (!IsCurrentUserAdmin())
+                return AccessDeniedJson();
+
+            if (request == null)
+                return Json(new { Error = true, ErrorCode = "INVALID_REQUEST", Title = "Dữ liệu không hợp lệ." });
+
+            var actor = GetCurrentUserSession();
+            var dto = new NguoiDungDuAnDto
+            {
+                NguoiDungId = request.NguoiDungId,
+                MaDuAn = request.MaDuAn,
+                RoleId = request.RoleId,
+                CityScopeMode = request.CityScopeMode,
+                CustomCityCodes = request.CustomCityCodes,
+                ValidFrom = request.ValidFrom,
+                ValidTo = request.ValidTo,
+                IsDefault = request.IsDefault,
+                IsActive = request.IsActive
+            };
+            var res = _userProjectAssignmentDA.UpsertAssignment(
+                dto,
+                actor != null ? actor.UserName : "system",
+                actor != null ? (long?)actor.UserID : null,
+                GetClientIpAddress());
+
+            return Json(new { Error = !res.Success, ErrorCode = res.ErrorCode, Title = res.Message, data = res.Data });
+        }
+
+        [HttpPost]
+        public JsonResult RemoveProjectAssignment(long userId, string maDuAn)
+        {
+            if (!IsCurrentUserAdmin())
+                return AccessDeniedJson();
+
+            var actor = GetCurrentUserSession();
+            var res = _userProjectAssignmentDA.RemoveAssignment(
+                userId,
+                maDuAn,
+                actor != null ? actor.UserName : "system",
+                actor != null ? (long?)actor.UserID : null,
+                GetClientIpAddress());
+
+            return Json(new { Error = !res.Success, ErrorCode = res.ErrorCode, Title = res.Message });
+        }
+
+        [HttpPost]
+        public JsonResult BulkAssignUsersToProject(BulkProjectAssignRequest request)
+        {
+            if (!IsCurrentUserAdmin())
+                return AccessDeniedJson();
+
+            var actor = GetCurrentUserSession();
+            var res = _userProjectAssignmentDA.BulkAssignToProject(
+                request,
+                actor != null ? actor.UserName : "system",
+                actor != null ? (long?)actor.UserID : null,
+                GetClientIpAddress());
+
+            return Json(new { Error = !res.Success, ErrorCode = res.ErrorCode, Title = res.Message, count = res.Data });
+        }
+
+        protected virtual bool CanManageUsers()
+        {
+            if (IsCurrentUserAdmin()) return true;
+            try
+            {
+                var menus = (Session != null ? Session["Menus"] : null) as List<MenuModel>;
+                if (menus == null) return false;
+                return menus.Any(x => !string.IsNullOrEmpty(x.HREF_URL) && x.HREF_URL.ToUpperInvariant().Contains("USER"));
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        protected virtual string GetClientIpAddress()
+        {
+            try
+            {
+                if (Request == null) return null;
+                var forwarded = Request.ServerVariables["HTTP_X_FORWARDED_FOR"];
+                if (!string.IsNullOrWhiteSpace(forwarded))
+                    return forwarded.Split(',')[0].Trim();
+                return Request.ServerVariables["REMOTE_ADDR"];
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private List<string> ResolveUserProjectCodes(long userId, string csvFallback)
+        {
+            var assignments = _userProjectAssignmentDA.GetByUser(userId);
+            if (assignments != null && assignments.Count > 0)
+            {
+                return assignments
+                    .Where(a => a.IsActive && !string.IsNullOrWhiteSpace(a.MaDuAn))
+                    .Select(a => a.MaDuAn.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+
+            if (string.IsNullOrWhiteSpace(csvFallback))
+                return new List<string>();
+
+            if (csvFallback.Trim().Equals("ALL", StringComparison.OrdinalIgnoreCase))
+            {
+                return GetActiveProjectCodesFromCatalog();
+            }
+
+            return csvFallback
+                .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim())
+                .Where(x => !string.IsNullOrEmpty(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private string ResolveDefaultActiveProjectsCsv()
+        {
+            var activeCodes = GetActiveProjectCodesFromCatalog();
+            return activeCodes.Count > 0 ? string.Join(",", activeCodes) : null;
+        }
+
+        private List<string> GetActiveProjectCodesFromCatalog()
+        {
+            var allProjects = _DuAnDA.GetAll() ?? new List<BVTL_DU_AN>();
+            return allProjects
+                .Where(x => x != null && x.IsActive != false && !string.IsNullOrWhiteSpace(x.maduan))
+                .Select(x => x.maduan.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private JsonResult AccessDeniedJson()
+        {
+            if (Response != null)
+            {
+                Response.StatusCode = 403;
+                Response.TrySkipIisCustomErrors = true;
+            }
+            return Json(
+                new { Error = true, ErrorCode = "ACCESS_DENIED", Title = "Bạn không có quyền thực hiện thao tác này." },
+                JsonRequestBehavior.AllowGet);
+        }
+
         private void AddLog(string content)
         {
-            var user = Session["USER_SESSION"] as UserLogin;
-            _sysLogDA.Add(
+            try
+            {
+                var user = GetCurrentUserSession();
+                _sysLogDA.Add(
                     new BVTL_QT_LOG
                     {
                         ControllerName = "User",
-                        UserName = user.UserName,
+                        UserName = user != null ? user.UserName : "Anonymous",
                         DateLog = DateTime.Now,
                         Content = content
-                    }
-                    );
+                    });
+            }
+            catch
+            {
+            }
         }
 
         [HttpPost]

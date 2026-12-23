@@ -1,5 +1,6 @@
 ﻿using log4net;
 using Model.ModelExtend.API;
+using Model.ModelExtend.MultiProject;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
@@ -34,5 +35,11 @@ namespace Common.ICommon
         Task<HttpResponseMessage> PutJsonAsyncResponse(string url, string json);
 
         Task<HttpResponseMessage> PostJsonAsyncRaw(string url, string token, string reportId, string rawOrLabel);
+
+        Task<HttpResponseMessage> PostRedcapAsync(RedcapApiRequestOptions options);
+
+        Task<HttpResponseMessage> FetchRedcapMetadataAsync(string url, string token, int timeoutSeconds = 60);
+
+        Task<HttpResponseMessage> TestRedcapConnectionAsync(string url, string token, int timeoutSeconds = 30);
     }
 }

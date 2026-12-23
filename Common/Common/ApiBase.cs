@@ -1,14 +1,17 @@
 using Common.ICommon;
 using log4net;
 using Model.ModelExtend.API;
+using Model.ModelExtend.MultiProject;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Configuration;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Common.Common
@@ -17,6 +20,7 @@ namespace Common.Common
     {
         private readonly ILog log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
         private static readonly HttpClient _httpClient;
+        private readonly HttpClient _instanceClient;
 
         static ApiBase()
         {
@@ -27,6 +31,16 @@ namespace Common.Common
             };
             _httpClient = new HttpClient(handler);
             _httpClient.Timeout = TimeSpan.FromMinutes(5);
+        }
+
+        public ApiBase()
+        {
+            _instanceClient = _httpClient;
+        }
+
+        public ApiBase(HttpMessageHandler customHandler)
+        {
+            _instanceClient = customHandler != null ? new HttpClient(customHandler) : _httpClient;
         }
 
         public async Task<HttpResponseMessage> UPPostJsonAsync(string uri, string json)
@@ -199,43 +213,132 @@ namespace Common.Common
             }
         }
 
-        public async Task<HttpResponseMessage> PostJsonAsyncRaw(string url, string token, string reportId, string rawOrLabel = "label")
+        public static List<KeyValuePair<string, string>> BuildRedcapFormParameters(RedcapApiRequestOptions options)
         {
-            return await HttpRetryHelper.ExecuteWithRetryAsync(async () =>
+            var data = new List<KeyValuePair<string, string>>
             {
-                var data = new List<KeyValuePair<string, string>>
-                {
-                    new KeyValuePair<string, string>("token", token),
-                    new KeyValuePair<string, string>("format", "json"),
-                    new KeyValuePair<string, string>("csvDelimiter", ""),
-                    new KeyValuePair<string, string>("rawOrLabel", rawOrLabel),
-                    new KeyValuePair<string, string>("rawOrLabelHeaders", "raw"),
-                    new KeyValuePair<string, string>("exportCheckboxLabel", "false"),
-                    new KeyValuePair<string, string>("returnFormat", "json")
-                };
+                new KeyValuePair<string, string>("token", options.Token ?? string.Empty),
+                new KeyValuePair<string, string>("format", "json"),
+                new KeyValuePair<string, string>("csvDelimiter", ""),
+                new KeyValuePair<string, string>("rawOrLabel", string.IsNullOrWhiteSpace(options.RawOrLabel) ? "label" : options.RawOrLabel),
+                new KeyValuePair<string, string>("rawOrLabelHeaders", "raw"),
+                new KeyValuePair<string, string>("exportCheckboxLabel", "false"),
+                new KeyValuePair<string, string>("returnFormat", "json")
+            };
 
-                // Nếu là Form F8 (reportId 2507 bị lỗi cấu hình bộ lọc trên REDCap, chỉ chứa 1 DAG nh_dng)
-                // Cần xuất content=record cho form f8_phiu_t_vn_t_ln_2 để lấy đầy đủ cả 21 DAGs
-                if (reportId == "2507" || reportId == "f8_phiu_t_vn_t_ln_2")
+            var forms = (options.FormNames ?? string.Empty)
+                .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(f => f.Trim())
+                .Where(f => !string.IsNullOrEmpty(f))
+                .ToList();
+
+            bool isLegacyF8Fallback = forms.Count == 0 && (options.ReportId == "2507" || options.ReportId == "f8_phiu_t_vn_t_ln_2");
+            if (isLegacyF8Fallback)
+            {
+                forms.Add("f8_phiu_t_vn_t_ln_2");
+            }
+
+            if (forms.Count > 0)
+            {
+                data.Add(new KeyValuePair<string, string>("content", "record"));
+                data.Add(new KeyValuePair<string, string>("type", "flat"));
+                for (int i = 0; i < forms.Count; i++)
                 {
-                    data.Add(new KeyValuePair<string, string>("content", "record"));
-                    data.Add(new KeyValuePair<string, string>("type", "flat"));
-                    data.Add(new KeyValuePair<string, string>("forms[0]", "f8_phiu_t_vn_t_ln_2"));
-                    data.Add(new KeyValuePair<string, string>("fields[0]", "record_id"));
+                    data.Add(new KeyValuePair<string, string>("forms[" + i + "]", forms[i]));
+                }
+                data.Add(new KeyValuePair<string, string>("fields[0]", "record_id"));
+                if (options.ExportDataAccessGroups || isLegacyF8Fallback)
+                {
                     data.Add(new KeyValuePair<string, string>("exportDataAccessGroups", "true"));
                 }
-                else
+            }
+            else
+            {
+                data.Add(new KeyValuePair<string, string>("content", "report"));
+                data.Add(new KeyValuePair<string, string>("report_id", options.ReportId ?? string.Empty));
+                if (options.ExportDataAccessGroups)
                 {
-                    data.Add(new KeyValuePair<string, string>("content", "report"));
-                    data.Add(new KeyValuePair<string, string>("report_id", reportId));
+                    data.Add(new KeyValuePair<string, string>("exportDataAccessGroups", "true"));
                 }
+            }
 
+            if (!string.IsNullOrWhiteSpace(options.FilterLogic))
+            {
+                data.Add(new KeyValuePair<string, string>("filterLogic", options.FilterLogic.Trim()));
+            }
+
+            return data;
+        }
+
+        public async Task<HttpResponseMessage> PostRedcapAsync(RedcapApiRequestOptions options)
+        {
+            if (options == null) throw new ArgumentNullException(nameof(options));
+            var timeoutSec = options.TimeoutSeconds > 0 ? options.TimeoutSeconds : 120;
+            var maxRetries = options.MaxRetries >= 0 ? options.MaxRetries : 3;
+
+            return await HttpRetryHelper.ExecuteWithRetryAsync(async () =>
+            {
+                var data = BuildRedcapFormParameters(options);
                 using (var content = new FormUrlEncodedContent(data))
+                using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSec)))
                 {
                     content.Headers.Clear();
                     content.Headers.Add("Content-Type", "application/x-www-form-urlencoded");
-                    return await _httpClient.PostAsync(url, content);
+                    return await _instanceClient.PostAsync(options.Url, content, cts.Token);
                 }
+            }, maxRetries: maxRetries);
+        }
+
+        public async Task<HttpResponseMessage> FetchRedcapMetadataAsync(string url, string token, int timeoutSeconds = 60)
+        {
+            var data = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("token", token ?? string.Empty),
+                new KeyValuePair<string, string>("content", "metadata"),
+                new KeyValuePair<string, string>("format", "json"),
+                new KeyValuePair<string, string>("returnFormat", "json")
+            };
+
+            var timeout = timeoutSeconds > 0 ? timeoutSeconds : 60;
+            using (var content = new FormUrlEncodedContent(data))
+            using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeout)))
+            {
+                content.Headers.Clear();
+                content.Headers.Add("Content-Type", "application/x-www-form-urlencoded");
+                return await _instanceClient.PostAsync(url, content, cts.Token);
+            }
+        }
+
+        public async Task<HttpResponseMessage> TestRedcapConnectionAsync(string url, string token, int timeoutSeconds = 30)
+        {
+            var data = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("token", token ?? string.Empty),
+                new KeyValuePair<string, string>("content", "project"),
+                new KeyValuePair<string, string>("format", "json"),
+                new KeyValuePair<string, string>("returnFormat", "json")
+            };
+
+            var timeout = timeoutSeconds > 0 ? timeoutSeconds : 30;
+            using (var content = new FormUrlEncodedContent(data))
+            using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeout)))
+            {
+                content.Headers.Clear();
+                content.Headers.Add("Content-Type", "application/x-www-form-urlencoded");
+                return await _instanceClient.PostAsync(url, content, cts.Token);
+            }
+        }
+
+        public async Task<HttpResponseMessage> PostJsonAsyncRaw(string url, string token, string reportId, string rawOrLabel = "label")
+        {
+            return await PostRedcapAsync(new RedcapApiRequestOptions
+            {
+                Url = url,
+                Token = token,
+                ReportId = reportId,
+                RawOrLabel = rawOrLabel,
+                TimeoutSeconds = 300,
+                MaxRetries = 3
             });
         }
     }

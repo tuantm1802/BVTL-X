@@ -48,6 +48,9 @@
     <Reference Include="System.Web.Mvc">
       <HintPath>..\packages\Microsoft.AspNet.Mvc.5.2.7\lib\net45\System.Web.Mvc.dll</HintPath>
     </Reference>
+    <Reference Include="System.Web.WebPages">
+      <HintPath>..\packages\Microsoft.AspNet.WebPages.3.2.7\lib\net45\System.Web.WebPages.dll</HintPath>
+    </Reference>
     <Reference Include="EntityFramework">
       <HintPath>..\packages\EntityFramework.6.4.4\lib\net45\EntityFramework.dll</HintPath>
     </Reference>
@@ -97,6 +100,8 @@
     <Compile Include="MultiProjectSchemaTests.cs" />
     <Compile Include="ProjectValidityServiceTests.cs" />
     <Compile Include="ProjectManagementTests.cs" />
+    <Compile Include="ApiRegistryTests.cs" />
+    <Compile Include="UserProjectRbacTests.cs" />
     <Compile Include="ProjectAccessServiceTests.cs" />
     <Compile Include="RequireActiveProjectAttributeTests.cs" />
   </ItemGroup>

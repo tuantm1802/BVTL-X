@@ -186,11 +186,11 @@ namespace Data.Admin
                 {
                     try
                     {
-                        // Thêm người dùng
+                        // Thêm người dùng (băm mật khẩu chuẩn PBKDF2-v2 — tương thích cột VARCHAR(256) từ DAS-03)
                         if (!string.IsNullOrEmpty(model.Password))
-                            model.Password = _encryptor.MD5Hash(model.Password);
+                            model.Password = _encryptor.HashPassword(model.Password);
                         else
-                            model.Password = _encryptor.MD5Hash("123456789a@");
+                            model.Password = _encryptor.HashPassword("123456789a@");
                         model.IsActive = true;
                         model = context.BVTL_QT_NGUOI_DUNG.Add(model);
                         context.SaveChanges();
@@ -227,6 +227,7 @@ namespace Data.Admin
                             }
                         }
 
+                        SyncUserProjectAssignmentsInContext(context, model.ID, model.MaDuAn, model.GroupID, model.CreatedBy ?? "System");
                         context.SaveChanges();
                         dbContextTransaction.Commit();
                         obj.Error = false;
@@ -322,6 +323,7 @@ namespace Data.Admin
                             }
                         }
 
+                        SyncUserProjectAssignmentsInContext(context, data.ID, model.MaDuAn, model.GroupID, model.ModifiedBy ?? "System");
                         obj.Error = false;
                         obj.Title = "Cập nhật thành công!";
                         dbContextTransaction.Commit();
@@ -371,7 +373,7 @@ namespace Data.Admin
                     }
                     else
                     {
-                        data.Password = _encryptor.MD5Hash(passwordNew);
+                        data.Password = _encryptor.HashPassword(passwordNew);
                         context.SaveChanges();
                         obj.Error = false;
                         obj.Title = "Thay đổi mật khẩu thành công!";
@@ -422,7 +424,7 @@ namespace Data.Admin
                     }
 
                     obj.Email = data.Email;
-                    data.Password = _encryptor.MD5Hash(passwordNew);
+                    data.Password = _encryptor.HashPassword(passwordNew);
                     context.SaveChanges();
                     obj.Error = false;
                     obj.Title = "Reset mật khẩu thành công!";
@@ -854,6 +856,74 @@ namespace Data.Admin
             if (nhomTBHs != null && nhomTBHs.Count > 0)
                 result = string.Join(",", nhomTBHs.Select(x => x.NhomTBHMa));
             return result;
+        }
+
+        private static void SyncUserProjectAssignmentsInContext(
+            BVTL_REPORTINGEntities context,
+            long userId,
+            string maDuAnCsv,
+            string defaultRoleId,
+            string actorUserName)
+        {
+            var hasTable = context.Database
+                .SqlQuery<int?>("SELECT OBJECT_ID('dbo.BVTL_QT_NGUOI_DUNG_DU_AN', 'U')")
+                .FirstOrDefault() != null;
+            if (!hasTable) return;
+
+            var desired = new HashSet<string>(
+                (maDuAnCsv ?? string.Empty)
+                    .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(x => x.Trim())
+                    .Where(x => !string.IsNullOrEmpty(x)),
+                StringComparer.OrdinalIgnoreCase);
+
+            var existingCodes = context.Database.SqlQuery<string>(
+                "SELECT MaDuAn FROM dbo.BVTL_QT_NGUOI_DUNG_DU_AN WHERE NguoiDungId = @UserId",
+                new SqlParameter("UserId", userId)).ToList();
+
+            var now = DateTime.Now;
+            foreach (var code in existingCodes)
+            {
+                bool active = desired.Contains(code);
+                context.Database.ExecuteSqlCommand(
+                    "UPDATE dbo.BVTL_QT_NGUOI_DUNG_DU_AN SET IsActive = @Active, UpdatedBy = @Actor, UpdatedDate = @Now WHERE NguoiDungId = @UserId AND MaDuAn = @MaDuAn",
+                    new SqlParameter("Active", active),
+                    new SqlParameter("Actor", (object)actorUserName ?? DBNull.Value),
+                    new SqlParameter("Now", now),
+                    new SqlParameter("UserId", userId),
+                    new SqlParameter("MaDuAn", code));
+                desired.Remove(code);
+            }
+
+            if (desired.Count > 0 && !string.IsNullOrWhiteSpace(defaultRoleId))
+            {
+                var roleExists = context.Database.SqlQuery<int>(
+                    "SELECT COUNT(1) FROM dbo.BVTL_QT_QUYEN WHERE ID = @RoleId",
+                    new SqlParameter("RoleId", defaultRoleId.Trim())).FirstOrDefault() > 0;
+                if (!roleExists) return;
+
+                foreach (var code in desired)
+                {
+                    var projExists = context.Database.SqlQuery<int>(
+                        "SELECT COUNT(1) FROM dbo.BVTL_DU_AN WHERE maduan = @MaDuAn",
+                        new SqlParameter("MaDuAn", code)).FirstOrDefault() > 0;
+                    if (!projExists) continue;
+
+                    context.Database.ExecuteSqlCommand(@"
+                        INSERT INTO dbo.BVTL_QT_NGUOI_DUNG_DU_AN (
+                            NguoiDungId, MaDuAn, RoleId, CityScopeMode, IsDefault, IsActive,
+                            AssignedBy, AssignedDate, UpdatedBy, UpdatedDate
+                        ) VALUES (
+                            @UserId, @MaDuAn, @RoleId, 'Inherit', 0, 1,
+                            @Actor, @Now, @Actor, @Now
+                        )",
+                        new SqlParameter("UserId", userId),
+                        new SqlParameter("MaDuAn", code),
+                        new SqlParameter("RoleId", defaultRoleId.Trim()),
+                        new SqlParameter("Actor", (object)actorUserName ?? DBNull.Value),
+                        new SqlParameter("Now", now));
+                }
+            }
         }
     }
     public class DataSelect

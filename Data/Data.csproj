@@ -157,11 +157,17 @@
     <Compile Include="InterfaceDA\MultiProject\IProjectAccessService.cs" />
     <Compile Include="InterfaceDA\MultiProject\IProjectManagementRepository.cs" />
     <Compile Include="InterfaceDA\MultiProject\IProjectManagementService.cs" />
+    <Compile Include="InterfaceDA\MultiProject\IApiRegistryRepository.cs" />
+    <Compile Include="InterfaceDA\MultiProject\IApiRegistryService.cs" />
+    <Compile Include="InterfaceDA\MultiProject\IUserProjectAssignmentDA.cs" />
     <Compile Include="MultiProject\ProjectRepository.cs" />
     <Compile Include="MultiProject\ProjectValidityService.cs" />
     <Compile Include="MultiProject\ProjectAccessService.cs" />
     <Compile Include="MultiProject\ProjectManagementRepository.cs" />
     <Compile Include="MultiProject\ProjectManagementService.cs" />
+    <Compile Include="MultiProject\ApiRegistryRepository.cs" />
+    <Compile Include="MultiProject\ApiRegistryService.cs" />
+    <Compile Include="MultiProject\UserProjectAssignmentDA.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
