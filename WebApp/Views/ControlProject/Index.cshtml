@@ -405,6 +405,13 @@
                     <button type="button" class="btn btn-sm" :class="globalSyncEnabled ? 'btn-outline-danger' : 'btn-outline-success'" @@click="toggleGlobalAutoSync(!globalSyncEnabled)" :disabled="busy">
                         <i class="fas fa-power-off me-1"></i><span x-text="globalSyncEnabled ? 'Tắt Auto-Sync' : 'Bật Auto-Sync'"></span>
                     </button>
+                    <a href="/Api/DownloadApiImportTemplate" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-file-excel me-1"></i>Mẫu Excel API
+                    </a>
+                    <label class="btn btn-sm btn-outline-primary mb-0">
+                        <i class="fas fa-upload me-1"></i>Import API (.xlsx/.csv)
+                        <input type="file" class="d-none" accept=".xlsx,.csv" @@change="importApisFile($event)" />
+                    </label>
                     <button type="button" class="btn btn-sm btn-primary" @@click="openApiModal(null)">
                         <i class="fas fa-plus me-1"></i>Thêm API REDCap
                     </button>
@@ -444,13 +451,22 @@
                                     <div class="text-truncate" style="max-width: 260px;" x-text="a.HrefApi"></div>
                                     <div class="text-muted" x-text="a.FormNames || ('ReportId: ' + (a.ReportId || '—'))"></div>
                                 </td>
-                                <td class="small font-monospace" x-text="a.TokenMaskedPreview || '••••••••'"></td>
+                                <td class="small font-monospace">
+                                    <span x-text="a.TokenMaskedPreview || '••••••••'"></span>
+                                    <template x-if="a.TokenMaskedPreview === '(Chờ nhập token)'">
+                                        <span class="badge bg-warning text-dark ms-1">Chờ token</span>
+                                    </template>
+                                </td>
                                 <td>
                                     <span class="badge" :class="a.IsActive ? 'bg-success' : 'bg-secondary'" x-text="a.IsActive ? 'Active' : 'Inactive'"></span>
                                 </td>
                                 <td class="text-end text-nowrap">
                                     <button type="button" class="btn btn-outline-info btn-sm" @@click="testSavedApi(a.Api_Id)">Test</button>
                                     <button type="button" class="btn btn-outline-warning btn-sm" @@click="syncMetadata(a)">Drift/Meta</button>
+                                    <label class="btn btn-outline-dark btn-sm mb-0" title="Tải lên REDCap Data Dictionary CSV">
+                                        CSV Dict
+                                        <input type="file" class="d-none" accept=".csv" @@change="uploadDictCsv(a.Api_Id, $event)" />
+                                    </label>
                                     <button type="button" class="btn btn-outline-secondary btn-sm" @@click="openDictModal(a)">Dictionary</button>
                                     <button type="button" class="btn btn-outline-primary btn-sm" @@click="openApiModal(a)">Sửa</button>
                                 </td>
@@ -1226,6 +1242,37 @@ function multiProjectAdmin() {
             const r = await fetch('/Api/SyncMetadata?apiId=' + a.Api_Id, { method: 'POST' });
             const j = await r.json();
             this.notify(j.message || 'Đã đồng bộ Data Dictionary.', !j.success);
+        },
+        async importApisFile(ev) {
+            const file = ev.target.files[0];
+            if (!file) return;
+            const fd = new FormData();
+            fd.append('file', file);
+            this.busy = true;
+            try {
+                const r = await fetch('/Api/ImportApisFile', { method: 'POST', body: fd });
+                const j = await r.json();
+                this.notify(j.message || 'Đã import API.', !j.success);
+                this.loadApis();
+            } finally {
+                ev.target.value = '';
+                this.busy = false;
+            }
+        },
+        async uploadDictCsv(apiId, ev) {
+            const file = ev.target.files[0];
+            if (!file) return;
+            const fd = new FormData();
+            fd.append('file', file);
+            this.busy = true;
+            try {
+                const r = await fetch('/Api/UploadDataDictionaryCsv?apiId=' + apiId, { method: 'POST', body: fd });
+                const j = await r.json();
+                this.notify(j.message || 'Đã upload Data Dictionary CSV.', !j.success);
+            } finally {
+                ev.target.value = '';
+                this.busy = false;
+            }
         },
         async openDictModal(a) {
             this.dictTitle = a.Api_Code + ' (' + a.MaDuAn + ')';

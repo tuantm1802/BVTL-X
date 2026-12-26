@@ -135,4 +135,32 @@ namespace Model.ModelExtend.MultiProject
         public bool HasDrift { get; set; }
         public List<SchemaDriftItemDto> DriftItems { get; set; } = new List<SchemaDriftItemDto>();
     }
+
+    /// <summary>
+    /// Dòng import hàng loạt API (Excel/CSV) — TUYỆT ĐỐI KHÔNG chứa trường token.
+    /// </summary>
+    public class ApiBulkImportRowDto
+    {
+        public int RowNumber { get; set; }
+        public string MaDuAn { get; set; }
+        public string Api_Code { get; set; }
+        public string NameSyncdata { get; set; }
+        public string HrefApi { get; set; }
+        public string ExportMode { get; set; }
+        public string FormNames { get; set; }
+        public string ReportId { get; set; }
+        public string FilterLogic { get; set; }
+        public int? TimeReCall { get; set; }
+        public bool? IsActive { get; set; }
+    }
+
+    public class ApiBulkImportResultDto
+    {
+        public int TotalRows { get; set; }
+        public int CreatedCount { get; set; }
+        public int UpdatedCount { get; set; }
+        public int SkippedCount { get; set; }
+        public List<string> Errors { get; set; } = new List<string>();
+        public List<string> Warnings { get; set; } = new List<string>();
+    }
 }

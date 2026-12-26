@@ -216,7 +216,17 @@ namespace Data.MultiProject
                 if (targetVersion <= 0)
                     return new List<RedcapDataDictionaryDto>();
 
-                const string sql = @"
+                bool hasV21Cols = ColumnExists(db, "REDCAP_DATA_DICTIONARY", "Source");
+                string sql = hasV21Cols
+                    ? @"
+                    SELECT Id, MaDuAn, Api_Id, DictVersion, FieldName, FormName, FieldType,
+                           FieldLabel, ChoicesJson, ValidationType, TextMin, TextMax,
+                           IsRequired, BranchingLogic, SyncedAt,
+                           FieldOrder, SectionHeader, IsIdentifier, FieldAnnotation, Source
+                    FROM dbo.REDCAP_DATA_DICTIONARY
+                    WHERE MaDuAn = @MaDuAn AND Api_Id = @ApiId AND DictVersion = @DictVersion
+                    ORDER BY ISNULL(FieldOrder, Id) ASC, Id ASC"
+                    : @"
                     SELECT Id, MaDuAn, Api_Id, DictVersion, FieldName, FormName, FieldType,
                            FieldLabel, ChoicesJson, ValidationType, TextMin, TextMax,
                            IsRequired, BranchingLogic, SyncedAt
@@ -239,11 +249,26 @@ namespace Data.MultiProject
                 if (!TableExists(db, "REDCAP_DATA_DICTIONARY"))
                     throw new InvalidOperationException("Bảng REDCAP_DATA_DICTIONARY chưa tồn tại.");
 
+                bool hasV21Cols = ColumnExists(db, "REDCAP_DATA_DICTIONARY", "Source");
+
                 using (var tx = db.Database.BeginTransaction())
                 {
                     try
                     {
-                        const string insertSql = @"
+                        string insertSql = hasV21Cols
+                            ? @"
+                            INSERT INTO dbo.REDCAP_DATA_DICTIONARY (
+                                MaDuAn, Api_Id, DictVersion, FieldName, FormName, FieldType,
+                                FieldLabel, ChoicesJson, ValidationType, TextMin, TextMax,
+                                IsRequired, BranchingLogic, SyncedAt,
+                                FieldOrder, SectionHeader, IsIdentifier, FieldAnnotation, Source
+                            ) VALUES (
+                                @MaDuAn, @ApiId, @DictVersion, @FieldName, @FormName, @FieldType,
+                                @FieldLabel, @ChoicesJson, @ValidationType, @TextMin, @TextMax,
+                                @IsRequired, @BranchingLogic, @SyncedAt,
+                                @FieldOrder, @SectionHeader, @IsIdentifier, @FieldAnnotation, @Source
+                            )"
+                            : @"
                             INSERT INTO dbo.REDCAP_DATA_DICTIONARY (
                                 MaDuAn, Api_Id, DictVersion, FieldName, FormName, FieldType,
                                 FieldLabel, ChoicesJson, ValidationType, TextMin, TextMax,
@@ -257,7 +282,8 @@ namespace Data.MultiProject
                         var now = DateTime.Now;
                         foreach (var f in fields ?? new List<RedcapDataDictionaryDto>())
                         {
-                            db.Database.ExecuteSqlCommand(insertSql,
+                            var parameters = new List<object>
+                            {
                                 new SqlParameter("MaDuAn", maDuAn),
                                 new SqlParameter("ApiId", apiId),
                                 new SqlParameter("DictVersion", dictVersion),
@@ -271,7 +297,17 @@ namespace Data.MultiProject
                                 new SqlParameter("TextMax", (object)f.TextMax ?? DBNull.Value),
                                 new SqlParameter("IsRequired", (object)f.IsRequired ?? DBNull.Value),
                                 new SqlParameter("BranchingLogic", (object)f.BranchingLogic ?? DBNull.Value),
-                                new SqlParameter("SyncedAt", f.SyncedAt ?? now));
+                                new SqlParameter("SyncedAt", f.SyncedAt ?? now)
+                            };
+                            if (hasV21Cols)
+                            {
+                                parameters.Add(new SqlParameter("FieldOrder", (object)f.FieldOrder ?? DBNull.Value));
+                                parameters.Add(new SqlParameter("SectionHeader", (object)f.SectionHeader ?? DBNull.Value));
+                                parameters.Add(new SqlParameter("IsIdentifier", (object)f.IsIdentifier ?? DBNull.Value));
+                                parameters.Add(new SqlParameter("FieldAnnotation", (object)f.FieldAnnotation ?? DBNull.Value));
+                                parameters.Add(new SqlParameter("Source", string.IsNullOrWhiteSpace(f.Source) ? "API" : f.Source.Trim()));
+                            }
+                            db.Database.ExecuteSqlCommand(insertSql, parameters.ToArray());
                         }
 
                         tx.Commit();

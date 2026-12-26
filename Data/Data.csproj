@@ -189,6 +189,7 @@
     <Compile Include="MultiProject\ProjectManagementRepository.cs" />
     <Compile Include="MultiProject\ProjectManagementService.cs" />
     <Compile Include="MultiProject\ApiRegistryRepository.cs" />
+    <Compile Include="MultiProject\RedcapCsvParser.cs" />
     <Compile Include="MultiProject\RedcapDiscoveryRepository.cs" />
     <Compile Include="MultiProject\RedcapDiscoveryService.cs" />
     <Compile Include="MultiProject\ApiRegistryService.cs" />

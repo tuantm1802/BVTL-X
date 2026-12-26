@@ -478,6 +478,180 @@ namespace Data.MultiProject
             return ProjectOperationResult<MetadataSyncResultDto>.Ok(syncResult, "Đồng bộ Data Dictionary thành công.");
         }
 
+        public ProjectOperationResult<ApiBulkImportResultDto> ImportApisPendingToken(
+            List<ApiBulkImportRowDto> rows,
+            string actorUserName,
+            long? actorUserId,
+            string ipAddress,
+            DateTime? now = null)
+        {
+            var evalTime = now ?? DateTime.Now;
+            var summary = new ApiBulkImportResultDto { TotalRows = rows?.Count ?? 0 };
+            if (rows == null || rows.Count == 0)
+                return ProjectOperationResult<ApiBulkImportResultDto>.Fail("EMPTY_IMPORT", "Không có dòng API nào để import.");
+
+            foreach (var row in rows)
+            {
+                int rowNum = row.RowNumber > 0 ? row.RowNumber : 0;
+                var maDuAn = (row.MaDuAn ?? string.Empty).Trim();
+                var apiCode = (row.Api_Code ?? string.Empty).Trim();
+                var hrefApi = (row.HrefApi ?? string.Empty).Trim();
+
+                if (string.IsNullOrWhiteSpace(maDuAn) || !ApiCodeRegex.IsMatch(apiCode))
+                {
+                    summary.SkippedCount++;
+                    summary.Errors.Add($"Dòng {rowNum}: Mã dự án hoặc Api_Code không hợp lệ ({apiCode}).");
+                    continue;
+                }
+                if (!IsValidHttpUrl(hrefApi))
+                {
+                    summary.SkippedCount++;
+                    summary.Errors.Add($"Dòng {rowNum}: URL API không hợp lệ ({apiCode}).");
+                    continue;
+                }
+
+                var exportMode = !string.IsNullOrWhiteSpace(row.ExportMode)
+                    && string.Equals(row.ExportMode.Trim(), "REPORT", StringComparison.OrdinalIgnoreCase)
+                    ? "REPORT"
+                    : "RECORD";
+                var reportId = string.IsNullOrWhiteSpace(row.ReportId) ? null : row.ReportId.Trim();
+                if (exportMode == "REPORT" && string.IsNullOrWhiteSpace(reportId))
+                {
+                    summary.SkippedCount++;
+                    summary.Errors.Add($"Dòng {rowNum}: ExportMode=REPORT yêu cầu có ReportId ({apiCode}).");
+                    continue;
+                }
+
+                var existing = _repo.GetApiByCode(apiCode);
+                if (existing == null)
+                {
+                    var rec = new ApiStoredRecordDto
+                    {
+                        Api_Code = apiCode,
+                        MaDuAn = maDuAn,
+                        NameSyncdata = string.IsNullOrWhiteSpace(row.NameSyncdata) ? null : row.NameSyncdata.Trim(),
+                        HrefApi = hrefApi,
+                        TokenApi = string.Empty,
+                        IsActive = false,
+                        ReportId = reportId,
+                        TimeReCall = row.TimeReCall,
+                        FormNames = string.IsNullOrWhiteSpace(row.FormNames) ? null : row.FormNames.Trim(),
+                        FilterLogic = string.IsNullOrWhiteSpace(row.FilterLogic) ? null : row.FilterLogic.Trim(),
+                        TimeoutSeconds = 120,
+                        MaxRetries = 3,
+                        IsTokenEncrypted = false,
+                        TokenMaskedPreview = "(Chờ nhập token)",
+                        RawOrLabel = "raw",
+                        ExportMode = exportMode
+                    };
+                    _repo.InsertApi(rec);
+                    summary.CreatedCount++;
+                    summary.Warnings.Add($"[{apiCode}] API chờ nhập token — đang tạm tắt đồng bộ.");
+                }
+                else
+                {
+                    bool hasToken = !string.IsNullOrWhiteSpace(existing.TokenApi);
+                    existing.MaDuAn = maDuAn;
+                    existing.NameSyncdata = string.IsNullOrWhiteSpace(row.NameSyncdata) ? existing.NameSyncdata : row.NameSyncdata.Trim();
+                    existing.HrefApi = hrefApi;
+                    existing.ExportMode = exportMode;
+                    existing.ReportId = reportId ?? existing.ReportId;
+                    existing.FormNames = string.IsNullOrWhiteSpace(row.FormNames) ? existing.FormNames : row.FormNames.Trim();
+                    existing.FilterLogic = string.IsNullOrWhiteSpace(row.FilterLogic) ? existing.FilterLogic : row.FilterLogic.Trim();
+                    existing.TimeReCall = row.TimeReCall ?? existing.TimeReCall;
+                    existing.IsActive = hasToken && (row.IsActive ?? existing.IsActive);
+                    if (!hasToken && string.IsNullOrEmpty(existing.TokenMaskedPreview))
+                        existing.TokenMaskedPreview = "(Chờ nhập token)";
+                    // Never overwrite existing.TokenApi / IsTokenEncrypted / TokenKeyVersion
+                    _repo.UpdateApi(existing);
+                    summary.UpdatedCount++;
+                }
+            }
+
+            _repo.WriteAuditLog(new AuditLogDto
+            {
+                UserId = actorUserId,
+                UserName = actorUserName,
+                MaDuAn = rows.Select(r => r.MaDuAn).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)),
+                ActionCode = "API_BULK_IMPORT",
+                TargetType = "API",
+                TargetId = "BULK",
+                DetailRedacted = $"Total={summary.TotalRows};Created={summary.CreatedCount};Updated={summary.UpdatedCount};Skipped={summary.SkippedCount}",
+                IpAddress = ipAddress,
+                CreatedDate = evalTime
+            });
+
+            return ProjectOperationResult<ApiBulkImportResultDto>.Ok(
+                summary,
+                $"Import API hoàn tất: tạo mới {summary.CreatedCount}, cập nhật {summary.UpdatedCount}, bỏ qua {summary.SkippedCount}.");
+        }
+
+        public ProjectOperationResult<MetadataSyncResultDto> UploadDataDictionaryCsv(
+            int apiId,
+            string csvContent,
+            string actorUserName,
+            long? actorUserId,
+            string ipAddress,
+            DateTime? now = null)
+        {
+            var evalTime = now ?? DateTime.Now;
+            var api = _repo.GetApiById(apiId);
+            if (api == null)
+                return ProjectOperationResult<MetadataSyncResultDto>.Fail("API_NOT_FOUND", "Không tìm thấy API.");
+
+            List<RedcapDataDictionaryDto> currentFields;
+            try
+            {
+                currentFields = RedcapCsvParser.ParseRedcapDataDictionaryCsv(csvContent, api.MaDuAn, api.Api_Id, evalTime);
+            }
+            catch (Exception ex)
+            {
+                return ProjectOperationResult<MetadataSyncResultDto>.Fail("INVALID_DICTIONARY_CSV", ex.Message);
+            }
+
+            var latestVersion = _repo.GetLatestDictVersion(api.MaDuAn, api.Api_Id);
+            var previousFields = latestVersion > 0
+                ? (_repo.GetDataDictionary(api.MaDuAn, api.Api_Id, latestVersion) ?? new List<RedcapDataDictionaryDto>())
+                : new List<RedcapDataDictionaryDto>();
+
+            var driftItems = latestVersion > 0
+                ? ComputeSchemaDrift(previousFields, currentFields)
+                : new List<SchemaDriftItemDto>();
+
+            var nextVersion = latestVersion + 1;
+            _repo.SaveDataDictionaryVersion(api.MaDuAn, api.Api_Id, nextVersion, currentFields);
+
+            var syncResult = new MetadataSyncResultDto
+            {
+                Api_Id = api.Api_Id,
+                MaDuAn = api.MaDuAn,
+                DictVersion = nextVersion,
+                TotalFields = currentFields.Count,
+                AddedCount = driftItems.Count(d => d.ChangeType == "ADDED"),
+                RemovedCount = driftItems.Count(d => d.ChangeType == "REMOVED"),
+                ModifiedCount = driftItems.Count(d => d.ChangeType == "MODIFIED"),
+                HasDrift = driftItems.Count > 0,
+                DriftItems = driftItems
+            };
+
+            _repo.WriteAuditLog(new AuditLogDto
+            {
+                UserId = actorUserId,
+                UserName = actorUserName,
+                MaDuAn = api.MaDuAn,
+                ActionCode = "API_DICT_UPLOAD",
+                TargetType = "API",
+                TargetId = api.Api_Id.ToString(),
+                DetailRedacted = $"Source=UPLOAD;Version={syncResult.DictVersion};Fields={syncResult.TotalFields};Added={syncResult.AddedCount};Removed={syncResult.RemovedCount};Modified={syncResult.ModifiedCount}",
+                IpAddress = ipAddress,
+                CreatedDate = evalTime
+            });
+
+            return ProjectOperationResult<MetadataSyncResultDto>.Ok(
+                syncResult,
+                $"Upload Data Dictionary CSV thành công (v{syncResult.DictVersion}, {syncResult.TotalFields} trường).");
+        }
+
         public List<RedcapDataDictionaryDto> GetDataDictionary(string maDuAn, int apiId)
         {
             if (string.IsNullOrWhiteSpace(maDuAn)) return new List<RedcapDataDictionaryDto>();
@@ -556,15 +730,22 @@ namespace Data.MultiProject
             if (string.IsNullOrWhiteSpace(json)) return list;
 
             var arr = JArray.Parse(json);
+            int order = 0;
             foreach (var item in arr.OfType<JObject>())
             {
                 var fieldName = (string)item["field_name"];
                 if (string.IsNullOrWhiteSpace(fieldName)) continue;
 
+                order++;
                 var reqStr = (string)item["required_field"];
                 bool? isReq = string.IsNullOrWhiteSpace(reqStr)
                     ? (bool?)null
                     : string.Equals(reqStr.Trim(), "y", StringComparison.OrdinalIgnoreCase);
+
+                var idStr = (string)item["identifier"];
+                bool? isIdentifier = string.IsNullOrWhiteSpace(idStr)
+                    ? (bool?)null
+                    : string.Equals(idStr.Trim(), "y", StringComparison.OrdinalIgnoreCase);
 
                 list.Add(new RedcapDataDictionaryDto
                 {
@@ -572,6 +753,7 @@ namespace Data.MultiProject
                     Api_Id = apiId,
                     FieldName = fieldName.Trim(),
                     FormName = (string)item["form_name"],
+                    SectionHeader = (string)item["section_header"],
                     FieldType = (string)item["field_type"],
                     FieldLabel = (string)item["field_label"],
                     ChoicesJson = (string)item["select_choices_or_calculations"],
@@ -579,7 +761,11 @@ namespace Data.MultiProject
                     TextMin = (string)item["text_validation_min"],
                     TextMax = (string)item["text_validation_max"],
                     IsRequired = isReq,
+                    IsIdentifier = isIdentifier,
                     BranchingLogic = (string)item["branching_logic"],
+                    FieldAnnotation = (string)item["field_annotation"],
+                    FieldOrder = order,
+                    Source = "API",
                     SyncedAt = syncedAt
                 });
             }
