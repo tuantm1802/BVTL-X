@@ -43,6 +43,9 @@ namespace Model.ModelExtend.MultiProject
         public const string NhomTcv = "NHOM_TCV";
         public const string ScheduledReport = "SCHEDULED_REPORT";
         public const string KhoVatPham = "KHO_VAT_PHAM";
+        public const string GenericIndicator = "GENERIC_INDICATOR";
+        public const string GenericReport = "GENERIC_REPORT";
+        public const string GenericDashboard = "GENERIC_DASHBOARD";
     }
 
     public static class SysSettingKey

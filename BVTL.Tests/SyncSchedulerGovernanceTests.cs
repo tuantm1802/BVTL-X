@@ -72,6 +72,9 @@ namespace BVTL.Tests
                 foreach (var id in ids)
                     LastSentUpdates[id] = now;
             }
+            public List<DuAnNotifyCfgDto> GetAllNotifyConfigs(string maDuAn) => new List<DuAnNotifyCfgDto>();
+            public void UpsertNotifyConfig(DuAnNotifyCfgDto cfg) { }
+            public bool DeleteNotifyConfig(int id) => true;
         }
 
         private class FakeLockHandle : IAppLockHandle

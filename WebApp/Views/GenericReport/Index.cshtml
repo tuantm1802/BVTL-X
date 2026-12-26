@@ -1,0 +1,174 @@
+﻿@{
+    ViewBag.Title = "Báo cáo Đa dự án";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<div class="container-fluid" x-data="genericReportApp()" x-init="init()" x-cloak>
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-2">
+        <div>
+            <h1 class="h4 mb-0 fw-bold text-gray-800"><i class="fas fa-file-excel text-success me-2"></i>Báo cáo Đa dự án</h1>
+            <small class="text-muted">Dự án: <strong x-text="maDuAn || '—'"></strong> — Xuất bảng Excel chuẩn hoặc điền mẫu ô đơn <code>{{IND:CODE}}</code> (chặn .xlsm/macro &amp; formula injection).</small>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" x-show="isAdmin" @@click="openModal()">
+            <i class="fas fa-plus me-1"></i>Tạo mẫu báo cáo
+        </button>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white py-2 fw-bold">Danh sách mẫu báo cáo</div>
+                <div class="list-group list-group-flush">
+                    <template x-for="r in reports" :key="r.ReportCode">
+                        <button type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                                :class="selected && selected.ReportCode === r.ReportCode ? 'active' : ''" @@click="selectReport(r)">
+                            <div>
+                                <div class="fw-semibold" x-text="r.ReportName"></div>
+                                <small x-text="r.ReportCode + ' · ' + r.SourceType"></small>
+                            </div>
+                            <span class="badge bg-light text-dark" x-text="r.LayoutType"></span>
+                        </button>
+                    </template>
+                    <div class="p-3 text-muted small" x-show="reports.length === 0">Chưa có mẫu báo cáo nào cho dự án này.</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <template x-if="selected">
+                        <div>
+                            <div class="row g-2 align-items-end mb-3">
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold">Kiểu kỳ</label>
+                                    <select class="form-select form-select-sm" x-model="query.PeriodType">
+                                        <option value="MONTH">Tháng</option>
+                                        <option value="QUARTER">Quý</option>
+                                        <option value="YEAR">Năm</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold">Mã kỳ (VD: 2026-12)</label>
+                                    <input type="text" class="form-control form-control-sm" x-model="query.PeriodKey" placeholder="Mặc định kỳ hiện tại" />
+                                </div>
+                                <div class="col-md-4 d-flex gap-1">
+                                    <button type="button" class="btn btn-primary btn-sm flex-grow-1" @@click="runReport()"><i class="fas fa-play me-1"></i>Chạy</button>
+                                    <button type="button" class="btn btn-success btn-sm" @@click="exportExcel()"><i class="fas fa-download me-1"></i>Excel</button>
+                                </div>
+                            </div>
+                            <template x-if="execResult">
+                                <div>
+                                    <div class="alert alert-light border py-2 small mb-2">
+                                        <strong x-text="execResult.ReportName"></strong> — Kỳ: <strong x-text="execResult.PeriodLabel"></strong>
+                                    </div>
+                                    <div class="table-responsive" x-show="execResult.SourceType !== 'SQL_VIEW'">
+                                        <table class="table table-sm table-bordered mb-0 small">
+                                            <thead class="table-light"><tr><th>Mã</th><th>Tên chỉ số</th><th>Loại</th><th class="text-end">Giá trị</th><th class="text-end">Tử số</th><th class="text-end">Mẫu số</th></tr></thead>
+                                            <tbody>
+                                                <template x-for="row in execResult.IndicatorRows" :key="row.IndicatorCode">
+                                                    <tr><td x-text="row.IndicatorCode"></td><td x-text="row.IndicatorName"></td><td x-text="row.AggType"></td><td class="text-end fw-bold" x-text="row.Value"></td><td class="text-end" x-text="row.Numerator ?? '—'"></td><td class="text-end" x-text="row.Denominator ?? '—'"></td></tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <div class="table-responsive" x-show="execResult.SourceType === 'SQL_VIEW'">
+                                        <table class="table table-sm table-bordered mb-0 small">
+                                            <thead class="table-light"><tr><template x-for="c in execResult.Columns" :key="c"><th x-text="c"></th></template></tr></thead>
+                                            <tbody>
+                                                <template x-for="(r, i) in execResult.TableRows" :key="i">
+                                                    <tr><template x-for="c in execResult.Columns" :key="c"><td x-text="r[c] ?? ''"></td></template></tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                    <div class="text-muted small py-4 text-center" x-show="!selected">Chọn một mẫu báo cáo ở danh sách bên trái.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Create/Edit Modal -->
+    <div class="modal fade" id="grModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title fw-bold">Cấu hình mẫu báo cáo</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-2">
+                    <div class="col-md-5"><label class="form-label small fw-semibold">Mã báo cáo *</label><input class="form-control form-control-sm" x-model="form.ReportCode" /></div>
+                    <div class="col-md-7"><label class="form-label small fw-semibold">Tên báo cáo *</label><input class="form-control form-control-sm" x-model="form.ReportName" /></div>
+                    <div class="col-md-4"><label class="form-label small fw-semibold">Nguồn</label><select class="form-select form-select-sm" x-model="form.SourceType"><option value="INDICATORS">INDICATORS</option><option value="SQL_VIEW">SQL_VIEW (rpt.*)</option></select></div>
+                    <div class="col-md-4"><label class="form-label small fw-semibold">Bố cục</label><select class="form-select form-select-sm" x-model="form.LayoutType"><option value="TABLE">TABLE</option><option value="DASHBOARD">DASHBOARD</option></select></div>
+                    <div class="col-md-4"><label class="form-label small fw-semibold">Ngày bắt đầu kỳ</label><input type="number" class="form-control form-control-sm" x-model="form.PeriodStartDay" placeholder="Theo dự án" /></div>
+                    <div class="col-12" x-show="form.SourceType === 'SQL_VIEW'"><label class="form-label small fw-semibold">Tên view trong schema rpt</label><input class="form-control form-control-sm" x-model="form.SqlViewName" placeholder="VD: v_bao_cao_mau" /></div>
+                    <div class="col-12" x-show="form.SourceType === 'INDICATORS'"><label class="form-label small fw-semibold">Danh sách mã chỉ số (phân cách dấu phẩy)</label><input class="form-control form-control-sm" x-model="form.IndicatorCodesCsv" placeholder="VD: IND_1, IND_2" /></div>
+                    <div class="col-12"><label class="form-label small fw-semibold">File mẫu Excel (.xlsx, chặn .xlsm)</label><input type="file" accept=".xlsx" class="form-control form-control-sm" @@change="uploadTpl($event)" /></div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                    <button type="button" class="btn btn-primary btn-sm" @@click="saveReport()">Lưu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts {
+<script>
+function genericReportApp() {
+    return {
+        maDuAn: '', isAdmin: false, reports: [], selected: null, execResult: null,
+        query: { PeriodType: 'MONTH', PeriodKey: '' },
+        form: { ReportCode: '', ReportName: '', SourceType: 'INDICATORS', LayoutType: 'TABLE', SqlViewName: '', PeriodStartDay: '', IndicatorCodesCsv: '', TemplateFilePath: '' },
+        async init() {
+            const r = await fetch('/GenericReport/List');
+            const j = await r.json();
+            if (j.success) { this.maDuAn = j.maDuAn; this.isAdmin = !!j.isAdmin; this.reports = j.data || []; }
+        },
+        selectReport(r) { this.selected = r; this.execResult = null; this.query.PeriodType = r.PeriodType || 'MONTH'; },
+        async runReport() {
+            if (!this.selected) return;
+            const r = await fetch('/GenericReport/Run', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ MaDuAn: this.maDuAn, ReportCode: this.selected.ReportCode, PeriodType: this.query.PeriodType, PeriodKey: this.query.PeriodKey })
+            });
+            const j = await r.json();
+            if (j.success) this.execResult = j.data; else alert(j.message || 'Lỗi chạy báo cáo');
+        },
+        exportExcel() {
+            if (!this.selected) return;
+            const qs = new URLSearchParams({ maDuAn: this.maDuAn, reportCode: this.selected.ReportCode, periodType: this.query.PeriodType, periodKey: this.query.PeriodKey || '' });
+            window.location.href = '/GenericReport/ExportExcel?' + qs.toString();
+        },
+        openModal() {
+            this.form = { ReportCode: '', ReportName: '', SourceType: 'INDICATORS', LayoutType: 'TABLE', SqlViewName: '', PeriodStartDay: '', IndicatorCodesCsv: '', TemplateFilePath: '' };
+            new bootstrap.Modal(document.getElementById('grModal')).show();
+        },
+        async uploadTpl(ev) {
+            const f = ev.target.files[0]; if (!f) return;
+            const fd = new FormData(); fd.append('file', f);
+            const r = await fetch('/GenericReport/UploadTemplate', { method: 'POST', body: fd });
+            const j = await r.json();
+            if (j.success) this.form.TemplateFilePath = j.fileName; else alert(j.message || 'Lỗi tải mẫu');
+        },
+        async saveReport() {
+            const codes = (this.form.IndicatorCodesCsv || '').split(',').map(s => s.trim()).filter(Boolean);
+            const payload = {
+                MaDuAn: this.maDuAn, ReportCode: this.form.ReportCode, ReportName: this.form.ReportName,
+                SourceType: this.form.SourceType, LayoutType: this.form.LayoutType, SqlViewName: this.form.SqlViewName,
+                PeriodStartDay: this.form.PeriodStartDay ? Number(this.form.PeriodStartDay) : null,
+                TemplateFilePath: this.form.TemplateFilePath,
+                DefinitionJson: JSON.stringify({ IndicatorCodes: codes }), IsActive: true
+            };
+            const r = await fetch('/GenericReport/Save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const j = await r.json();
+            alert(j.message || 'Hoàn tất');
+            if (j.success) { bootstrap.Modal.getInstance(document.getElementById('grModal')).hide(); this.init(); }
+        }
+    };
+}
+</script>
+}

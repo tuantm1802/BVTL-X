@@ -51,6 +51,23 @@ namespace Model.ModelExtend.MultiProject
         public string Message { get; set; }
     }
 
+    public class RedcapDqIssueDto
+    {
+        public long Id { get; set; }
+        public string MaDuAn { get; set; }
+        public int Api_Id { get; set; }
+        public long? RawRecordId { get; set; }
+        public string RecordId { get; set; }
+        public string FieldName { get; set; }
+        public string RuleCode { get; set; }
+        public string Severity { get; set; }
+        public string MessageRedacted { get; set; }
+        public string Status { get; set; } = "OPEN";
+        public DateTime FirstDetectedAt { get; set; }
+        public DateTime LastSeenAt { get; set; }
+        public DateTime? ResolvedAt { get; set; }
+    }
+
     public class RedcapDataDictionaryDto
     {
         public int Id { get; set; }

@@ -188,6 +188,9 @@
                                     <button type="button" class="btn btn-outline-info btn-sm" @@click="openUnitsModal(item.Project)">
                                         <i class="fas fa-map-marker-alt me-1"></i>Đơn vị
                                     </button>
+                                    <button type="button" class="btn btn-outline-dark btn-sm" title="Cấu hình kênh Telegram" @@click="openNotifyModal(item.Project)">
+                                        <i class="fab fa-telegram-plane"></i>
+                                    </button>
                                     <button type="button" class="btn btn-outline-secondary btn-sm" title="Dựng lại kho giá trị REDCAP_RECORD_VALUE" @@click="rebuildValueStore(item.Project.MaDuAn)" :disabled="busy">
                                         <i class="fas fa-database"></i>
                                     </button>
@@ -1218,6 +1221,35 @@
             </div>
         </div>
     </div>
+
+    <!-- MODAL: TELEGRAM NOTIFY CONFIG (DAS-24) -->
+    <div class="modal fade" id="mpNotifyModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title fw-bold">Cấu hình kênh Telegram: <span x-text="notifyForm.MaDuAn"></span></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4"><input class="form-control form-control-sm" x-model="notifyForm.newCfg.TargetRef" placeholder="Telegram Chat ID (VD: -100123...)" /></div>
+                        <div class="col-md-3"><input type="number" class="form-control form-control-sm" x-model="notifyForm.newCfg.CooldownMinutes" placeholder="Cooldown (phút)" /></div>
+                        <div class="col-md-3 d-flex align-items-center"><div class="form-check small"><input type="checkbox" class="form-check-input" x-model="notifyForm.newCfg.IsEnabled" id="ntfEn" /><label class="form-check-label" for="ntfEn">Bật</label></div></div>
+                        <div class="col-md-2"><button type="button" class="btn btn-primary btn-sm w-100" @@click="saveNotifyCfg()" :disabled="busy">Thêm</button></div>
+                    </div>
+                    <table class="table table-sm table-bordered small mb-0">
+                        <thead class="table-light"><tr><th>Kênh</th><th>Chat ID / Target</th><th>Cooldown</th><th>Bật</th><th></th></tr></thead>
+                        <tbody>
+                            <template x-for="c in notifyForm.Items" :key="c.Id">
+                                <tr><td x-text="c.Channel"></td><td x-text="c.TargetRef"></td><td x-text="c.CooldownMinutes ?? '—'"></td><td x-text="c.IsEnabled ? 'Có' : 'Không'"></td><td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm py-0" @@click="deleteNotifyCfg(c.Id)">Xóa</button></td></tr>
+                            </template>
+                            <tr x-show="notifyForm.Items.length === 0"><td colspan="5" class="text-center text-muted py-2">Chưa có cấu hình kênh riêng (sẽ dùng mặc định hệ thống).</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @section scripts {
@@ -1255,6 +1287,7 @@ function multiProjectAdmin() {
         statusForm: { MaDuAn: '', TargetStatus: 'Suspended', Reason: '' },
         flagsForm: { MaDuAn: '', Flags: [] },
         unitsForm: { MaDuAn: '', Items: [], newUnit: { UnitCode: '', UnitName: '', CityCode: '', IsActive: true } },
+        notifyForm: { MaDuAn: '', Items: [], newCfg: { Channel: 'TELEGRAM', TargetRef: '', CooldownMinutes: 60, IsEnabled: true } },
         indProject: '',
         indicators: [],
         indDict: [],
@@ -1757,6 +1790,31 @@ function multiProjectAdmin() {
             const j = await r.json();
             this.notify(j.message || 'Đã cập nhật.', !j.success);
             if (j.success) await this.loadIndicators();
+        },
+        async openNotifyModal(project) {
+            this.notifyForm.MaDuAn = project.MaDuAn;
+            this.notifyForm.newCfg = { Channel: 'TELEGRAM', TargetRef: '', CooldownMinutes: 60, IsEnabled: true };
+            await this.loadNotifyCfgs(project.MaDuAn);
+            new bootstrap.Modal(document.getElementById('mpNotifyModal')).show();
+        },
+        async loadNotifyCfgs(maDuAn) {
+            const r = await fetch('/ControlProject/GetNotifyConfigs?maDuAn=' + encodeURIComponent(maDuAn));
+            const j = await r.json();
+            if (j.success) this.notifyForm.Items = j.data || [];
+        },
+        async saveNotifyCfg() {
+            if (!this.notifyForm.newCfg.TargetRef) { this.notify('Nhập Telegram Chat ID.', true); return; }
+            const payload = Object.assign({}, this.notifyForm.newCfg, { MaDuAn: this.notifyForm.MaDuAn });
+            const r = await fetch('/ControlProject/SaveNotifyConfig', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const j = await r.json();
+            this.notify(j.message || 'Đã lưu.', !j.success);
+            if (j.success) { this.notifyForm.newCfg.TargetRef = ''; await this.loadNotifyCfgs(this.notifyForm.MaDuAn); }
+        },
+        async deleteNotifyCfg(id) {
+            const r = await fetch('/ControlProject/DeleteNotifyConfig?id=' + id, { method: 'POST' });
+            const j = await r.json();
+            this.notify(j.message || 'Đã xóa.', !j.success);
+            await this.loadNotifyCfgs(this.notifyForm.MaDuAn);
         }
     };
 }

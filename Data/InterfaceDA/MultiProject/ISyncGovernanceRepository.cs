@@ -17,5 +17,8 @@ namespace Data.InterfaceDA.MultiProject
         void InsertSyncLog(SyncLogEntry entry);
         List<NotifyConfigRow> GetNotifyConfigs(string maDuAn, string channel);
         void UpdateNotifyLastSent(IEnumerable<int> ids, DateTime now);
+        List<DuAnNotifyCfgDto> GetAllNotifyConfigs(string maDuAn);
+        void UpsertNotifyConfig(DuAnNotifyCfgDto cfg);
+        bool DeleteNotifyConfig(int id);
     }
 }

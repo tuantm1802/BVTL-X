@@ -1054,7 +1054,139 @@ ELSE
     PRINT N'  Bảng BVTL_SYS_SETTING chưa tồn tại — bỏ qua ownership markers DAS-21.';
 GO
 
-IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-21] PROD guard — batch skipped.'; RETURN; END
-PRINT N'=== HOÀN TẤT SCRIPT NÂNG CẤP v2.1 (DAS-16..DAS-21) ===';
+-- ===================================================================================
+-- §20 REDCAP_REPORT_DEF — Định nghĩa mẫu báo cáo động v2.1 (DAS-22)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-22] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§20 Tạo bảng REDCAP_REPORT_DEF nếu chưa tồn tại...';
+
+IF OBJECT_ID(N'dbo.REDCAP_REPORT_DEF', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[REDCAP_REPORT_DEF] (
+        [Id]               INT            IDENTITY(1,1) NOT NULL,
+        [MaDuAn]           VARCHAR(50)    NOT NULL,
+        [ReportCode]       VARCHAR(80)    NOT NULL,
+        [ReportName]       NVARCHAR(300)  NOT NULL,
+        [SourceType]       VARCHAR(20)    NOT NULL CONSTRAINT [DF_REDCAP_REPORT_DEF_SourceType] DEFAULT ('INDICATORS'),
+        [SqlViewName]      VARCHAR(150)   NULL,
+        [LayoutType]       VARCHAR(20)    NOT NULL CONSTRAINT [DF_REDCAP_REPORT_DEF_LayoutType] DEFAULT ('TABLE'),
+        [DefinitionJson]   NVARCHAR(MAX)  NULL,
+        [PeriodType]       VARCHAR(20)    NOT NULL CONSTRAINT [DF_REDCAP_REPORT_DEF_PeriodType] DEFAULT ('MONTH'),
+        [PeriodStartDay]   TINYINT        NULL,
+        [TemplateFilePath] NVARCHAR(500)  NULL,
+        [IsActive]         BIT            NOT NULL CONSTRAINT [DF_REDCAP_REPORT_DEF_IsActive] DEFAULT (1),
+        [CreatedBy]        VARCHAR(100)   NULL,
+        [CreatedDate]      DATETIME       NULL,
+        [UpdatedBy]        VARCHAR(100)   NULL,
+        [UpdatedDate]      DATETIME       NULL,
+        CONSTRAINT [PK_REDCAP_REPORT_DEF] PRIMARY KEY CLUSTERED ([Id] ASC)
+    );
+    PRINT N'  -> Đã tạo REDCAP_REPORT_DEF.';
+END
+ELSE
+    PRINT N'  REDCAP_REPORT_DEF đã tồn tại — bỏ qua.';
+GO
+
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-22] PROD guard — batch skipped.'; RETURN; END
+IF OBJECT_ID(N'dbo.REDCAP_REPORT_DEF', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.REDCAP_REPORT_DEF') AND name = N'UQ_REDCAP_REPORT_DEF_Code')
+BEGIN
+    CREATE UNIQUE NONCLUSTERED INDEX [UQ_REDCAP_REPORT_DEF_Code]
+        ON [dbo].[REDCAP_REPORT_DEF] ([MaDuAn], [ReportCode]);
+    PRINT N'  -> Đã tạo UQ_REDCAP_REPORT_DEF_Code.';
+END
+GO
+
+-- ===================================================================================
+-- §21 OWNERSHIP MARKERS — DAS-22 & DAS-23 (BVTL_SYS_SETTING)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-22] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§21 Ghi ownership markers DAS-22 / DAS-23 vào BVTL_SYS_SETTING...';
+
+IF OBJECT_ID(N'dbo.BVTL_SYS_SETTING', N'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS22_Owned_REDCAP_REPORT_DEF')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS22_Owned_REDCAP_REPORT_DEF', '1', N'DAS-22: Bảng định nghĩa báo cáo REDCAP_REPORT_DEF', 'DAS-22', GETDATE());
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS22_Applied')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS22_Applied', '1', N'DAS-22 Gói F1 (Báo cáo động & mẫu Excel) đã chạy thành công', 'DAS-22', GETDATE());
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS23_Applied')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS23_Applied', '1', N'DAS-23 Gói F2 (Dashboard động) đã chạy thành công', 'DAS-23', GETDATE());
+
+    PRINT N'  -> Đã ghi ownership markers DAS22/DAS23.';
+END
+GO
+
+-- ===================================================================================
+-- §22 REDCAP_DQ_ISSUE — Lưu trữ & tự đóng cảnh báo chất lượng dữ liệu (DAS-24)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-24] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§22 Tạo bảng REDCAP_DQ_ISSUE nếu chưa tồn tại...';
+
+IF OBJECT_ID(N'dbo.REDCAP_DQ_ISSUE', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[REDCAP_DQ_ISSUE] (
+        [Id]              BIGINT         IDENTITY(1,1) NOT NULL,
+        [MaDuAn]          VARCHAR(50)    NOT NULL,
+        [Api_Id]          INT            NOT NULL,
+        [RawRecordId]     BIGINT         NULL,
+        [RecordId]        VARCHAR(100)   NOT NULL,
+        [FieldName]       VARCHAR(150)   NOT NULL,
+        [RuleCode]        VARCHAR(60)    NOT NULL,
+        [Severity]        VARCHAR(20)    NOT NULL,
+        [MessageRedacted] NVARCHAR(500)  NULL,
+        [Status]          VARCHAR(20)    NOT NULL CONSTRAINT [DF_REDCAP_DQ_ISSUE_Status] DEFAULT ('OPEN'),
+        [FirstDetectedAt] DATETIME       NOT NULL CONSTRAINT [DF_REDCAP_DQ_ISSUE_FirstDetectedAt] DEFAULT (GETDATE()),
+        [LastSeenAt]      DATETIME       NOT NULL CONSTRAINT [DF_REDCAP_DQ_ISSUE_LastSeenAt] DEFAULT (GETDATE()),
+        [ResolvedAt]      DATETIME       NULL,
+        CONSTRAINT [PK_REDCAP_DQ_ISSUE] PRIMARY KEY CLUSTERED ([Id] ASC)
+    );
+    PRINT N'  -> Đã tạo REDCAP_DQ_ISSUE.';
+END
+ELSE
+    PRINT N'  REDCAP_DQ_ISSUE đã tồn tại — bỏ qua.';
+GO
+
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-24] PROD guard — batch skipped.'; RETURN; END
+IF OBJECT_ID(N'dbo.REDCAP_DQ_ISSUE', N'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.REDCAP_DQ_ISSUE') AND name = N'IX_REDCAP_DQ_ISSUE_Lookup')
+        CREATE NONCLUSTERED INDEX [IX_REDCAP_DQ_ISSUE_Lookup]
+            ON [dbo].[REDCAP_DQ_ISSUE] ([MaDuAn], [Api_Id], [Status], [Severity]);
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.REDCAP_DQ_ISSUE') AND name = N'IX_REDCAP_DQ_ISSUE_Key')
+        CREATE NONCLUSTERED INDEX [IX_REDCAP_DQ_ISSUE_Key]
+            ON [dbo].[REDCAP_DQ_ISSUE] ([MaDuAn], [Api_Id], [RecordId], [FieldName], [RuleCode]);
+
+    PRINT N'  -> Đã kiểm tra/tạo chỉ mục REDCAP_DQ_ISSUE.';
+END
+GO
+
+-- ===================================================================================
+-- §23 OWNERSHIP MARKERS — DAS-24 (BVTL_SYS_SETTING)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-24] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§23 Ghi ownership markers DAS-24 vào BVTL_SYS_SETTING...';
+
+IF OBJECT_ID(N'dbo.BVTL_SYS_SETTING', N'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS24_Owned_REDCAP_DQ_ISSUE')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS24_Owned_REDCAP_DQ_ISSUE', '1', N'DAS-24: Bảng lưu trữ cảnh báo DQ REDCAP_DQ_ISSUE', 'DAS-24', GETDATE());
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS24_Applied')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS24_Applied', '1', N'DAS-24 Gói G (DQ Issues, Streaming Snapshot & Notify UI) đã chạy thành công', 'DAS-24', GETDATE());
+
+    PRINT N'  -> Đã ghi ownership markers DAS24.';
+END
+GO
+
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-24] PROD guard — batch skipped.'; RETURN; END
+PRINT N'=== HOÀN TẤT SCRIPT NÂNG CẤP v2.1 (DAS-16..DAS-24) ===';
 PRINT N'=== Môi trường: ' + DB_NAME() + N' ===';
 GO

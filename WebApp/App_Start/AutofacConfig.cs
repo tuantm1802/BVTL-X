@@ -82,6 +82,9 @@ namespace WebApp.App_Start
             builder.RegisterType<Data.MultiProject.ProjectUnitScopeService>().As<Data.InterfaceDA.MultiProject.IProjectUnitScopeService>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.IndicatorEngineRepository>().As<Data.InterfaceDA.MultiProject.IIndicatorEngineRepository>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.IndicatorEngineService>().As<Data.InterfaceDA.MultiProject.IIndicatorEngineService>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.GenericReportRepository>().As<Data.InterfaceDA.MultiProject.IGenericReportRepository>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.GenericReportService>().As<Data.InterfaceDA.MultiProject.IGenericReportService>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.RedcapDqIssueRepository>().As<Data.InterfaceDA.MultiProject.IRedcapDqIssueRepository>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.MenuProjectFilterService>().As<Data.InterfaceDA.MultiProject.IMenuProjectFilterService>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.GenericDataExplorerRepository>().As<Data.InterfaceDA.MultiProject.IGenericDataExplorerRepository>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.GenericDataExplorerService>().As<Data.InterfaceDA.MultiProject.IGenericDataExplorerService>().InstancePerRequest();

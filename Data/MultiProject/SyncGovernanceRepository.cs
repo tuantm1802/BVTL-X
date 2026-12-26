@@ -215,6 +215,73 @@ namespace Data.MultiProject
             }
         }
 
+        public List<DuAnNotifyCfgDto> GetAllNotifyConfigs(string maDuAn)
+        {
+            if (string.IsNullOrWhiteSpace(maDuAn)) return new List<DuAnNotifyCfgDto>();
+            using (var db = new BVTL_REPORTINGEntities())
+            {
+                if (!TableExists(db, "BVTL_DU_AN_NOTIFY_CFG")) return new List<DuAnNotifyCfgDto>();
+                return db.Database.SqlQuery<DuAnNotifyCfgDto>(@"
+                    SELECT Id, MaDuAn, Channel, TargetRef, SecretRefKey,
+                           CAST(ISNULL(IsEnabled, 1) AS BIT) AS IsEnabled,
+                           CooldownMinutes, LastSentAt
+                    FROM dbo.BVTL_DU_AN_NOTIFY_CFG
+                    WHERE MaDuAn = @MaDuAn
+                    ORDER BY Id DESC",
+                    new SqlParameter("MaDuAn", maDuAn.Trim())).ToList();
+            }
+        }
+
+        public void UpsertNotifyConfig(DuAnNotifyCfgDto cfg)
+        {
+            if (cfg == null || string.IsNullOrWhiteSpace(cfg.MaDuAn) || string.IsNullOrWhiteSpace(cfg.TargetRef))
+                return;
+
+            using (var db = new BVTL_REPORTINGEntities())
+            {
+                if (!TableExists(db, "BVTL_DU_AN_NOTIFY_CFG")) return;
+                if (cfg.Id > 0)
+                {
+                    db.Database.ExecuteSqlCommand(@"
+                        UPDATE dbo.BVTL_DU_AN_NOTIFY_CFG
+                        SET Channel = @Channel, TargetRef = @TargetRef, SecretRefKey = @SecretRefKey,
+                            IsEnabled = @IsEnabled, CooldownMinutes = @CooldownMinutes
+                        WHERE Id = @Id",
+                        new SqlParameter("Channel", string.IsNullOrWhiteSpace(cfg.Channel) ? "TELEGRAM" : cfg.Channel.Trim()),
+                        new SqlParameter("TargetRef", cfg.TargetRef.Trim()),
+                        new SqlParameter("SecretRefKey", (object)cfg.SecretRefKey ?? DBNull.Value),
+                        new SqlParameter("IsEnabled", cfg.IsEnabled),
+                        new SqlParameter("CooldownMinutes", cfg.CooldownMinutes.HasValue ? (object)cfg.CooldownMinutes.Value : DBNull.Value),
+                        new SqlParameter("Id", cfg.Id));
+                }
+                else
+                {
+                    db.Database.ExecuteSqlCommand(@"
+                        INSERT INTO dbo.BVTL_DU_AN_NOTIFY_CFG
+                            (MaDuAn, Channel, TargetRef, SecretRefKey, IsEnabled, CooldownMinutes)
+                        VALUES
+                            (@MaDuAn, @Channel, @TargetRef, @SecretRefKey, @IsEnabled, @CooldownMinutes)",
+                        new SqlParameter("MaDuAn", cfg.MaDuAn.Trim()),
+                        new SqlParameter("Channel", string.IsNullOrWhiteSpace(cfg.Channel) ? "TELEGRAM" : cfg.Channel.Trim()),
+                        new SqlParameter("TargetRef", cfg.TargetRef.Trim()),
+                        new SqlParameter("SecretRefKey", (object)cfg.SecretRefKey ?? DBNull.Value),
+                        new SqlParameter("IsEnabled", cfg.IsEnabled),
+                        new SqlParameter("CooldownMinutes", cfg.CooldownMinutes.HasValue ? (object)cfg.CooldownMinutes.Value : DBNull.Value));
+                }
+            }
+        }
+
+        public bool DeleteNotifyConfig(int id)
+        {
+            if (id <= 0) return false;
+            using (var db = new BVTL_REPORTINGEntities())
+            {
+                if (!TableExists(db, "BVTL_DU_AN_NOTIFY_CFG")) return false;
+                return db.Database.ExecuteSqlCommand("DELETE FROM dbo.BVTL_DU_AN_NOTIFY_CFG WHERE Id = @Id",
+                    new SqlParameter("Id", id)) > 0;
+            }
+        }
+
         private class AppLockHandle : IAppLockHandle
         {
             private readonly SqlConnection _conn;

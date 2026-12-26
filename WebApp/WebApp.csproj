@@ -262,6 +262,7 @@
     <Compile Include="Controllers\ControlProjectController.cs" />
     <Compile Include="Controllers\GenericExplorerController.cs" />
     <Compile Include="Controllers\IndicatorController.cs" />
+    <Compile Include="Controllers\GenericReportController.cs" />
     <Compile Include="Controllers\CustomerController.cs" />
     <Compile Include="Controllers\DemoReportController.cs" />
     <Compile Include="Controllers\DuongSuDungController.cs" />
@@ -4483,6 +4484,8 @@
     <Content Include="Views\ErrorPage\Forbidden.cshtml" />
     <Content Include="Views\ControlProject\Index.cshtml" />
     <Content Include="Views\GenericExplorer\Index.cshtml" />
+    <Content Include="Views\GenericReport\Index.cshtml" />
+    <Content Include="Views\Home\GenericDashboard.cshtml" />
     <Content Include="Views\Shared\_ProjectStatusBanner.cshtml" />
     <Content Include="Views\ErrorPage\Error500.cshtml" />
     <Content Include="Views\Home\About.cshtml" />

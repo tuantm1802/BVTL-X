@@ -40,8 +40,40 @@ namespace WebApp.Controllers
 
         public ActionResult Index()
         {
+            try
+            {
+                string activeCode = ResolveActiveProjectCode(null, legacyUnitTestFallback: "CD45");
+                if (!string.IsNullOrWhiteSpace(activeCode) && activeCode != "__NO_ACCESS__")
+                {
+                    var project = new Data.MultiProject.ProjectManagementRepository().GetProjectByCode(activeCode);
+                    if (project != null && string.Equals(project.ProjectType, Model.ModelExtend.MultiProject.ProjectType.GenericRedcap, StringComparison.OrdinalIgnoreCase))
+                    {
+                        ViewBag.ActiveProjectCode = activeCode;
+                        AddLog("Truy cập Dashboard động dự án " + activeCode + ".");
+                        return View("GenericDashboard");
+                    }
+                }
+            }
+            catch { }
+
             AddLog("Truy cập trang chủ Dashboard CD45.");
             return View();
+        }
+
+        [HttpGet]
+        [WebApp.Common.RequireActiveProject(Mode = Model.ModelExtend.MultiProject.ProjectAccessMode.Read)]
+        public ActionResult GetGenericDashboard(string maDuAn = null)
+        {
+            string scoped = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "DEMO_P2");
+            if (scoped == "__NO_ACCESS__")
+            {
+                if (Response != null) { Response.StatusCode = 403; Response.TrySkipIisCustomErrors = true; }
+                return Json(new { success = false, errorCode = "PROJECT_ACCESS_DENIED", message = "Bạn không có quyền truy cập dự án này." }, JsonRequestBehavior.AllowGet);
+            }
+
+            var svc = new Data.MultiProject.GenericReportService();
+            var data = svc.BuildGenericDashboard(scoped, GetCurrentUserSession());
+            return Json(new { success = true, data }, JsonRequestBehavior.AllowGet);
         }
 
         [HttpPost]

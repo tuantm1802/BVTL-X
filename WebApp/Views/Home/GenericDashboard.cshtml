@@ -1,0 +1,96 @@
+﻿@{
+    ViewBag.Title = "Tổng quan Dự án";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<div class="container-fluid" x-data="genericDashboard()" x-init="init()" x-cloak>
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <h1 class="h4 mb-0 fw-bold text-gray-800">
+                <i class="fas fa-tachometer-alt text-primary me-2"></i><span x-text="d.TenDuAn || 'Tổng quan dự án'"></span>
+            </h1>
+            <small class="text-muted">
+                Mã: <strong x-text="d.MaDuAn"></strong> ·
+                <span class="badge bg-info text-dark" x-text="d.ProjectType"></span> ·
+                Ngày bắt đầu kỳ: <strong x-text="d.PeriodStartDay ? ('Ngày ' + d.PeriodStartDay) : 'Ngày 1 (dương lịch)'"></strong>
+            </small>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/GenericExplorer/Index" class="btn btn-outline-primary btn-sm"><i class="fas fa-table me-1"></i>Khai thác Dữ liệu</a>
+            <a href="/GenericReport/Index" class="btn btn-outline-success btn-sm"><i class="fas fa-file-excel me-1"></i>Báo cáo Đa dự án</a>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-3 col-6"><div class="card border-start border-4 border-primary shadow-sm h-100"><div class="card-body py-3"><div class="text-xs fw-bold text-primary text-uppercase">Tổng bản ghi</div><div class="h4 mb-0 fw-bold" x-text="d.TotalRecords || 0"></div></div></div></div>
+        <div class="col-md-3 col-6"><div class="card border-start border-4 border-success shadow-sm h-100"><div class="card-body py-3"><div class="text-xs fw-bold text-success text-uppercase">API đang hoạt động</div><div class="h4 mb-0 fw-bold" x-text="d.ActiveApiCount || 0"></div></div></div></div>
+        <div class="col-md-3 col-6"><div class="card border-start border-4 border-info shadow-sm h-100"><div class="card-body py-3"><div class="text-xs fw-bold text-info text-uppercase">Đơn vị / DAG</div><div class="h4 mb-0 fw-bold" x-text="d.UnitCount || 0"></div></div></div></div>
+        <div class="col-md-3 col-6"><div class="card border-start border-4 border-warning shadow-sm h-100"><div class="card-body py-3"><div class="text-xs fw-bold text-warning text-uppercase">Độ mới dữ liệu</div><div class="h6 mb-0 fw-bold" x-text="d.Freshness ? d.Freshness.FreshnessLevel : 'Never'"></div></div></div></div>
+    </div>
+
+    <div class="row g-3 mb-3" x-show="(d.IndicatorCards || []).length > 0">
+        <template x-for="c in d.IndicatorCards" :key="c.IndicatorCode">
+            <div class="col-md-4 col-sm-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body py-3">
+                        <div class="small text-muted" x-text="c.IndicatorCode + ' · ' + c.AggType"></div>
+                        <div class="fw-semibold mb-1" x-text="c.IndicatorName"></div>
+                        <div class="h3 mb-0 text-primary fw-bold" x-text="c.Value !== null && c.Value !== undefined ? c.Value : '—'"></div>
+                        <small class="text-muted" x-text="c.PeriodLabel"></small>
+                    </div>
+                </div>
+            </div>
+        </template>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white py-2 fw-bold">Lịch sử đồng bộ gần đây</div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 small">
+                        <thead class="table-light"><tr><th>API</th><th>Trạng thái</th><th>Thời gian</th><th>Ghi chú</th></tr></thead>
+                        <tbody>
+                            <template x-for="(l, i) in (d.RecentSyncLogs || [])" :key="i">
+                                <tr><td x-text="l.ApiCode"></td><td><span class="badge" :class="l.Status === 'SUCCESS' ? 'bg-success' : 'bg-danger'" x-text="l.Status"></span></td><td x-text="fmtDate(l.StartedAt)"></td><td x-text="l.Message"></td></tr>
+                            </template>
+                            <tr x-show="(d.RecentSyncLogs || []).length === 0"><td colspan="4" class="text-center text-muted py-3">Chưa có lịch sử đồng bộ.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white py-2 fw-bold">Báo cáo khả dụng</div>
+                <div class="list-group list-group-flush">
+                    <template x-for="r in (d.AvailableReports || [])" :key="r.ReportCode">
+                        <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center small" href="/GenericReport/Index">
+                            <span x-text="r.ReportName"></span><span class="badge bg-light text-dark" x-text="r.SourceType"></span>
+                        </a>
+                    </template>
+                    <div class="p-3 text-muted small" x-show="(d.AvailableReports || []).length === 0">Chưa có báo cáo định nghĩa sẵn.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts {
+<script>
+function genericDashboard() {
+    return {
+        d: { IndicatorCards: [], RecentSyncLogs: [], AvailableReports: [] },
+        async init() {
+            const r = await fetch('/Home/GetGenericDashboard');
+            const j = await r.json();
+            if (j.success && j.data) this.d = j.data;
+        },
+        fmtDate(v) {
+            if (!v) return '—';
+            const m = /\/Date\((\d+)\)\//.exec(v);
+            const dt = m ? new Date(Number(m[1])) : new Date(v);
+            return isNaN(dt) ? String(v) : dt.toLocaleString('vi-VN');
+        }
+    };
+}
+</script>
+}

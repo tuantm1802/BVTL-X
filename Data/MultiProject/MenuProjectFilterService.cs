@@ -19,6 +19,8 @@ namespace Data.MultiProject
             { "NhomTCVCD45",      FeatureFlagCode.NhomTcv },
             { "ScheduledReport",  FeatureFlagCode.ScheduledReport },
             { "KhoVatPham",       FeatureFlagCode.KhoVatPham },
+            { "Indicator",        FeatureFlagCode.GenericIndicator },
+            { "GenericReport",    FeatureFlagCode.GenericReport },
         };
 
         private static readonly HashSet<string> SharedTenDuAnValues = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

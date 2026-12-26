@@ -148,7 +148,11 @@ namespace Data.MultiProject
             var apis = _apiRegistry.GetApisByProject(maDuAn) ?? new List<ApiRegistryItemDto>();
             var assignments = _assignmentDA.GetByProject(maDuAn) ?? new List<NguoiDungDuAnDto>();
             var dictionary = _explorerRepo.GetLatestDataDictionary(maDuAn, null) ?? new List<RedcapDataDictionaryDto>();
-            var rawRecords = _explorerRepo.GetRawRecords(maDuAn, null, 10000) ?? new List<RedcapRawRecordDto>();
+            var identifierFields = new HashSet<string>(
+                dictionary.Where(d => d.IsIdentifier == true && !string.IsNullOrWhiteSpace(d.FieldName))
+                          .Select(d => d.FieldName.Trim()),
+                StringComparer.OrdinalIgnoreCase);
+
             var syncLogs = _explorerRepo.GetRecentSyncLogs(maDuAn, 200) ?? new List<SyncLogEntry>();
             var auditLogs = _archiveRepo.GetProjectAuditLogsForArchive(maDuAn, 5000) ?? new List<AuditLogDto>();
 
@@ -157,24 +161,6 @@ namespace Data.MultiProject
                 s.Message = _secretProtector.RedactText(s.Message);
             foreach (var a in auditLogs)
                 a.DetailRedacted = _secretProtector.RedactText(a.DetailRedacted);
-
-            var exportedRecords = applyPiiMask
-                ? rawRecords.Select(r => new RedcapRawRecordDto
-                {
-                    Id = r.Id,
-                    MaDuAn = r.MaDuAn,
-                    Api_Id = r.Api_Id,
-                    RecordId = r.RecordId,
-                    RepeatInstrument = r.RepeatInstrument,
-                    RepeatInstance = r.RepeatInstance,
-                    Dag = r.Dag,
-                    FormCompleteStatus = r.FormCompleteStatus,
-                    PayloadJson = MaskPiiInJson(r.PayloadJson),
-                    PayloadHash = r.PayloadHash,
-                    IsDeletedInSource = r.IsDeletedInSource,
-                    SyncedAt = r.SyncedAt
-                }).ToList()
-                : rawRecords;
 
             string safeProjectFolder = SanitizeSegment(maDuAn);
             string safePeriod = SanitizeSegment(periodLabel);
@@ -204,15 +190,17 @@ namespace Data.MultiProject
                 ApiCount = apis.Count,
                 UserAssignmentCount = assignments.Count,
                 DataDictionaryFieldCount = dictionary.Count,
-                RawRecordCount = exportedRecords.Count,
+                RawRecordCount = 0,
                 SyncLogCount = syncLogs.Count,
                 AuditLogCount = auditLogs.Count
             };
 
-            byte[] zipBytes;
-            using (var ms = new MemoryStream())
+            // DAS-24: Stream ZIP directly to disk FileStream (no MemoryStream, no 10k row cap)
+            string zipSha256;
+            long fileSize;
+            using (var fs = new FileStream(fullZipPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
             {
-                using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+                using (var zip = new ZipArchive(fs, ZipArchiveMode.Create, leaveOpen: true))
                 {
                     AddUtf8JsonEntry(zip, "project-metadata.json", new
                     {
@@ -224,7 +212,9 @@ namespace Data.MultiProject
 
                     AddUtf8JsonEntry(zip, "user-assignments.json", assignments, manifest);
                     AddUtf8JsonEntry(zip, "data-dictionary.json", dictionary, manifest);
-                    AddUtf8JsonEntry(zip, "raw-records.json", exportedRecords, manifest);
+
+                    manifest.RawRecordCount = StreamRawRecordsJsonEntry(zip, maDuAn, applyPiiMask, identifierFields, manifest);
+
                     AddUtf8JsonEntry(zip, "sync-logs.json", syncLogs, manifest);
                     AddUtf8JsonEntry(zip, "audit-logs.json", auditLogs, manifest);
 
@@ -240,12 +230,18 @@ namespace Data.MultiProject
                         es.Write(bytes, 0, bytes.Length);
                     }
                 }
-                zipBytes = ms.ToArray();
-            }
 
-            File.WriteAllBytes(fullZipPath, zipBytes);
-            string zipSha256 = ComputeSha256Hex(zipBytes);
-            long fileSize = zipBytes.LongLength;
+                fs.Flush();
+                fileSize = fs.Length;
+                fs.Position = 0;
+                using (var sha = SHA256.Create())
+                {
+                    var hash = sha.ComputeHash(fs);
+                    var sbHash = new StringBuilder(hash.Length * 2);
+                    foreach (var b in hash) sbHash.Append(b.ToString("x2"));
+                    zipSha256 = sbHash.ToString();
+                }
+            }
 
             DuAnSnapshotDto resultDto;
             if (existingPendingId.HasValue && existingPendingId.Value > 0)
@@ -295,7 +291,7 @@ namespace Data.MultiProject
                 ActionCode = existingPendingId.HasValue ? "SNAPSHOT_PROCESSED_PENDING" : "SNAPSHOT_CREATED",
                 TargetType = "BVTL_DU_AN_SNAPSHOT",
                 TargetId = resultDto.Id.ToString(),
-                DetailRedacted = $"Type={snapshotType}; Period={periodLabel}; Records={exportedRecords.Count}; MaskPii={applyPiiMask}; Size={fileSize}; Sha256={zipSha256.Substring(0, 16)}...",
+                DetailRedacted = $"Type={snapshotType}; Period={periodLabel}; Records={manifest.RawRecordCount}; MaskPii={applyPiiMask}; Size={fileSize}; Sha256={zipSha256.Substring(0, 16)}...",
                 IpAddress = ipAddress,
                 CreatedDate = evalTime
             });
@@ -403,13 +399,13 @@ namespace Data.MultiProject
             return allRows;
         }
 
-        public static string MaskPiiInJson(string payloadJson)
+        public static string MaskPiiInJson(string payloadJson, ISet<string> extraIdentifierFields = null)
         {
             if (string.IsNullOrWhiteSpace(payloadJson)) return payloadJson;
             try
             {
                 var token = JToken.Parse(payloadJson);
-                MaskTokenRecursive(token);
+                MaskTokenRecursive(token, extraIdentifierFields);
                 return token.ToString(Formatting.None);
             }
             catch
@@ -418,13 +414,13 @@ namespace Data.MultiProject
             }
         }
 
-        private static void MaskTokenRecursive(JToken token)
+        private static void MaskTokenRecursive(JToken token, ISet<string> extraIdentifierFields)
         {
             if (token is JObject obj)
             {
                 foreach (var prop in obj.Properties().ToList())
                 {
-                    if (IsPiiField(prop.Name))
+                    if (IsPiiField(prop.Name, extraIdentifierFields))
                     {
                         var val = prop.Value?.ToString();
                         if (!string.IsNullOrEmpty(val))
@@ -432,21 +428,22 @@ namespace Data.MultiProject
                     }
                     else
                     {
-                        MaskTokenRecursive(prop.Value);
+                        MaskTokenRecursive(prop.Value, extraIdentifierFields);
                     }
                 }
             }
             else if (token is JArray arr)
             {
                 foreach (var item in arr)
-                    MaskTokenRecursive(item);
+                    MaskTokenRecursive(item, extraIdentifierFields);
             }
         }
 
-        private static bool IsPiiField(string key)
+        private static bool IsPiiField(string key, ISet<string> extraIdentifierFields)
         {
             if (string.IsNullOrWhiteSpace(key)) return false;
             var normalized = key.Trim().ToLowerInvariant();
+            if (extraIdentifierFields != null && extraIdentifierFields.Contains(key.Trim())) return true;
             if (PiiKeyTokens.Contains(normalized)) return true;
             foreach (var token in PiiKeyTokens)
             {
@@ -454,6 +451,93 @@ namespace Data.MultiProject
                     return true;
             }
             return false;
+        }
+
+        private int StreamRawRecordsJsonEntry(
+            ZipArchive zip, string maDuAn, bool applyPiiMask, ISet<string> identifierFields, SnapshotManifest manifest)
+        {
+            var entry = zip.CreateEntry("raw-records.json", CompressionLevel.Optimal);
+            int totalWritten = 0;
+
+            using (var es = entry.Open())
+            using (var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
+            {
+                var utf8 = new UTF8Encoding(false);
+                Action<byte[]> writeChunk = bytes =>
+                {
+                    if (bytes == null || bytes.Length == 0) return;
+                    hasher.AppendData(bytes);
+                    es.Write(bytes, 0, bytes.Length);
+                };
+
+                writeChunk(Encoding.UTF8.GetPreamble());
+                writeChunk(utf8.GetBytes("["));
+
+                const int pageSize = 1000;
+                int pageIndex = 1;
+                bool useLegacyFallback = false;
+
+                while (true)
+                {
+                    List<RedcapRawRecordDto> batch;
+                    if (!useLegacyFallback)
+                    {
+                        var paged = _explorerRepo.QueryRawRecordsPaged(new GenericExplorerQuery
+                        {
+                            MaDuAn = maDuAn,
+                            PageIndex = pageIndex,
+                            PageSize = pageSize
+                        }, maxRowsOverride: null);
+
+                        if (paged == null)
+                        {
+                            useLegacyFallback = true;
+                            batch = _explorerRepo.GetRawRecords(maDuAn, null, 50000) ?? new List<RedcapRawRecordDto>();
+                        }
+                        else
+                        {
+                            batch = paged.Rows ?? new List<RedcapRawRecordDto>();
+                        }
+                    }
+                    else
+                    {
+                        break;
+                    }
+
+                    if (batch.Count == 0) break;
+
+                    foreach (var r in batch)
+                    {
+                        var exportItem = applyPiiMask
+                            ? new RedcapRawRecordDto
+                            {
+                                Id = r.Id, MaDuAn = r.MaDuAn, Api_Id = r.Api_Id, RecordId = r.RecordId,
+                                EventName = r.EventName, RepeatInstrument = r.RepeatInstrument,
+                                RepeatInstance = r.RepeatInstance, Dag = r.Dag, UnitCode = r.UnitCode,
+                                FormCompleteStatus = r.FormCompleteStatus,
+                                PayloadJson = MaskPiiInJson(r.PayloadJson, identifierFields),
+                                PayloadHash = r.PayloadHash, IsDeletedInSource = r.IsDeletedInSource,
+                                SyncedAt = r.SyncedAt
+                            }
+                            : r;
+
+                        if (totalWritten > 0) writeChunk(utf8.GetBytes(","));
+                        writeChunk(utf8.GetBytes(JsonConvert.SerializeObject(exportItem)));
+                        totalWritten++;
+                    }
+
+                    if (useLegacyFallback || batch.Count < pageSize) break;
+                    pageIndex++;
+                }
+
+                writeChunk(utf8.GetBytes("]"));
+                var hashBytes = hasher.GetHashAndReset();
+                var sb = new StringBuilder(hashBytes.Length * 2);
+                foreach (var b in hashBytes) sb.Append(b.ToString("x2"));
+                manifest.FileChecksumsSha256["raw-records.json"] = sb.ToString();
+            }
+
+            return totalWritten;
         }
 
         private static string NormalizeSnapshotType(string type)

@@ -118,6 +118,7 @@
     <Compile Include="ModelExtend\MultiProject\ArchiveAndAuditDtos.cs" />
     <Compile Include="ModelExtend\MultiProject\GenericExplorerDtos.cs" />
     <Compile Include="ModelExtend\MultiProject\IndicatorEngineDtos.cs" />
+    <Compile Include="ModelExtend\MultiProject\GenericReportDtos.cs" />
     <Compile Include="ModelExtend\MultiProject\UnitResolution.cs" />
     <Compile Include="ModelExtend\CustomerPageModel.cs" />
     <Compile Include="ModelExtend\DuongSuDungPageModel.cs" />

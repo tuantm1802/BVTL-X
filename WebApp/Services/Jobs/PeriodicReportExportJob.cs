@@ -42,6 +42,38 @@ namespace WebApp.Services.Jobs
 
                 var results = await _reportExportService.ExecuteAllMonthlyReportsAsync(targetYear, targetMonth, "AutoSchedule", "QuartzScheduler");
                 log.Info($"[PeriodicReportExportJob] Hoàn thành job xuất báo cáo tháng {targetMonth:D2}/{targetYear}. Số báo cáo đã xử lý: {results.Count}");
+
+                // DAS-22: Best-effort hook for active GENERIC_REDCAP projects with REDCAP_REPORT_DEF
+                try
+                {
+                    var projRepo = new Data.MultiProject.ProjectManagementRepository();
+                    var reportSvc = new Data.MultiProject.GenericReportService();
+                    var adminUser = new Model.ModelExtend.Base.UserLogin { UserID = 0, UserName = "QuartzScheduler", IsAdmin = true };
+                    var periodKey = $"{targetYear:0000}-{targetMonth:00}";
+                    var genericProjects = projRepo.GetAllProjects()
+                        .FindAll(p => p.IsActive && string.Equals(p.ProjectType, Model.ModelExtend.MultiProject.ProjectType.GenericRedcap, StringComparison.OrdinalIgnoreCase));
+
+                    foreach (var p in genericProjects)
+                    {
+                        var defs = reportSvc.GetReports(p.MaDuAn, activeOnly: true);
+                        foreach (var def in defs)
+                        {
+                            var runRes = reportSvc.RunReport(new Model.ModelExtend.MultiProject.ReportRunRequest
+                            {
+                                MaDuAn = p.MaDuAn,
+                                ReportCode = def.ReportCode,
+                                PeriodType = def.PeriodType,
+                                PeriodKey = periodKey
+                            }, adminUser);
+                            if (runRes.Success)
+                                log.Info($"[PeriodicReportExportJob][{p.MaDuAn}] Đã tính báo cáo {def.ReportCode} ({periodKey}).");
+                        }
+                    }
+                }
+                catch (Exception exGen)
+                {
+                    log.Warn("[PeriodicReportExportJob] GENERIC_REDCAP report hook non-fatal: " + exGen.Message);
+                }
             }
             catch (Exception ex)
             {

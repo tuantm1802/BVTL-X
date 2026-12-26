@@ -75,6 +75,9 @@ namespace BVTL.Tests
             public List<NotifyConfigRow> GetNotifyConfigs(string maDuAn, string channel)
                 => NotifyConfigs.Where(c => c.MaDuAn == maDuAn && c.Channel == channel && c.IsEnabled).ToList();
             public void UpdateNotifyLastSent(IEnumerable<int> ids, DateTime now) { }
+            public List<DuAnNotifyCfgDto> GetAllNotifyConfigs(string maDuAn) => new List<DuAnNotifyCfgDto>();
+            public void UpsertNotifyConfig(DuAnNotifyCfgDto cfg) { }
+            public bool DeleteNotifyConfig(int id) => true;
         }
 
         private static DuAnV2Dto MakeProject(string code, DateTime? endDate, string status = "Active", int graceDays = 30, bool isActive = true)

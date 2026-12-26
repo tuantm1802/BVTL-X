@@ -113,6 +113,14 @@
         </a>
     </li>
 
+    <!-- Nav Item - Generic REDCap Reports (DAS-22) -->
+    <li class="nav-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/genericreport") ? "active" : "")">
+        <a class="nav-link" href="/GenericReport/Index">
+            <i class="fas fa-fw fa-file-excel"></i>
+            <span>Báo cáo Đa dự án</span>
+        </a>
+    </li>
+
     @if (menuLevel1 != null && menuLevel1.Count > 0)
     {
         // lấy id menu đang active

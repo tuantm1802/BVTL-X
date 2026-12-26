@@ -24,6 +24,8 @@ namespace WebApp.Controllers
         private readonly IProjectArchiveService _archiveService;
         private readonly IGenericRedcapRepository _genericRedcapRepo;
         private readonly IProjectUnitRepository _unitRepo;
+        private readonly ISyncGovernanceRepository _govRepo;
+        private readonly IRedcapDqIssueRepository _dqRepo;
 
         public ControlProjectController(
             IProjectManagementService projectMgmtService = null,
@@ -33,7 +35,9 @@ namespace WebApp.Controllers
             IMenuProjectFilterService menuFilterService = null,
             IProjectArchiveService archiveService = null,
             IGenericRedcapRepository genericRedcapRepo = null,
-            IProjectUnitRepository unitRepo = null)
+            IProjectUnitRepository unitRepo = null,
+            ISyncGovernanceRepository govRepo = null,
+            IRedcapDqIssueRepository dqRepo = null)
         {
             _projectValidityService = projectValidityService ?? new ProjectValidityService();
             _projectMgmtService = projectMgmtService ?? new ProjectManagementService(null, _projectValidityService);
@@ -43,6 +47,8 @@ namespace WebApp.Controllers
             _archiveService = archiveService ?? new ProjectArchiveService();
             _genericRedcapRepo = genericRedcapRepo ?? new GenericRedcapRepository();
             _unitRepo = unitRepo ?? new ProjectUnitRepository();
+            _govRepo = govRepo ?? new SyncGovernanceRepository();
+            _dqRepo = dqRepo ?? new RedcapDqIssueRepository();
         }
 
         // GET: ControlProject
@@ -554,6 +560,40 @@ namespace WebApp.Controllers
                 CreatedDate = DateTime.Now
             });
             return Json(new { success = true, message = string.Format("Đã tính lại UnitCode cho {0} bản ghi.", updated), data = new { updated } });
+        }
+
+        [HttpGet]
+        public ActionResult GetNotifyConfigs(string maDuAn)
+        {
+            if (!IsCurrentUserAdmin()) return AdminDeniedResult();
+            var data = _govRepo.GetAllNotifyConfigs(maDuAn);
+            return Json(new { success = true, data }, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost]
+        public ActionResult SaveNotifyConfig(DuAnNotifyCfgDto cfg)
+        {
+            if (!IsCurrentUserAdmin()) return AdminDeniedResult();
+            if (cfg == null || string.IsNullOrWhiteSpace(cfg.MaDuAn) || string.IsNullOrWhiteSpace(cfg.TargetRef))
+                return StatusJson(400, false, "INVALID_NOTIFY_CFG", "Thiếu mã dự án hoặc Chat ID / TargetRef.", null);
+            _govRepo.UpsertNotifyConfig(cfg);
+            return Json(new { success = true, message = "Đã lưu cấu hình cảnh báo Telegram." });
+        }
+
+        [HttpPost]
+        public ActionResult DeleteNotifyConfig(int id)
+        {
+            if (!IsCurrentUserAdmin()) return AdminDeniedResult();
+            bool ok = _govRepo.DeleteNotifyConfig(id);
+            return Json(new { success = ok, message = ok ? "Đã xóa cấu hình." : "Không tìm thấy cấu hình." });
+        }
+
+        [HttpGet]
+        public ActionResult GetDqIssues(string maDuAn, int? apiId = null, string status = "OPEN")
+        {
+            if (!IsCurrentUserAdmin()) return AdminDeniedResult();
+            var data = _dqRepo.GetIssues(maDuAn, apiId, status, 200);
+            return Json(new { success = true, data }, JsonRequestBehavior.AllowGet);
         }
 
         private ActionResult AdminDeniedResult()

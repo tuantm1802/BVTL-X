@@ -31,6 +31,7 @@ namespace Data.MultiProject.RedcapSync
         private readonly IProjectUnitResolver _unitResolver;
         private readonly IApiRegistryService _apiRegistryService;
         private readonly IProjectUnitRepository _unitRepo;
+        private readonly IRedcapDqIssueRepository _dqIssueRepo;
 
         public GenericRedcapSyncHandler(
             IApiBase apiBase,
@@ -41,7 +42,8 @@ namespace Data.MultiProject.RedcapSync
             IProjectManagementRepository projectRepo = null,
             IProjectUnitResolver unitResolver = null,
             IApiRegistryService apiRegistryService = null,
-            IProjectUnitRepository unitRepo = null)
+            IProjectUnitRepository unitRepo = null,
+            IRedcapDqIssueRepository dqIssueRepo = null)
         {
             _apiBase = apiBase;
             _repo = repo;
@@ -52,6 +54,7 @@ namespace Data.MultiProject.RedcapSync
             _unitResolver = unitResolver ?? new ProjectUnitResolver();
             _apiRegistryService = apiRegistryService;
             _unitRepo = unitRepo;
+            _dqIssueRepo = dqIssueRepo;
         }
 
         public bool CanHandle(RedcapSyncContext ctx)
@@ -542,6 +545,17 @@ namespace Data.MultiProject.RedcapSync
                     foreach (var issue in dqIssues)
                         log.WarnFormat("[DQ][{0}][{1}] {2}: {3}", ctx.MaDuAn, ctx.ApiId, issue.RuleCode,
                             _secrets.RedactText(issue.MessageRedacted));
+
+                    if (_dqIssueRepo != null)
+                    {
+                        try { _dqIssueRepo.SyncIssuesForApi(ctx.MaDuAn, ctx.ApiId, dqIssues); }
+                        catch (Exception exSyncDq) { log.Warn("SyncIssuesForApi non-fatal: " + _secrets.RedactText(exSyncDq.Message)); }
+                    }
+                }
+                else if (_dqIssueRepo != null)
+                {
+                    try { _dqIssueRepo.SyncIssuesForApi(ctx.MaDuAn, ctx.ApiId, new List<GenericDqIssueDto>()); }
+                    catch { }
                 }
             }
             catch (Exception exDq)

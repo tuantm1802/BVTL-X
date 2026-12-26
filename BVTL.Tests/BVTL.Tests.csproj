@@ -117,6 +117,7 @@
     <Compile Include="RedcapValueStoreTests.cs" />
     <Compile Include="ProjectUnitScopeAndExplorerV2Tests.cs" />
     <Compile Include="IndicatorEngineTests.cs" />
+    <Compile Include="Wave9ReportsDashboardAndArchiveTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config">
