@@ -23,6 +23,7 @@ namespace WebApp.Controllers
         private readonly IMenuProjectFilterService _menuFilterService;
         private readonly IProjectArchiveService _archiveService;
         private readonly IGenericRedcapRepository _genericRedcapRepo;
+        private readonly IProjectUnitRepository _unitRepo;
 
         public ControlProjectController(
             IProjectManagementService projectMgmtService = null,
@@ -31,7 +32,8 @@ namespace WebApp.Controllers
             IProjectLifecycleWatchdogService watchdogService = null,
             IMenuProjectFilterService menuFilterService = null,
             IProjectArchiveService archiveService = null,
-            IGenericRedcapRepository genericRedcapRepo = null)
+            IGenericRedcapRepository genericRedcapRepo = null,
+            IProjectUnitRepository unitRepo = null)
         {
             _projectValidityService = projectValidityService ?? new ProjectValidityService();
             _projectMgmtService = projectMgmtService ?? new ProjectManagementService(null, _projectValidityService);
@@ -40,6 +42,7 @@ namespace WebApp.Controllers
             _menuFilterService = menuFilterService ?? new MenuProjectFilterService();
             _archiveService = archiveService ?? new ProjectArchiveService();
             _genericRedcapRepo = genericRedcapRepo ?? new GenericRedcapRepository();
+            _unitRepo = unitRepo ?? new ProjectUnitRepository();
         }
 
         // GET: ControlProject
@@ -487,6 +490,70 @@ namespace WebApp.Controllers
 
             var data = _genericRedcapRepo.RebuildValueStore(maDuAn.Trim(), apiId);
             return Json(new { success = data.SchemaReady, message = data.Message, data });
+        }
+
+        [HttpGet]
+        public ActionResult GetProjectUnits(string maDuAn)
+        {
+            if (!IsCurrentUserAdmin())
+                return AdminDeniedResult();
+            if (string.IsNullOrWhiteSpace(maDuAn))
+                return StatusJson(400, false, "INVALID_PROJECT", "Thiếu mã dự án.", null);
+
+            var data = _unitRepo.GetUnits(maDuAn.Trim(), activeOnly: false);
+            return Json(new { success = true, data }, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost]
+        public ActionResult SaveProjectUnit(ProjectUnitDto request)
+        {
+            if (!IsCurrentUserAdmin())
+                return AdminDeniedResult();
+            if (request == null || string.IsNullOrWhiteSpace(request.MaDuAn) || string.IsNullOrWhiteSpace(request.UnitCode))
+                return StatusJson(400, false, "INVALID_UNIT", "Thiếu mã dự án hoặc mã đơn vị.", null);
+
+            var user = GetCurrentUserSession();
+            string actor = user != null ? user.UserName : "ADMIN";
+            _unitRepo.UpsertUnit(request, actor);
+            _unitRepo.WriteAuditLog(new AuditLogDto
+            {
+                UserId = user != null ? (long?)user.UserID : null,
+                UserName = actor,
+                MaDuAn = request.MaDuAn.Trim(),
+                ActionCode = "PROJECT_UNIT_SAVED",
+                TargetType = "BVTL_DU_AN_UNIT",
+                TargetId = request.UnitCode.Trim(),
+                DetailRedacted = string.Format("Unit={0}, CityCode={1}, Active={2}", request.UnitCode.Trim(), request.CityCode ?? "(null)", request.IsActive),
+                IpAddress = GetClientIpAddress(),
+                CreatedDate = DateTime.Now
+            });
+            return Json(new { success = true, message = "Đã lưu ánh xạ đơn vị " + request.UnitCode.Trim() });
+        }
+
+        [HttpPost]
+        public ActionResult RecalculateProjectUnits(string maDuAn)
+        {
+            if (!IsCurrentUserAdmin())
+                return AdminDeniedResult();
+            if (string.IsNullOrWhiteSpace(maDuAn))
+                return StatusJson(400, false, "INVALID_PROJECT", "Thiếu mã dự án.", null);
+
+            var user = GetCurrentUserSession();
+            string actor = user != null ? user.UserName : "ADMIN";
+            int updated = _unitRepo.RecalculateRawRecordUnits(maDuAn.Trim());
+            _unitRepo.WriteAuditLog(new AuditLogDto
+            {
+                UserId = user != null ? (long?)user.UserID : null,
+                UserName = actor,
+                MaDuAn = maDuAn.Trim(),
+                ActionCode = "PROJECT_UNIT_RECALCULATED",
+                TargetType = "REDCAP_RAW_RECORD",
+                TargetId = maDuAn.Trim(),
+                DetailRedacted = "Updated rows=" + updated,
+                IpAddress = GetClientIpAddress(),
+                CreatedDate = DateTime.Now
+            });
+            return Json(new { success = true, message = string.Format("Đã tính lại UnitCode cho {0} bản ghi.", updated), data = new { updated } });
         }
 
         private ActionResult AdminDeniedResult()

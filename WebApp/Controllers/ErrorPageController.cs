@@ -35,6 +35,11 @@ namespace WebApp.Controllers
                 ViewBag.Title = "Dự án ở chế độ chỉ đọc";
                 ViewBag.Message = "Dự án này đã hết hạn hoặc đang trong thời gian ân hạn. Theo chế độ Mode A, bạn vẫn có thể xem chỉ đọc và tải báo cáo khóa sổ, nhưng mọi thao tác ghi hoặc đồng bộ dữ liệu đã bị khóa.";
             }
+            else if (string.Equals(ViewBag.ErrorCode, "UNIT_SCOPE_EMPTY", StringComparison.OrdinalIgnoreCase))
+            {
+                ViewBag.Title = "Chưa được gán đơn vị phù hợp";
+                ViewBag.Message = "Tài khoản của bạn chưa có đơn vị nào được ánh xạ trong phạm vi tỉnh/đơn vị được cấp cho dự án này. Vui lòng liên hệ quản trị viên để cấu hình ánh xạ đơn vị trong Quản trị Đa dự án.";
+            }
             else if (string.Equals(ViewBag.ErrorCode, "UNIT_SCOPE_ALL_REQUIRED", StringComparison.OrdinalIgnoreCase)
                      || string.Equals(ViewBag.ErrorCode, "SNAPSHOT_SCOPE_ALL_REQUIRED", StringComparison.OrdinalIgnoreCase))
             {

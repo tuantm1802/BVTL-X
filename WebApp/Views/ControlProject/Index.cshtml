@@ -182,6 +182,12 @@
                                     <button type="button" class="btn btn-outline-primary btn-sm" @@click="openFlagsModal(item.Project)">
                                         <i class="fas fa-toggle-on me-1"></i>Cờ
                                     </button>
+                                    <button type="button" class="btn btn-outline-info btn-sm" @@click="openUnitsModal(item.Project)">
+                                        <i class="fas fa-map-marker-alt me-1"></i>Đơn vị
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" title="Dựng lại kho giá trị REDCAP_RECORD_VALUE" @@click="rebuildValueStore(item.Project.MaDuAn)" :disabled="busy">
+                                        <i class="fas fa-database"></i>
+                                    </button>
                                 </td>
                             </tr>
                         </template>
@@ -979,6 +985,54 @@
             </div>
         </div>
     </div>
+
+    <!-- MODAL: PROJECT UNITS (DAS-20) -->
+    <div class="modal fade" id="mpUnitsModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title fw-bold">Danh mục đơn vị &amp; ánh xạ Tỉnh: <span x-text="unitsForm.MaDuAn"></span></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+                        <small class="text-muted">Đơn vị chưa gán mã tỉnh (CityCode = NULL) chỉ hiển thị cho Admin hoặc user phạm vi All.</small>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" @@click="recalculateUnits()" :disabled="busy">
+                            <i class="fas fa-sync-alt me-1"></i>Tính lại UnitCode
+                        </button>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-3"><input type="text" class="form-control form-control-sm" x-model="unitsForm.newUnit.UnitCode" placeholder="Mã đơn vị (DAG)" /></div>
+                        <div class="col-md-4"><input type="text" class="form-control form-control-sm" x-model="unitsForm.newUnit.UnitName" placeholder="Tên đơn vị" /></div>
+                        <div class="col-md-3"><input type="text" class="form-control form-control-sm" x-model="unitsForm.newUnit.CityCode" placeholder="Mã tỉnh (VD: HNO)" /></div>
+                        <div class="col-md-2"><button type="button" class="btn btn-primary btn-sm w-100" @@click="saveUnit(unitsForm.newUnit)" :disabled="busy">Thêm/Lưu</button></div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle mb-0 small">
+                            <thead class="table-light">
+                                <tr><th>UnitCode</th><th>Tên đơn vị</th><th>Mã tỉnh (CityCode)</th><th>Hoạt động</th><th></th></tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="u in unitsForm.Items" :key="u.UnitCode">
+                                    <tr>
+                                        <td class="fw-semibold" x-text="u.UnitCode"></td>
+                                        <td><input type="text" class="form-control form-control-sm" x-model="u.UnitName" /></td>
+                                        <td><input type="text" class="form-control form-control-sm" x-model="u.CityCode" placeholder="NULL = chỉ Admin" /></td>
+                                        <td class="text-center"><input type="checkbox" class="form-check-input" x-model="u.IsActive" /></td>
+                                        <td class="text-end"><button type="button" class="btn btn-outline-primary btn-sm py-0" @@click="saveUnit(u)" :disabled="busy">Lưu</button></td>
+                                    </tr>
+                                </template>
+                                <tr x-show="unitsForm.Items.length === 0"><td colspan="5" class="text-center text-muted py-3">Chưa có đơn vị nào trong BVTL_DU_AN_UNIT.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @section scripts {
@@ -1015,6 +1069,7 @@ function multiProjectAdmin() {
         extendForm: { MaDuAn: '', AddedMonths: 12, NewEndDate: '', Reason: '' },
         statusForm: { MaDuAn: '', TargetStatus: 'Suspended', Reason: '' },
         flagsForm: { MaDuAn: '', Flags: [] },
+        unitsForm: { MaDuAn: '', Items: [], newUnit: { UnitCode: '', UnitName: '', CityCode: '', IsActive: true } },
         apiForm: { Api_Id: 0, MaDuAn: '', Api_Code: '', NameSyncdata: '', HrefApi: '', ReportId: '', PlainTokenApi: '', FormNames: '', FilterLogic: '', ExportDataAccessGroups: false, TimeoutSeconds: 60, IsActive: true },
         assignForm: { NguoiDungId: 0, MaDuAn: '', RoleId: '', CityScopeMode: 'Inherit', CustomCityCodes: '', ValidFrom: '', ValidTo: '', IsDefault: false, IsActive: true },
 
@@ -1379,6 +1434,51 @@ function multiProjectAdmin() {
             const j = await r.json();
             if (j.success && j.data) this.audit = j.data;
             else this.notify(j.message || 'Lỗi tải Audit log.', true);
+        },
+        async openUnitsModal(project) {
+            this.unitsForm.MaDuAn = project.MaDuAn;
+            this.unitsForm.newUnit = { UnitCode: '', UnitName: '', CityCode: '', IsActive: true };
+            await this.loadUnits(project.MaDuAn);
+            new bootstrap.Modal(document.getElementById('mpUnitsModal')).show();
+        },
+        async loadUnits(maDuAn) {
+            const r = await fetch('/ControlProject/GetProjectUnits?maDuAn=' + encodeURIComponent(maDuAn));
+            const j = await r.json();
+            if (j.success) this.unitsForm.Items = j.data || [];
+            else this.notify(j.message || 'Lỗi tải đơn vị.', true);
+        },
+        async saveUnit(u) {
+            if (!u || !u.UnitCode) { this.notify('Nhập mã đơn vị.', true); return; }
+            this.busy = true;
+            try {
+                const r = await fetch('/ControlProject/SaveProjectUnit', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ MaDuAn: this.unitsForm.MaDuAn, UnitCode: u.UnitCode, UnitName: u.UnitName, CityCode: u.CityCode, IsActive: u.IsActive !== false })
+                });
+                const j = await r.json();
+                this.notify(j.message || 'Đã lưu đơn vị.', !j.success);
+                if (j.success) {
+                    this.unitsForm.newUnit = { UnitCode: '', UnitName: '', CityCode: '', IsActive: true };
+                    await this.loadUnits(this.unitsForm.MaDuAn);
+                }
+            } finally { this.busy = false; }
+        },
+        async recalculateUnits() {
+            this.busy = true;
+            try {
+                const r = await fetch('/ControlProject/RecalculateProjectUnits?maDuAn=' + encodeURIComponent(this.unitsForm.MaDuAn), { method: 'POST' });
+                const j = await r.json();
+                this.notify(j.message || 'Đã tính lại đơn vị.', !j.success);
+                if (j.success) await this.loadUnits(this.unitsForm.MaDuAn);
+            } finally { this.busy = false; }
+        },
+        async rebuildValueStore(maDuAn) {
+            this.busy = true;
+            try {
+                const r = await fetch('/ControlProject/RebuildValueStore?maDuAn=' + encodeURIComponent(maDuAn), { method: 'POST' });
+                const j = await r.json();
+                this.notify(j.message || 'Đã dựng lại kho giá trị.', !j.success);
+            } finally { this.busy = false; }
         }
     };
 }

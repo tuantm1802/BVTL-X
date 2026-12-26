@@ -30,6 +30,7 @@ namespace Data.MultiProject.RedcapSync
         private readonly IProjectManagementRepository _projectRepo;
         private readonly IProjectUnitResolver _unitResolver;
         private readonly IApiRegistryService _apiRegistryService;
+        private readonly IProjectUnitRepository _unitRepo;
 
         public GenericRedcapSyncHandler(
             IApiBase apiBase,
@@ -39,7 +40,8 @@ namespace Data.MultiProject.RedcapSync
             IRedcapDiscoveryRepository profileRepo = null,
             IProjectManagementRepository projectRepo = null,
             IProjectUnitResolver unitResolver = null,
-            IApiRegistryService apiRegistryService = null)
+            IApiRegistryService apiRegistryService = null,
+            IProjectUnitRepository unitRepo = null)
         {
             _apiBase = apiBase;
             _repo = repo;
@@ -49,6 +51,7 @@ namespace Data.MultiProject.RedcapSync
             _projectRepo = projectRepo;
             _unitResolver = unitResolver ?? new ProjectUnitResolver();
             _apiRegistryService = apiRegistryService;
+            _unitRepo = unitRepo;
         }
 
         public bool CanHandle(RedcapSyncContext ctx)
@@ -400,6 +403,27 @@ namespace Data.MultiProject.RedcapSync
                 result.RecordsInserted += upsertResult.Inserted;
                 result.RecordsUpdated += upsertResult.Updated;
                 result.RecordsSkipped += upsertResult.Skipped;
+
+                // DAS-20: auto-register newly observed UnitCodes with CityCode = NULL (best-effort)
+                if (_unitRepo != null)
+                {
+                    try
+                    {
+                        var newUnits = dtos
+                            .Select(d => d.UnitCode)
+                            .Where(u => !string.IsNullOrWhiteSpace(u))
+                            .Select(u => u.Trim())
+                            .Distinct(StringComparer.OrdinalIgnoreCase);
+                        foreach (var u in newUnits)
+                        {
+                            _unitRepo.EnsureUnitExists(ctx.MaDuAn, u, u);
+                        }
+                    }
+                    catch (Exception exUnit)
+                    {
+                        log.Warn("EnsureUnitExists non-fatal: " + _secrets.RedactText(exUnit.Message));
+                    }
+                }
                 return true;
             }
             catch (Exception exBatch)

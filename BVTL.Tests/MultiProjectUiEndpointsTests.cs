@@ -47,6 +47,8 @@ namespace BVTL.Tests
                 RawRecords.Where(r => r.MaDuAn == maDuAn && (!apiId.HasValue || r.Api_Id == apiId) && !r.IsDeletedInSource)
                           .Take(maxRows).ToList();
 
+            public PagedRawRecordsResult QueryRawRecordsPaged(GenericExplorerQuery query, int? maxRowsOverride = null) => null;
+
             public List<RedcapDataDictionaryDto> GetLatestDataDictionary(string maDuAn, int? apiId = null) =>
                 Dictionary.Where(d => d.MaDuAn == maDuAn && (!apiId.HasValue || d.Api_Id == apiId)).ToList();
 
@@ -356,9 +358,10 @@ namespace BVTL.Tests
             {
                 var ws = wb.Worksheets.First();
                 Assert.AreEqual("RecordId", ws.Cell(1, 1).GetString());
-                Assert.AreEqual("Cột X", ws.Cell(1, 7).GetString());
+                Assert.AreEqual("EventName", ws.Cell(1, 2).GetString());
+                Assert.AreEqual("Cột X", ws.Cell(1, 8).GetString());
                 Assert.AreEqual("REC01", ws.Cell(2, 1).GetString());
-                Assert.AreEqual("Hello", ws.Cell(2, 7).GetString());
+                Assert.AreEqual("Hello", ws.Cell(2, 8).GetString());
             }
         }
 

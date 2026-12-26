@@ -869,7 +869,63 @@ ELSE
     PRINT N'  Bảng BVTL_SYS_SETTING chưa tồn tại — bỏ qua ownership markers DAS-19.';
 GO
 
-IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-19] PROD guard — batch skipped.'; RETURN; END
-PRINT N'=== HOÀN TẤT SCRIPT NÂNG CẤP v2.1 (DAS-16 / DAS-18 / DAS-19) ===';
+-- ===================================================================================
+-- §15 BVTL_DU_AN_UNIT — Danh mục đơn vị theo dự án (ánh xạ CityCode, DAS-20)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-20] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§15 Tạo bảng BVTL_DU_AN_UNIT nếu chưa tồn tại...';
+
+IF OBJECT_ID(N'dbo.BVTL_DU_AN_UNIT', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[BVTL_DU_AN_UNIT] (
+        [MaDuAn]      VARCHAR(50)    NOT NULL,
+        [UnitCode]    NVARCHAR(150)  NOT NULL,
+        [UnitName]    NVARCHAR(250)  NULL,
+        [CityCode]    VARCHAR(50)    NULL,
+        [IsActive]    BIT            NOT NULL CONSTRAINT [DF_BVTL_DU_AN_UNIT_IsActive] DEFAULT (1),
+        [CreatedAt]   DATETIME       NOT NULL CONSTRAINT [DF_BVTL_DU_AN_UNIT_CreatedAt] DEFAULT (GETDATE()),
+        [UpdatedBy]   VARCHAR(100)   NULL,
+        [UpdatedDate] DATETIME       NULL,
+        CONSTRAINT [PK_BVTL_DU_AN_UNIT] PRIMARY KEY CLUSTERED ([MaDuAn] ASC, [UnitCode] ASC)
+    );
+    PRINT N'  -> Đã tạo BVTL_DU_AN_UNIT.';
+END
+ELSE
+    PRINT N'  BVTL_DU_AN_UNIT đã tồn tại — bỏ qua.';
+
+IF OBJECT_ID(N'dbo.BVTL_DU_AN_UNIT', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.BVTL_DU_AN_UNIT') AND name = N'IX_BVTL_DU_AN_UNIT_City')
+BEGIN
+    CREATE NONCLUSTERED INDEX [IX_BVTL_DU_AN_UNIT_City]
+        ON [dbo].[BVTL_DU_AN_UNIT] ([MaDuAn], [CityCode])
+        WHERE [CityCode] IS NOT NULL;
+    PRINT N'  -> Đã tạo IX_BVTL_DU_AN_UNIT_City.';
+END
+GO
+
+-- ===================================================================================
+-- §16 OWNERSHIP MARKERS — DAS-20 (BVTL_SYS_SETTING)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-20] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§16 Ghi ownership markers DAS-20 vào BVTL_SYS_SETTING...';
+
+IF OBJECT_ID(N'dbo.BVTL_SYS_SETTING', N'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS20_Owned_BVTL_DU_AN_UNIT')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS20_Owned_BVTL_DU_AN_UNIT', '1', N'DAS-20: Bảng danh mục đơn vị dự án BVTL_DU_AN_UNIT', 'DAS-20', GETDATE());
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS20_Applied')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS20_Applied', '1', N'DAS-20 Gói D (Phân quyền đơn vị & Khai thác Dữ liệu v2) đã chạy thành công', 'DAS-20', GETDATE());
+
+    PRINT N'  -> Đã ghi ownership markers DAS20.';
+END
+ELSE
+    PRINT N'  Bảng BVTL_SYS_SETTING chưa tồn tại — bỏ qua ownership markers DAS-20.';
+GO
+
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-20] PROD guard — batch skipped.'; RETURN; END
+PRINT N'=== HOÀN TẤT SCRIPT NÂNG CẤP v2.1 (DAS-16 / DAS-18 / DAS-19 / DAS-20) ===';
 PRINT N'=== Môi trường: ' + DB_NAME() + N' ===';
 GO

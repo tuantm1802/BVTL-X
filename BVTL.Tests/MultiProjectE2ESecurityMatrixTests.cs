@@ -119,6 +119,7 @@ namespace BVTL.Tests
             public List<RedcapRawRecordDto> Records { get; } = new List<RedcapRawRecordDto>();
             public List<SyncLogEntry> SyncLogs { get; } = new List<SyncLogEntry>();
             public List<RedcapRawRecordDto> GetRawRecords(string maDuAn, int? apiId = null, int maxRows = 5000) => Records;
+            public PagedRawRecordsResult QueryRawRecordsPaged(GenericExplorerQuery query, int? maxRowsOverride = null) => null;
             public List<RedcapDataDictionaryDto> GetLatestDataDictionary(string maDuAn, int? apiId = null) => new List<RedcapDataDictionaryDto>();
             public List<SyncLogEntry> GetRecentSyncLogs(string maDuAn, int limit = 20) => SyncLogs;
             public List<AuditLogDto> GetRecentLifecycleAudits(string maDuAn, int limit = 15) => new List<AuditLogDto>();

@@ -3,7 +3,10 @@ using Data.InterfaceDA.MultiProject;
 using Data.MultiProject;
 using Model.ModelExtend.MultiProject;
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Text;
 using System.Web.Mvc;
 using WebApp.Common;
 
@@ -11,22 +14,28 @@ namespace WebApp.Controllers
 {
     public class GenericExplorerController : BaseController
     {
+        private const int DefaultExcelExportLimit = 5000;
+
         private readonly IGenericDataExplorerService _explorerService;
         private readonly IProjectAccessService _projectAccessService;
+        private readonly IProjectUnitScopeService _unitScopeService;
 
         public GenericExplorerController(
             IGenericDataExplorerService explorerService = null,
-            IProjectAccessService projectAccessService = null)
+            IProjectAccessService projectAccessService = null,
+            IProjectUnitScopeService unitScopeService = null)
         {
             _explorerService = explorerService ?? new GenericDataExplorerService();
             _projectAccessService = projectAccessService ?? new ProjectAccessService();
+            _unitScopeService = unitScopeService;
         }
 
         [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public ActionResult Index()
         {
             string scoped;
-            var gate = CheckUnitScopeGate(null, out scoped, isPageAction: true);
+            List<string> allowedUnits;
+            var gate = CheckUnitScopeGate(null, out scoped, out allowedUnits, isPageAction: true);
             if (gate != null) return gate;
             return View();
         }
@@ -36,7 +45,8 @@ namespace WebApp.Controllers
         public ActionResult GetSchemaAndFilters(string maDuAn = null, int? apiId = null)
         {
             string scoped;
-            var gate = CheckUnitScopeGate(maDuAn, out scoped, isPageAction: false);
+            List<string> allowedUnits;
+            var gate = CheckUnitScopeGate(maDuAn, out scoped, out allowedUnits, isPageAction: false);
             if (gate != null) return gate;
             if (string.IsNullOrWhiteSpace(scoped)) scoped = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
             if (scoped == "__NO_ACCESS__")
@@ -46,6 +56,7 @@ namespace WebApp.Controllers
             {
                 MaDuAn = scoped,
                 ApiId = apiId,
+                AllowedUnits = allowedUnits,
                 PageIndex = 1,
                 PageSize = 1
             });
@@ -61,6 +72,7 @@ namespace WebApp.Controllers
                     page.UnitMappingMode,
                     page.TotalRows,
                     page.Columns,
+                    page.AvailableForms,
                     page.AvailableUnits,
                     page.AvailableApis
                 }
@@ -73,24 +85,39 @@ namespace WebApp.Controllers
             string maDuAn = null,
             int? apiId = null,
             string keyword = null,
+            string searchField = null,
+            string formFilter = null,
+            string selectedFields = null,
+            bool showLabels = true,
             string unitFilter = null,
             string completeStatus = null,
             int pageIndex = 1,
             int pageSize = 25)
         {
             string scoped;
-            var gate = CheckUnitScopeGate(maDuAn, out scoped, isPageAction: false);
+            List<string> allowedUnits;
+            var gate = CheckUnitScopeGate(maDuAn, out scoped, out allowedUnits, isPageAction: false);
             if (gate != null) return gate;
             if (string.IsNullOrWhiteSpace(scoped)) scoped = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
             if (scoped == "__NO_ACCESS__")
                 return StatusJson(403, false, "PROJECT_ACCESS_DENIED", "Bạn không có quyền truy cập dự án này.", null);
+
+            // Never trust browser unitFilter outside allowedUnits
+            string safeUnitFilter = EnforceUnitFilterWithinScope(unitFilter, allowedUnits);
+            if (safeUnitFilter == "__OUT_OF_SCOPE__")
+                return StatusJson(403, false, "UNIT_SCOPE_EMPTY", "Đơn vị được chọn nằm ngoài phạm vi phân quyền của bạn.", null);
 
             var page = _explorerService.QueryRecords(new GenericExplorerQuery
             {
                 MaDuAn = scoped,
                 ApiId = apiId,
                 Keyword = keyword,
-                UnitFilter = unitFilter,
+                SearchField = searchField,
+                FormFilter = formFilter,
+                SelectedFields = selectedFields,
+                ShowLabels = showLabels,
+                UnitFilter = safeUnitFilter,
+                AllowedUnits = allowedUnits,
                 CompleteStatus = completeStatus,
                 PageIndex = pageIndex,
                 PageSize = pageSize
@@ -107,37 +134,57 @@ namespace WebApp.Controllers
             string maDuAn = null,
             int? apiId = null,
             string keyword = null,
+            string searchField = null,
+            string formFilter = null,
+            string selectedFields = null,
+            bool showLabels = true,
             string unitFilter = null,
-            string completeStatus = null)
+            string completeStatus = null,
+            string format = "xlsx")
         {
             string scoped;
-            var gate = CheckUnitScopeGate(maDuAn, out scoped, isPageAction: false);
+            List<string> allowedUnits;
+            var gate = CheckUnitScopeGate(maDuAn, out scoped, out allowedUnits, isPageAction: false);
             if (gate != null) return gate;
             if (string.IsNullOrWhiteSpace(scoped)) scoped = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
             if (scoped == "__NO_ACCESS__")
                 return StatusJson(403, false, "PROJECT_ACCESS_DENIED", "Bạn không có quyền truy cập dự án này.", null);
 
-            var page = _explorerService.QueryRecords(new GenericExplorerQuery
+            string safeUnitFilter = EnforceUnitFilterWithinScope(unitFilter, allowedUnits);
+            if (safeUnitFilter == "__OUT_OF_SCOPE__")
+                return StatusJson(403, false, "UNIT_SCOPE_EMPTY", "Đơn vị được chọn nằm ngoài phạm vi phân quyền của bạn.", null);
+
+            bool wantCsv = string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase);
+            int maxExport = wantCsv ? 50000 : DefaultExcelExportLimit;
+
+            // Single-query export (no 26-page loop!)
+            var exportPage = _explorerService.ExportRecords(new GenericExplorerQuery
             {
                 MaDuAn = scoped,
                 ApiId = apiId,
                 Keyword = keyword,
-                UnitFilter = unitFilter,
-                CompleteStatus = completeStatus,
-                PageIndex = 1,
-                PageSize = 200
-            });
+                SearchField = searchField,
+                FormFilter = formFilter,
+                SelectedFields = selectedFields,
+                ShowLabels = showLabels,
+                UnitFilter = safeUnitFilter,
+                AllowedUnits = allowedUnits,
+                CompleteStatus = completeStatus
+            }, maxExport);
 
-            // Re-fetch up to 5000 rows directly for export without pagination cap
-            var exportPage = page.TotalRows > 200
-                ? BuildFullExportRows(scoped, apiId, keyword, unitFilter, completeStatus)
-                : page;
+            if (wantCsv || exportPage.TotalRows > DefaultExcelExportLimit)
+            {
+                var csvBytes = BuildCsvBytes(exportPage);
+                string csvName = $"Explorer_{scoped}_{DateTime.Now:yyyyMMdd_HHmm}.csv";
+                return File(csvBytes, "text/csv; charset=utf-8", csvName);
+            }
 
             using (var wb = new XLWorkbook())
             {
                 var ws = wb.Worksheets.Add("DuLieu_REDCap");
                 int colIdx = 1;
                 ws.Cell(1, colIdx++).Value = "RecordId";
+                ws.Cell(1, colIdx++).Value = "EventName";
                 ws.Cell(1, colIdx++).Value = "RepeatInstrument";
                 ws.Cell(1, colIdx++).Value = "RepeatInstance";
                 ws.Cell(1, colIdx++).Value = "Đơn vị (" + (exportPage.UnitMappingMode ?? "None") + ")";
@@ -146,7 +193,8 @@ namespace WebApp.Controllers
 
                 foreach (var c in exportPage.Columns)
                 {
-                    ws.Cell(1, colIdx++).Value = !string.IsNullOrWhiteSpace(c.FieldLabel) ? c.FieldLabel : c.FieldName;
+                    ws.Cell(1, colIdx++).Value = GenericDataExplorerService.SanitizeFormulaCell(
+                        !string.IsNullOrWhiteSpace(c.FieldLabel) ? c.FieldLabel : c.FieldName);
                 }
 
                 var headerRange = ws.Range(1, 1, 1, colIdx - 1);
@@ -158,18 +206,19 @@ namespace WebApp.Controllers
                 foreach (var r in exportPage.Rows)
                 {
                     int cIdx = 1;
-                    ws.Cell(rowIdx, cIdx++).Value = r.RecordId ?? string.Empty;
-                    ws.Cell(rowIdx, cIdx++).Value = r.RepeatInstrument ?? string.Empty;
+                    ws.Cell(rowIdx, cIdx++).Value = GenericDataExplorerService.SanitizeFormulaCell(r.RecordId);
+                    ws.Cell(rowIdx, cIdx++).Value = GenericDataExplorerService.SanitizeFormulaCell(r.EventName);
+                    ws.Cell(rowIdx, cIdx++).Value = GenericDataExplorerService.SanitizeFormulaCell(r.RepeatInstrument);
                     ws.Cell(rowIdx, cIdx++).Value = r.RepeatInstance;
-                    ws.Cell(rowIdx, cIdx++).Value = r.ResolvedUnit ?? string.Empty;
-                    ws.Cell(rowIdx, cIdx++).Value = r.FormCompleteStatus ?? string.Empty;
+                    ws.Cell(rowIdx, cIdx++).Value = GenericDataExplorerService.SanitizeFormulaCell(r.ResolvedUnit);
+                    ws.Cell(rowIdx, cIdx++).Value = GenericDataExplorerService.SanitizeFormulaCell(r.FormCompleteStatus);
                     ws.Cell(rowIdx, cIdx++).Value = r.SyncedAt.HasValue ? r.SyncedAt.Value.ToString("dd/MM/yyyy HH:mm") : string.Empty;
 
                     foreach (var col in exportPage.Columns)
                     {
                         string val = string.Empty;
                         if (r.Values != null) r.Values.TryGetValue(col.FieldName, out val);
-                        ws.Cell(rowIdx, cIdx++).Value = val ?? string.Empty;
+                        ws.Cell(rowIdx, cIdx++).Value = GenericDataExplorerService.SanitizeFormulaCell(val);
                     }
                     rowIdx++;
                 }
@@ -209,40 +258,72 @@ namespace WebApp.Controllers
             return Json(new { success = true, data }, JsonRequestBehavior.AllowGet);
         }
 
-        private GenericExplorerPageResult BuildFullExportRows(string maDuAn, int? apiId, string keyword, string unitFilter, string completeStatus)
+        private static byte[] BuildCsvBytes(GenericExplorerPageResult exportPage)
         {
-            var merged = _explorerService.QueryRecords(new GenericExplorerQuery
+            var sb = new StringBuilder();
+            var headers = new List<string>
             {
-                MaDuAn = maDuAn,
-                ApiId = apiId,
-                Keyword = keyword,
-                UnitFilter = unitFilter,
-                CompleteStatus = completeStatus,
-                PageIndex = 1,
-                PageSize = 200
-            });
-            int totalPages = (int)Math.Ceiling(merged.TotalRows / 200.0);
-            if (totalPages > 25) totalPages = 25;
-            for (int p = 2; p <= totalPages; p++)
+                "RecordId", "EventName", "RepeatInstrument", "RepeatInstance",
+                "Đơn vị (" + (exportPage.UnitMappingMode ?? "None") + ")",
+                "Trạng thái", "SyncedAt"
+            };
+            foreach (var c in exportPage.Columns)
             {
-                var next = _explorerService.QueryRecords(new GenericExplorerQuery
-                {
-                    MaDuAn = maDuAn,
-                    ApiId = apiId,
-                    Keyword = keyword,
-                    UnitFilter = unitFilter,
-                    CompleteStatus = completeStatus,
-                    PageIndex = p,
-                    PageSize = 200
-                });
-                merged.Rows.AddRange(next.Rows);
+                headers.Add(!string.IsNullOrWhiteSpace(c.FieldLabel) ? c.FieldLabel : c.FieldName);
             }
-            return merged;
+            sb.AppendLine(string.Join(",", headers.Select(EscapeCsvCell)));
+
+            foreach (var r in exportPage.Rows)
+            {
+                var cells = new List<string>
+                {
+                    r.RecordId,
+                    r.EventName,
+                    r.RepeatInstrument,
+                    r.RepeatInstance.ToString(),
+                    r.ResolvedUnit,
+                    r.FormCompleteStatus,
+                    r.SyncedAt.HasValue ? r.SyncedAt.Value.ToString("dd/MM/yyyy HH:mm") : string.Empty
+                };
+                foreach (var col in exportPage.Columns)
+                {
+                    string val = string.Empty;
+                    if (r.Values != null) r.Values.TryGetValue(col.FieldName, out val);
+                    cells.Add(val);
+                }
+                sb.AppendLine(string.Join(",", cells.Select(EscapeCsvCell)));
+            }
+
+            var preamble = Encoding.UTF8.GetPreamble();
+            var body = Encoding.UTF8.GetBytes(sb.ToString());
+            var combined = new byte[preamble.Length + body.Length];
+            Buffer.BlockCopy(preamble, 0, combined, 0, preamble.Length);
+            Buffer.BlockCopy(body, 0, combined, preamble.Length, body.Length);
+            return combined;
         }
 
-        private ActionResult CheckUnitScopeGate(string maDuAn, out string resolvedMaDuAn, bool isPageAction)
+        private static string EscapeCsvCell(string value)
+        {
+            string safe = GenericDataExplorerService.SanitizeFormulaCell(value ?? string.Empty);
+            if (safe.IndexOfAny(new[] { ',', '"', '\n', '\r' }) >= 0)
+                return "\"" + safe.Replace("\"", "\"\"") + "\"";
+            return safe;
+        }
+
+        private static string EnforceUnitFilterWithinScope(string unitFilter, List<string> allowedUnits)
+        {
+            if (string.IsNullOrWhiteSpace(unitFilter)) return null;
+            string uf = unitFilter.Trim();
+            if (allowedUnits == null) return uf;
+            if (allowedUnits.Any(u => string.Equals(u, uf, StringComparison.OrdinalIgnoreCase)))
+                return uf;
+            return "__OUT_OF_SCOPE__";
+        }
+
+        private ActionResult CheckUnitScopeGate(string maDuAn, out string resolvedMaDuAn, out List<string> allowedUnits, bool isPageAction)
         {
             resolvedMaDuAn = maDuAn;
+            allowedUnits = null;
             if (System.Web.HttpContext.Current == null && (ControllerContext == null || ControllerContext.HttpContext == null || ControllerContext.HttpContext.Session == null))
                 return null;
 
@@ -270,6 +351,29 @@ namespace WebApp.Controllers
                     ? (ActionResult)Redirect("/ErrorPage/Forbidden?errorCode=PROJECT_ACCESS_DENIED")
                     : StatusJson(403, false, "PROJECT_ACCESS_DENIED", "Bạn không có quyền truy cập dự án này.", null);
 
+            // v2.1 unit-level scope via IProjectUnitScopeService when wired
+            if (_unitScopeService != null)
+            {
+                var scope = _unitScopeService.GetAllowedUnits(user, access.MaDuAn ?? candidate);
+                if (scope == null || scope.IsDenied)
+                {
+                    string code = scope?.DenyReason ?? "UNIT_SCOPE_EMPTY";
+                    string msg = code == "UNIT_SCOPE_EMPTY"
+                        ? "Tài khoản chưa có đơn vị nào được ánh xạ trong phạm vi tỉnh/đơn vị được cấp."
+                        : "Bạn không có quyền truy cập dữ liệu đơn vị của dự án này.";
+                    return isPageAction
+                        ? (ActionResult)Redirect("/ErrorPage/Forbidden?errorCode=" + code)
+                        : StatusJson(403, false, code, msg, null);
+                }
+
+                if (!scope.IsUnrestricted)
+                    allowedUnits = scope.AllowedUnits ?? new List<string>();
+
+                resolvedMaDuAn = access.MaDuAn;
+                return null;
+            }
+
+            // Legacy v2.0.1 fail-closed fallback (when unitScopeService is not injected)
             if (!string.Equals(access.EffectiveCityScopeMode, CityScopeMode.All, StringComparison.OrdinalIgnoreCase))
                 return isPageAction
                     ? (ActionResult)Redirect("/ErrorPage/Forbidden?errorCode=UNIT_SCOPE_ALL_REQUIRED")

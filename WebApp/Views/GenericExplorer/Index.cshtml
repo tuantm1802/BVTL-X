@@ -21,20 +21,34 @@
                 <span class="badge ms-1" :class="freshnessClass()" x-text="freshnessLabel()"></span>
             </small>
         </div>
-        <button type="button" class="btn btn-success btn-sm" @@click="exportExcel()">
-            <i class="fas fa-file-excel me-1"></i>Xuất Excel (.xlsx)
-        </button>
+        <div class="d-flex gap-1">
+            <button type="button" class="btn btn-success btn-sm" @@click="exportData('xlsx')">
+                <i class="fas fa-file-excel me-1"></i>Xuất Excel (.xlsx)
+            </button>
+            <button type="button" class="btn btn-outline-success btn-sm" @@click="exportData('csv')">
+                <i class="fas fa-file-csv me-1"></i>CSV
+            </button>
+        </div>
     </div>
 
     <div class="card shadow-sm mb-3">
         <div class="card-body py-2">
             <div class="row g-2 align-items-end">
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <label class="form-label small mb-1 fw-semibold">API REDCap</label>
                     <select class="form-select form-select-sm" x-model="filters.apiId" @@change="pageIndex = 1; loadData()">
                         <option value="">Tất cả API</option>
                         <template x-for="a in meta.AvailableApis" :key="a.Api_Id">
                             <option :value="a.Api_Id" x-text="a.Api_Code + ' — ' + (a.NameSyncdata || '')"></option>
+                        </template>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1 fw-semibold">Form</label>
+                    <select class="form-select form-select-sm" x-model="filters.formFilter" @@change="pageIndex = 1; loadData()">
+                        <option value="">Tất cả Form</option>
+                        <template x-for="f in meta.AvailableForms" :key="f">
+                            <option :value="f" x-text="f"></option>
                         </template>
                     </select>
                 </div>
@@ -56,17 +70,48 @@
                         <option value="0">0 - Incomplete</option>
                     </select>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label small mb-1 fw-semibold">Từ khóa</label>
-                    <input type="text" class="form-control form-control-sm" x-model="filters.keyword" @@keyup.enter="pageIndex = 1; loadData()" placeholder="RecordId, DAG, nội dung JSON..." />
+                <div class="col-md-2">
+                    <label class="form-label small mb-1 fw-semibold">Tìm theo trường</label>
+                    <select class="form-select form-select-sm" x-model="filters.searchField">
+                        <option value="">Tất cả (RecordId/DAG/Giá trị)</option>
+                        <template x-for="c in allColumns" :key="c.FieldName">
+                            <option :value="c.FieldName" x-text="c.FieldLabel + ' (' + c.FieldName + ')'"></option>
+                        </template>
+                    </select>
                 </div>
-                <div class="col-md-2 d-flex gap-1">
-                    <button type="button" class="btn btn-primary btn-sm flex-grow-1" @@click="pageIndex = 1; loadData()">
-                        <i class="fas fa-search me-1"></i>Lọc
-                    </button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" @@click="resetFilters()">
-                        <i class="fas fa-undo"></i>
-                    </button>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1 fw-semibold">Từ khóa</label>
+                    <input type="text" class="form-control form-control-sm" x-model="filters.keyword" @@keyup.enter="pageIndex = 1; loadData()" placeholder="Nhập từ khóa..." />
+                </div>
+                <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1">
+                    <div class="d-flex align-items-center gap-3 small">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" id="gxShowLabels" x-model="filters.showLabels" @@change="loadData()" />
+                            <label class="form-check-label" for="gxShowLabels">Hiển thị nhãn lựa chọn (tắt = mã thô)</label>
+                        </div>
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-0" @@click="showColPicker = !showColPicker">
+                            <i class="fas fa-columns me-1"></i>Chọn cột
+                        </button>
+                    </div>
+                    <div class="d-flex gap-1">
+                        <button type="button" class="btn btn-primary btn-sm" @@click="pageIndex = 1; loadData()">
+                            <i class="fas fa-search me-1"></i>Lọc
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" @@click="resetFilters()">
+                            <i class="fas fa-undo me-1"></i>Đặt lại
+                        </button>
+                    </div>
+                </div>
+                <div class="col-12 border-top pt-2 mt-1" x-show="showColPicker">
+                    <div class="small text-muted mb-1">Ghi nhớ lựa chọn cột trên trình duyệt (localStorage):</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <template x-for="c in allColumns" :key="'pk-' + c.FieldName">
+                            <label class="form-check form-check-inline small mb-0">
+                                <input class="form-check-input" type="checkbox" :value="c.FieldName" x-model="selectedFields" @@change="saveSelectedFields()" />
+                                <span class="form-check-label" x-text="c.FieldLabel"></span>
+                            </label>
+                        </template>
+                    </div>
                 </div>
             </div>
         </div>
@@ -74,7 +119,10 @@
 
     <div class="card shadow-sm">
         <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center small">
-            <span>Tổng số bản ghi: <strong x-text="totalRows"></strong></span>
+            <span>
+                Tổng số bản ghi: <strong x-text="totalRows"></strong>
+                <span class="badge bg-warning text-dark ms-2" x-show="exportCsvRecommended">Trên 5.000 dòng — khuyến nghị xuất CSV</span>
+            </span>
             <select class="form-select form-select-sm" style="width: 110px;" x-model.number="pageSize" @@change="pageIndex = 1; loadData()">
                 <option value="25">25 / trang</option>
                 <option value="50">50 / trang</option>
@@ -86,6 +134,7 @@
                 <thead class="table-light">
                     <tr>
                         <th>RecordId</th>
+                        <th>Event</th>
                         <th>Đơn vị</th>
                         <th>Form</th>
                         <th>Trạng thái</th>
@@ -98,11 +147,12 @@
                 </thead>
                 <tbody>
                     <template x-if="loading">
-                        <tr><td :colspan="6 + columns.length" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin me-1"></i>Đang tải dữ liệu...</td></tr>
+                        <tr><td :colspan="7 + columns.length" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin me-1"></i>Đang tải dữ liệu...</td></tr>
                     </template>
                     <template x-for="r in rows" :key="r.Id">
                         <tr>
                             <td class="fw-semibold" x-text="r.RecordId"></td>
+                            <td class="text-muted" x-text="r.EventName || '—'"></td>
                             <td><span class="badge bg-light text-dark border" x-text="r.ResolvedUnit"></span></td>
                             <td x-text="r.RepeatInstrument ? (r.RepeatInstrument + ' #' + r.RepeatInstance) : 'Main'"></td>
                             <td x-text="r.FormCompleteStatus || '—'"></td>
@@ -114,7 +164,7 @@
                         </tr>
                     </template>
                     <tr x-show="!loading && rows.length === 0">
-                        <td :colspan="6 + columns.length" class="text-center py-4 text-muted">Không có dữ liệu phù hợp (hoặc dự án chưa đồng bộ vào REDCAP_RAW_RECORD).</td>
+                        <td :colspan="7 + columns.length" class="text-center py-4 text-muted">Không có dữ liệu phù hợp (hoặc dự án chưa đồng bộ vào REDCAP_RAW_RECORD).</td>
                     </tr>
                 </tbody>
             </table>
@@ -149,10 +199,14 @@
 function genericDataExplorer() {
     return {
         loading: false,
-        meta: { MaDuAn: '', ProjectType: '', UnitMappingMode: 'None', AvailableApis: [], AvailableUnits: [] },
+        meta: { MaDuAn: '', ProjectType: '', UnitMappingMode: 'None', AvailableApis: [], AvailableUnits: [], AvailableForms: [] },
         freshness: { FreshnessLevel: 'Never', HoursSinceSync: null },
-        filters: { apiId: '', unitFilter: '', completeStatus: '', keyword: '' },
+        filters: { apiId: '', formFilter: '', unitFilter: '', completeStatus: '', searchField: '', keyword: '', showLabels: true },
+        allColumns: [],
         columns: [],
+        selectedFields: [],
+        showColPicker: false,
+        exportCsvRecommended: false,
         rows: [],
         totalRows: 0,
         pageIndex: 1,
@@ -162,6 +216,25 @@ function genericDataExplorer() {
         init() {
             this.loadData();
             this.loadFreshness();
+        },
+        colStorageKey() { return 'DAS_GX_COLS_' + (this.meta.MaDuAn || 'DEFAULT'); },
+        loadSelectedFieldsFromStorage() {
+            try {
+                const raw = localStorage.getItem(this.colStorageKey());
+                if (raw) this.selectedFields = JSON.parse(raw) || [];
+            } catch {}
+        },
+        saveSelectedFields() {
+            try { localStorage.setItem(this.colStorageKey(), JSON.stringify(this.selectedFields || [])); } catch {}
+            this.applyColumnSelection();
+        },
+        applyColumnSelection() {
+            if (this.selectedFields && this.selectedFields.length > 0) {
+                const set = new Set(this.selectedFields);
+                this.columns = this.allColumns.filter(c => set.has(c.FieldName));
+            } else {
+                this.columns = this.allColumns;
+            }
         },
         totalPages() { return Math.max(1, Math.ceil(this.totalRows / this.pageSize)); },
         fmtDateTime(v) {
@@ -183,7 +256,7 @@ function genericDataExplorer() {
             return 'Chưa đồng bộ';
         },
         resetFilters() {
-            this.filters = { apiId: '', unitFilter: '', completeStatus: '', keyword: '' };
+            this.filters = { apiId: '', formFilter: '', unitFilter: '', completeStatus: '', searchField: '', keyword: '', showLabels: true };
             this.pageIndex = 1;
             this.loadData();
         },
@@ -202,36 +275,52 @@ function genericDataExplorer() {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         apiId: this.filters.apiId ? Number(this.filters.apiId) : null,
+                        formFilter: this.filters.formFilter || null,
                         unitFilter: this.filters.unitFilter || null,
                         completeStatus: this.filters.completeStatus || null,
+                        searchField: this.filters.searchField || null,
                         keyword: this.filters.keyword || null,
+                        showLabels: !!this.filters.showLabels,
+                        selectedFields: (this.selectedFields && this.selectedFields.length > 0) ? this.selectedFields.join(',') : null,
                         pageIndex: this.pageIndex,
                         pageSize: this.pageSize
                     })
                 });
                 const j = await r.json();
                 if (j.success && j.data) {
+                    const prevProject = this.meta.MaDuAn;
                     this.meta = {
                         MaDuAn: j.data.MaDuAn,
                         ProjectType: j.data.ProjectType,
                         UnitMappingMode: j.data.UnitMappingMode,
                         AvailableApis: j.data.AvailableApis || [],
-                        AvailableUnits: j.data.AvailableUnits || []
+                        AvailableUnits: j.data.AvailableUnits || [],
+                        AvailableForms: j.data.AvailableForms || []
                     };
-                    this.columns = j.data.Columns || [];
+                    if (this.meta.MaDuAn && this.meta.MaDuAn !== prevProject) {
+                        this.loadSelectedFieldsFromStorage();
+                    }
+                    this.allColumns = j.data.Columns || [];
+                    this.applyColumnSelection();
                     this.rows = j.data.Rows || [];
                     this.totalRows = j.data.TotalRows || 0;
+                    this.exportCsvRecommended = !!j.data.ExportCsvRecommended;
                 }
             } finally {
                 this.loading = false;
             }
         },
-        exportExcel() {
+        exportData(fmt) {
             const p = new URLSearchParams();
+            p.append('format', fmt || 'xlsx');
             if (this.filters.apiId) p.append('apiId', this.filters.apiId);
+            if (this.filters.formFilter) p.append('formFilter', this.filters.formFilter);
             if (this.filters.unitFilter) p.append('unitFilter', this.filters.unitFilter);
             if (this.filters.completeStatus) p.append('completeStatus', this.filters.completeStatus);
+            if (this.filters.searchField) p.append('searchField', this.filters.searchField);
             if (this.filters.keyword) p.append('keyword', this.filters.keyword);
+            p.append('showLabels', this.filters.showLabels ? 'true' : 'false');
+            if (this.selectedFields && this.selectedFields.length > 0) p.append('selectedFields', this.selectedFields.join(','));
             window.location.href = '/GenericExplorer/ExportExcel?' + p.toString();
         },
         inspectRow(r) {

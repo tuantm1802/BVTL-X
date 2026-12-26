@@ -78,6 +78,8 @@ namespace WebApp.App_Start
             builder.RegisterType<Data.MultiProject.ProjectLifecycleWatchdogService>().As<Data.InterfaceDA.MultiProject.IProjectLifecycleWatchdogService>().InstancePerRequest();
             // DAS-11: Multi-project scoping
             builder.RegisterType<Data.MultiProject.ProjectUnitResolver>().As<Data.InterfaceDA.MultiProject.IProjectUnitResolver>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.ProjectUnitRepository>().As<Data.InterfaceDA.MultiProject.IProjectUnitRepository>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.ProjectUnitScopeService>().As<Data.InterfaceDA.MultiProject.IProjectUnitScopeService>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.MenuProjectFilterService>().As<Data.InterfaceDA.MultiProject.IMenuProjectFilterService>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.GenericDataExplorerRepository>().As<Data.InterfaceDA.MultiProject.IGenericDataExplorerRepository>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.GenericDataExplorerService>().As<Data.InterfaceDA.MultiProject.IGenericDataExplorerService>().InstancePerRequest();
