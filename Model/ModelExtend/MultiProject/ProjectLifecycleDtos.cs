@@ -19,6 +19,7 @@ namespace Model.ModelExtend.MultiProject
         public bool MaskPiiAfterExpiry { get; set; } = false;
         public string UnitMappingMode { get; set; }
         public string UnitMappingField { get; set; }
+        public byte? PeriodStartDay { get; set; }
         public string ThemeColor { get; set; }
         public string LogoUrl { get; set; }
         public long? OwnerUserId { get; set; }

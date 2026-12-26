@@ -83,6 +83,9 @@
         <button type="button" class="btn btn-sm btn-outline-primary mp-tab-btn" :class="{ active: activeTab === 'archive' }" @@click="switchTab('archive')">
             <i class="fas fa-archive me-1"></i>Snapshot, Bàn giao &amp; Audit
         </button>
+        <button type="button" class="btn btn-sm btn-outline-primary mp-tab-btn" :class="{ active: activeTab === 'indicators' }" @@click="switchTab('indicators')">
+            <i class="fas fa-chart-line me-1"></i>Chỉ số (KPI Builder)
+        </button>
     </div>
 
     <!-- TAB 1: PORTFOLIO & LIFECYCLE -->
@@ -741,6 +744,188 @@
         </div>
     </div>
 
+    <!-- TAB 6: 3-STEP KPI BUILDER (DAS-21) -->
+    <div x-show="activeTab === 'indicators'">
+        <div class="row g-3">
+            <div class="col-lg-5">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center gap-2">
+                        <span class="fw-bold"><i class="fas fa-list-ol me-1 text-primary"></i>Danh sách chỉ số</span>
+                        <div class="d-flex gap-1">
+                            <select class="form-select form-select-sm" style="width:140px;" x-model="indProject" @@change="loadIndicators(); loadIndicatorDict()">
+                                <option value="">-- Chọn dự án --</option>
+                                <template x-for="item in (portfolio.Items || [])" :key="'ip-' + item.Project.MaDuAn">
+                                    <option :value="item.Project.MaDuAn" x-text="item.Project.MaDuAn"></option>
+                                </template>
+                            </select>
+                            <button type="button" class="btn btn-primary btn-sm" @@click="newIndicator()">+ Mới</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0 small">
+                            <thead class="table-light"><tr><th>Mã</th><th>Tên</th><th>Loại</th><th>Ver</th><th></th></tr></thead>
+                            <tbody>
+                                <template x-for="ind in indicators" :key="ind.IndicatorCode">
+                                    <tr :class="!ind.IsActive ? 'text-muted' : ''">
+                                        <td class="fw-semibold" x-text="ind.IndicatorCode"></td>
+                                        <td x-text="ind.IndicatorName"></td>
+                                        <td><span class="badge bg-light text-dark border" x-text="ind.AggType"></span></td>
+                                        <td x-text="'v' + ind.DefVersion"></td>
+                                        <td class="text-end text-nowrap">
+                                            <button type="button" class="btn btn-outline-primary btn-sm py-0" @@click="editIndicator(ind)"><i class="fas fa-edit"></i></button>
+                                            <button type="button" class="btn btn-outline-danger btn-sm py-0" x-show="ind.IsActive" @@click="deleteIndicator(ind.IndicatorCode)"><i class="fas fa-trash"></i></button>
+                                        </td>
+                                    </tr>
+                                </template>
+                                <tr x-show="indicators.length === 0"><td colspan="5" class="text-center text-muted py-3">Chọn dự án để xem hoặc tạo chỉ số mới.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+                        <span class="fw-bold"><i class="fas fa-magic me-1 text-primary"></i>Dựng chỉ số 3 bước</span>
+                        <div class="d-flex gap-1 small">
+                            <span class="badge" :class="indStep === 1 ? 'bg-primary' : 'bg-light text-dark border'" style="cursor:pointer" @@click="indStep = 1">1. Nguồn &amp; Kiểu</span>
+                            <span class="badge" :class="indStep === 2 ? 'bg-primary' : 'bg-light text-dark border'" style="cursor:pointer" @@click="indStep = 2">2. Bộ lọc AST</span>
+                            <span class="badge" :class="indStep === 3 ? 'bg-primary' : 'bg-light text-dark border'" style="cursor:pointer" @@click="indStep = 3">3. Xem thử &amp; Lưu</span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <!-- Step 1 -->
+                        <div x-show="indStep === 1" class="row g-2">
+                            <div class="col-md-4"><label class="form-label small fw-semibold">Mã chỉ số *</label><input type="text" class="form-control form-control-sm" x-model="indForm.IndicatorCode" placeholder="VD: KH_NU_TUVAN" /></div>
+                            <div class="col-md-8"><label class="form-label small fw-semibold">Tên chỉ số *</label><input type="text" class="form-control form-control-sm" x-model="indForm.IndicatorName" placeholder="VD: Số KH nữ đã tư vấn" /></div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Kiểu tổng hợp</label>
+                                <select class="form-select form-select-sm" x-model="indForm.AggType">
+                                    <option value="COUNT">COUNT</option>
+                                    <option value="COUNT_DISTINCT">COUNT_DISTINCT</option>
+                                    <option value="SUM">SUM</option>
+                                    <option value="AVG">AVG</option>
+                                    <option value="MIN">MIN</option>
+                                    <option value="MAX">MAX</option>
+                                    <option value="RATIO">RATIO (Tỷ lệ)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Đơn vị đếm</label>
+                                <select class="form-select form-select-sm" x-model="indForm.CountUnit">
+                                    <option value="RECORD">RECORD (theo mã hồ sơ)</option>
+                                    <option value="ROW">ROW (theo dòng/lượt)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">API nguồn (tùy chọn)</label>
+                                <input type="number" class="form-control form-control-sm" x-model="indForm.Api_Id" placeholder="Để trống = tất cả" @@change="loadIndicatorDict()" />
+                            </div>
+                            <div class="col-md-6" x-show="indForm.AggType !== 'RATIO'">
+                                <label class="form-label small fw-semibold">Trường ngày (lọc theo PeriodStartDay)</label>
+                                <select class="form-select form-select-sm" x-model="indForm.DateField">
+                                    <option value="">-- Không lọc ngày --</option>
+                                    <template x-for="f in indDict" :key="'df-' + f.FieldName"><option :value="f.FieldName" x-text="f.FieldLabel + ' (' + f.FieldName + ')'"></option></template>
+                                </select>
+                            </div>
+                            <div class="col-md-6" x-show="['SUM','AVG','MIN','MAX'].includes(indForm.AggType)">
+                                <label class="form-label small fw-semibold">Trường giá trị số (ValueField) *</label>
+                                <select class="form-select form-select-sm" x-model="indForm.ValueField">
+                                    <option value="">-- Chọn trường --</option>
+                                    <template x-for="f in indDict" :key="'vf-' + f.FieldName"><option :value="f.FieldName" x-text="f.FieldLabel + ' (' + f.FieldName + ')'"></option></template>
+                                </select>
+                            </div>
+                            <div class="col-md-6" x-show="indForm.AggType === 'RATIO'"><label class="form-label small fw-semibold">Mã tử số (NumeratorCode) *</label><input type="text" class="form-control form-control-sm" x-model="indForm.NumeratorCode" /></div>
+                            <div class="col-md-6" x-show="indForm.AggType === 'RATIO'"><label class="form-label small fw-semibold">Mã mẫu số (DenominatorCode) *</label><input type="text" class="form-control form-control-sm" x-model="indForm.DenominatorCode" /></div>
+                        </div>
+
+                        <!-- Step 2 -->
+                        <div x-show="indStep === 2">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div class="d-flex align-items-center gap-2 small">
+                                    <span class="fw-semibold">Phạm vi:</span>
+                                    <select class="form-select form-select-sm" style="width:130px;" x-model="indFilter.scope"><option value="record">record</option><option value="row">row</option></select>
+                                    <span class="fw-semibold ms-2">Ghép:</span>
+                                    <select class="form-select form-select-sm" style="width:110px;" x-model="indFilter.combinator"><option value="all">ALL (VÀ)</option><option value="any">ANY (HOẶC)</option></select>
+                                </div>
+                                <button type="button" class="btn btn-outline-primary btn-sm" @@click="addIndRule()">+ Thêm điều kiện</button>
+                            </div>
+                            <template x-for="(rule, idx) in indFilter.rules" :key="idx">
+                                <div class="row g-1 mb-2 align-items-center">
+                                    <div class="col-md-5">
+                                        <select class="form-select form-select-sm" x-model="rule.field">
+                                            <option value="">-- Chọn trường --</option>
+                                            <template x-for="f in indDict" :key="'rf-' + f.FieldName"><option :value="f.FieldName" x-text="f.FieldLabel + ' (' + f.FieldName + ')'"></option></template>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <select class="form-select form-select-sm" x-model="rule.op">
+                                            <option value="eq">eq (=)</option>
+                                            <option value="ne">ne (≠)</option>
+                                            <option value="in">in</option>
+                                            <option value="gt">gt (&gt;)</option>
+                                            <option value="gte">gte (≥)</option>
+                                            <option value="lt">lt (&lt;)</option>
+                                            <option value="lte">lte (≤)</option>
+                                            <option value="between">between</option>
+                                            <option value="contains">contains</option>
+                                            <option value="checked">checked</option>
+                                            <option value="empty">empty</option>
+                                            <option value="notempty">notempty</option>
+                                            <option value="complete">form complete</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <input type="text" class="form-control form-control-sm" x-model="rule.value" :disabled="['empty','notempty'].includes(rule.op)" placeholder="Giá trị..." />
+                                    </div>
+                                    <div class="col-md-1 text-end">
+                                        <button type="button" class="btn btn-outline-danger btn-sm py-0" @@click="indFilter.rules.splice(idx, 1)">&times;</button>
+                                    </div>
+                                </div>
+                            </template>
+                            <div class="text-muted small" x-show="indFilter.rules.length === 0">Chưa có điều kiện lọc (tính trên toàn bộ bản ghi trong kỳ).</div>
+                        </div>
+
+                        <!-- Step 3 -->
+                        <div x-show="indStep === 3">
+                            <div class="row g-2 align-items-end mb-2">
+                                <div class="col-md-4"><label class="form-label small fw-semibold">Kiểu kỳ</label><select class="form-select form-select-sm" x-model="indPreviewQuery.PeriodType"><option value="MONTH">Tháng (theo PeriodStartDay)</option><option value="QUARTER">Quý</option><option value="YEAR">Năm</option></select></div>
+                                <div class="col-md-4"><label class="form-label small fw-semibold">Mã kỳ (VD: 2026-12)</label><input type="text" class="form-control form-control-sm" x-model="indPreviewQuery.PeriodKey" placeholder="Để trống = kỳ hiện tại" /></div>
+                                <div class="col-md-4"><button type="button" class="btn btn-outline-success btn-sm w-100" @@click="previewIndicator()" :disabled="busy"><i class="fas fa-play me-1"></i>Xem thử (50 bản ghi)</button></div>
+                            </div>
+                            <template x-if="indPreviewResult">
+                                <div>
+                                    <div class="alert alert-info py-2 small mb-2">
+                                        <strong x-text="indPreviewResult.PeriodLabel"></strong> — Kết quả tổng:
+                                        <strong class="fs-6 ms-1" x-text="indPreviewResult.TotalValue"></strong>
+                                    </div>
+                                    <div class="table-responsive" style="max-height:240px; overflow:auto;">
+                                        <table class="table table-sm table-bordered mb-0 small">
+                                            <thead class="table-light"><tr><th>RecordId</th><th>Event</th><th>Đơn vị</th><th>Ngày</th><th>Giá trị</th></tr></thead>
+                                            <tbody>
+                                                <template x-for="pr in (indPreviewResult.PreviewRecords || [])" :key="pr.RawRecordId">
+                                                    <tr><td x-text="pr.RecordId"></td><td x-text="pr.EventName || '—'"></td><td x-text="pr.UnitCode || '—'"></td><td x-text="pr.DateValue || '—'"></td><td x-text="pr.MetricValue || '—'"></td></tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="d-flex justify-content-between mt-3 pt-2 border-top">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="indStep <= 1" @@click="indStep--">&laquo; Trước</button>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-outline-primary btn-sm" x-show="indStep < 3" @@click="indStep++">Tiếp &raquo;</button>
+                                <button type="button" class="btn btn-primary btn-sm" @@click="saveIndicator()" :disabled="busy"><i class="fas fa-save me-1"></i>Lưu chỉ số</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL: EXTEND PROJECT -->
     <div class="modal fade" id="mpExtendModal" tabindex="-1">
         <div class="modal-dialog">
@@ -1070,12 +1255,20 @@ function multiProjectAdmin() {
         statusForm: { MaDuAn: '', TargetStatus: 'Suspended', Reason: '' },
         flagsForm: { MaDuAn: '', Flags: [] },
         unitsForm: { MaDuAn: '', Items: [], newUnit: { UnitCode: '', UnitName: '', CityCode: '', IsActive: true } },
+        indProject: '',
+        indicators: [],
+        indDict: [],
+        indStep: 1,
+        indForm: { IndicatorCode: '', IndicatorName: '', AggType: 'COUNT', CountUnit: 'RECORD', Api_Id: '', DateField: '', ValueField: '', NumeratorCode: '', DenominatorCode: '', IsActive: true },
+        indFilter: { scope: 'record', combinator: 'all', rules: [] },
+        indPreviewQuery: { PeriodType: 'MONTH', PeriodKey: '' },
+        indPreviewResult: null,
         apiForm: { Api_Id: 0, MaDuAn: '', Api_Code: '', NameSyncdata: '', HrefApi: '', ReportId: '', PlainTokenApi: '', FormNames: '', FilterLogic: '', ExportDataAccessGroups: false, TimeoutSeconds: 60, IsActive: true },
         assignForm: { NguoiDungId: 0, MaDuAn: '', RoleId: '', CityScopeMode: 'Inherit', CustomCityCodes: '', ValidFrom: '', ValidTo: '', IsDefault: false, IsActive: true },
 
         init() {
             const hash = (window.location.hash || '').replace('#', '');
-            if (['portfolio', 'wizard', 'api', 'matrix', 'archive'].includes(hash)) this.activeTab = hash;
+            if (['portfolio', 'wizard', 'api', 'matrix', 'archive', 'indicators'].includes(hash)) this.activeTab = hash;
             this.loadPortfolio();
             this.loadSchedulerFlag();
             if (this.activeTab === 'api') { this.loadApis(); this.loadSyncLogs(); }
@@ -1089,6 +1282,7 @@ function multiProjectAdmin() {
             if (tab === 'api') { this.loadApis(); this.loadSyncLogs(); }
             if (tab === 'matrix') this.loadMatrix();
             if (tab === 'archive') { this.loadSnapshots(); this.loadAuditLogs(1); }
+            if (tab === 'indicators' && this.indProject) { this.loadIndicators(); this.loadIndicatorDict(); }
         },
         notify(msg, isError) { this.notice = { type: isError ? 'error' : 'ok', text: msg }; },
         fmtDate(v) { return v ? String(v).substring(0, 10) : '—'; },
@@ -1479,6 +1673,90 @@ function multiProjectAdmin() {
                 const j = await r.json();
                 this.notify(j.message || 'Đã dựng lại kho giá trị.', !j.success);
             } finally { this.busy = false; }
+        },
+        newIndicator() {
+            this.indStep = 1;
+            this.indPreviewResult = null;
+            this.indForm = { IndicatorCode: '', IndicatorName: '', AggType: 'COUNT', CountUnit: 'RECORD', Api_Id: '', DateField: '', ValueField: '', NumeratorCode: '', DenominatorCode: '', IsActive: true };
+            this.indFilter = { scope: 'record', combinator: 'all', rules: [] };
+        },
+        editIndicator(ind) {
+            this.indStep = 1;
+            this.indPreviewResult = null;
+            this.indForm = {
+                IndicatorCode: ind.IndicatorCode, IndicatorName: ind.IndicatorName, AggType: ind.AggType || 'COUNT',
+                CountUnit: ind.CountUnit || 'RECORD', Api_Id: ind.Api_Id || '', DateField: ind.DateField || '',
+                ValueField: ind.ValueField || '', NumeratorCode: ind.NumeratorCode || '', DenominatorCode: ind.DenominatorCode || '',
+                IsActive: ind.IsActive !== false
+            };
+            this.indFilter = { scope: 'record', combinator: 'all', rules: [] };
+            if (ind.FilterJson) {
+                try {
+                    const obj = JSON.parse(ind.FilterJson);
+                    this.indFilter.scope = obj.scope || 'record';
+                    const arr = obj.all || obj.any || [];
+                    this.indFilter.combinator = obj.any ? 'any' : 'all';
+                    this.indFilter.rules = arr.map(x => ({ field: x.field || x.form || '', op: x.op || 'eq', value: Array.isArray(x.value) ? x.value.join(',') : (x.value || '') }));
+                } catch {}
+            }
+        },
+        addIndRule() { this.indFilter.rules.push({ field: '', op: 'eq', value: '' }); },
+        buildIndFilterJson() {
+            const valid = (this.indFilter.rules || []).filter(r => r.field && r.op);
+            if (valid.length === 0) return null;
+            const nodes = valid.map(r => {
+                if (r.op === 'complete') return { form: r.field, op: 'complete' };
+                const v = (r.op === 'in' || r.op === 'between') ? String(r.value || '').split(',').map(s => s.trim()).filter(Boolean) : r.value;
+                return { field: r.field, op: r.op, value: v };
+            });
+            const obj = { scope: this.indFilter.scope || 'record' };
+            obj[this.indFilter.combinator || 'all'] = nodes;
+            return JSON.stringify(obj);
+        },
+        async loadIndicators() {
+            if (!this.indProject) { this.indicators = []; return; }
+            const r = await fetch('/Indicator/List?maDuAn=' + encodeURIComponent(this.indProject));
+            const j = await r.json();
+            if (j.success) this.indicators = j.data || [];
+        },
+        async loadIndicatorDict() {
+            if (!this.indProject) { this.indDict = []; return; }
+            const qs = 'maDuAn=' + encodeURIComponent(this.indProject) + (this.indForm.Api_Id ? '&apiId=' + encodeURIComponent(this.indForm.Api_Id) : '');
+            const r = await fetch('/Indicator/GetDictionaryFields?' + qs);
+            const j = await r.json();
+            if (j.success) this.indDict = j.data || [];
+        },
+        async previewIndicator() {
+            if (!this.indProject) { this.notify('Chọn dự án trước.', true); return; }
+            this.busy = true;
+            try {
+                const payload = {
+                    Draft: Object.assign({}, this.indForm, { MaDuAn: this.indProject, Api_Id: this.indForm.Api_Id ? Number(this.indForm.Api_Id) : null, FilterJson: this.buildIndFilterJson() }),
+                    Query: Object.assign({}, this.indPreviewQuery, { MaDuAn: this.indProject })
+                };
+                const r = await fetch('/Indicator/Preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                const j = await r.json();
+                if (j.success) this.indPreviewResult = j.data;
+                else this.notify(j.message || 'Lỗi xem thử chỉ số.', true);
+            } finally { this.busy = false; }
+        },
+        async saveIndicator() {
+            if (!this.indProject) { this.notify('Chọn dự án trước.', true); return; }
+            this.busy = true;
+            try {
+                const payload = Object.assign({}, this.indForm, { MaDuAn: this.indProject, Api_Id: this.indForm.Api_Id ? Number(this.indForm.Api_Id) : null, FilterJson: this.buildIndFilterJson() });
+                const r = await fetch('/Indicator/Save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                const j = await r.json();
+                this.notify(j.message || 'Đã lưu chỉ số.', !j.success);
+                if (j.success) await this.loadIndicators();
+            } finally { this.busy = false; }
+        },
+        async deleteIndicator(code) {
+            if (!confirm('Ngừng hoạt động chỉ số ' + code + '?')) return;
+            const r = await fetch('/Indicator/Delete?maDuAn=' + encodeURIComponent(this.indProject) + '&indicatorCode=' + encodeURIComponent(code), { method: 'POST' });
+            const j = await r.json();
+            this.notify(j.message || 'Đã cập nhật.', !j.success);
+            if (j.success) await this.loadIndicators();
         }
     };
 }

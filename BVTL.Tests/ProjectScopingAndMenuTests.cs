@@ -31,6 +31,7 @@ namespace BVTL.Tests
         private class AdminScopingController : BaseController
         {
             protected override UserLogin GetCurrentUserSession() => new UserLogin { IsAdmin = true };
+            protected override string GetCurrentProjectCode() => null;
             public string TestResolve(string requested, string fallback) => ResolveActiveProjectCode(requested, fallback);
         }
 

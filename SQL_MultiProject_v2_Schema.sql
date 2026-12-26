@@ -846,7 +846,7 @@ PRINT N'§4b Backfill BVTL_QT_NGUOI_DUNG_DU_AN từ chuỗi CSV MaDuAn...';
 INSERT INTO [dbo].[BVTL_QT_NGUOI_DUNG_DU_AN]
     ([NguoiDungId], [MaDuAn], [RoleId], [CityScopeMode], [IsDefault], [IsActive],
      [AssignedBy], [AssignedDate])
-SELECT
+SELECT DISTINCT
     u.[ID]                       AS [NguoiDungId],
     LTRIM(RTRIM(s.[value]))      AS [MaDuAn],
     CAST(u.[GroupID] AS VARCHAR(50)) AS [RoleId],

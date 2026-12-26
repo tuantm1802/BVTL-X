@@ -116,6 +116,7 @@
     <Compile Include="SyncEngineV2Tests.cs" />
     <Compile Include="RedcapValueStoreTests.cs" />
     <Compile Include="ProjectUnitScopeAndExplorerV2Tests.cs" />
+    <Compile Include="IndicatorEngineTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config">

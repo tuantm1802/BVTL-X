@@ -261,6 +261,7 @@
     <Compile Include="Controllers\CityController.cs" />
     <Compile Include="Controllers\ControlProjectController.cs" />
     <Compile Include="Controllers\GenericExplorerController.cs" />
+    <Compile Include="Controllers\IndicatorController.cs" />
     <Compile Include="Controllers\CustomerController.cs" />
     <Compile Include="Controllers\DemoReportController.cs" />
     <Compile Include="Controllers\DuongSuDungController.cs" />

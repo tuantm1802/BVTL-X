@@ -47,11 +47,28 @@ namespace Data.MultiProject
             return objectId != null;
         }
 
+        private static bool ColumnExists(BVTL_REPORTINGEntities db, string tableName, string columnName)
+        {
+            var len = db.Database
+                .SqlQuery<int?>("SELECT CAST(COL_LENGTH(@T, @C) AS INT)",
+                    new SqlParameter("T", "dbo." + tableName),
+                    new SqlParameter("C", columnName))
+                .FirstOrDefault();
+            return len.HasValue;
+        }
+
+        private static string GetDuAnSelectCols(BVTL_REPORTINGEntities db)
+        {
+            return DuAnV2SelectCols + (ColumnExists(db, "BVTL_DU_AN", "PeriodStartDay")
+                ? ",\n            PeriodStartDay"
+                : ",\n            CAST(NULL AS TINYINT) AS PeriodStartDay");
+        }
+
         public List<DuAnV2Dto> GetAllProjects()
         {
             using (var db = new BVTL_REPORTINGEntities())
             {
-                var sql = "SELECT " + DuAnV2SelectCols + " FROM dbo.BVTL_DU_AN ORDER BY maduan ASC";
+                var sql = "SELECT " + GetDuAnSelectCols(db) + " FROM dbo.BVTL_DU_AN ORDER BY maduan ASC";
                 return db.Database.SqlQuery<DuAnV2Dto>(sql).ToList();
             }
         }
@@ -61,7 +78,7 @@ namespace Data.MultiProject
             if (string.IsNullOrWhiteSpace(maDuAn)) return null;
             using (var db = new BVTL_REPORTINGEntities())
             {
-                var sql = "SELECT " + DuAnV2SelectCols + " FROM dbo.BVTL_DU_AN WHERE maduan = @MaDuAn";
+                var sql = "SELECT " + GetDuAnSelectCols(db) + " FROM dbo.BVTL_DU_AN WHERE maduan = @MaDuAn";
                 return db.Database.SqlQuery<DuAnV2Dto>(sql, new SqlParameter("MaDuAn", maDuAn.Trim()))
                     .FirstOrDefault();
             }
@@ -169,6 +186,13 @@ namespace Data.MultiProject
                     )";
 
                 db.Database.ExecuteSqlCommand(sql, BuildProjectParameters(project));
+                if (ColumnExists(db, "BVTL_DU_AN", "PeriodStartDay"))
+                {
+                    db.Database.ExecuteSqlCommand(
+                        "UPDATE dbo.BVTL_DU_AN SET PeriodStartDay = @P WHERE maduan = @MaDuAn",
+                        new SqlParameter("P", project.PeriodStartDay.HasValue ? (object)project.PeriodStartDay.Value : DBNull.Value),
+                        new SqlParameter("MaDuAn", project.MaDuAn));
+                }
             }
         }
 
@@ -203,6 +227,13 @@ namespace Data.MultiProject
                     WHERE maduan = @MaDuAn";
 
                 db.Database.ExecuteSqlCommand(sql, BuildProjectParameters(project));
+                if (ColumnExists(db, "BVTL_DU_AN", "PeriodStartDay"))
+                {
+                    db.Database.ExecuteSqlCommand(
+                        "UPDATE dbo.BVTL_DU_AN SET PeriodStartDay = @P WHERE maduan = @MaDuAn",
+                        new SqlParameter("P", project.PeriodStartDay.HasValue ? (object)project.PeriodStartDay.Value : DBNull.Value),
+                        new SqlParameter("MaDuAn", project.MaDuAn));
+                }
             }
         }
 

@@ -172,6 +172,8 @@
     <Compile Include="InterfaceDA\MultiProject\IProjectUnitResolver.cs" />
     <Compile Include="InterfaceDA\MultiProject\IProjectUnitRepository.cs" />
     <Compile Include="InterfaceDA\MultiProject\IProjectUnitScopeService.cs" />
+    <Compile Include="InterfaceDA\MultiProject\IIndicatorEngineRepository.cs" />
+    <Compile Include="InterfaceDA\MultiProject\IIndicatorEngineService.cs" />
     <Compile Include="InterfaceDA\MultiProject\IMenuProjectFilterService.cs" />
     <Compile Include="InterfaceDA\MultiProject\IGenericDataExplorerRepository.cs" />
     <Compile Include="InterfaceDA\MultiProject\IGenericDataExplorerService.cs" />
@@ -182,6 +184,10 @@
     <Compile Include="MultiProject\ProjectUnitResolver.cs" />
     <Compile Include="MultiProject\ProjectUnitRepository.cs" />
     <Compile Include="MultiProject\ProjectUnitScopeService.cs" />
+    <Compile Include="MultiProject\PeriodRangeCalculator.cs" />
+    <Compile Include="MultiProject\IndicatorFilterCompiler.cs" />
+    <Compile Include="MultiProject\IndicatorEngineRepository.cs" />
+    <Compile Include="MultiProject\IndicatorEngineService.cs" />
     <Compile Include="MultiProject\MenuProjectFilterService.cs" />
     <Compile Include="MultiProject\GenericDataExplorerRepository.cs" />
     <Compile Include="MultiProject\GenericDataExplorerService.cs" />
