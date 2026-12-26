@@ -564,6 +564,7 @@ namespace BVTL.Tests
             public List<RedcapDataDictionaryDto> GetDataDictionary(string maDuAn, int apiId, int? dictVersion = null) => new List<RedcapDataDictionaryDto>();
             public void SaveDataDictionaryVersion(string maDuAn, int apiId, int dictVersion, List<RedcapDataDictionaryDto> fields) { }
             public void WriteAuditLog(AuditLogDto audit) { }
+            public void UpdateApiSyncCursors(int apiId, DateTime? incrementalCursor, DateTime? lastFullSyncAt) { }
         }
 
         [TestMethod]

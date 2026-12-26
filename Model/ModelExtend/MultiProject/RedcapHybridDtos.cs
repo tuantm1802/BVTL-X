@@ -8,14 +8,24 @@ namespace Model.ModelExtend.MultiProject
         public string MaDuAn { get; set; }
         public int? Api_Id { get; set; }
         public string RecordId { get; set; }
+        public string EventName { get; set; } = string.Empty;
         public string RepeatInstrument { get; set; } = string.Empty;
         public int RepeatInstance { get; set; } = 0;
         public string Dag { get; set; }
+        public string UnitCode { get; set; }
         public string FormCompleteStatus { get; set; }
         public string PayloadJson { get; set; }
         public string PayloadHash { get; set; }
         public bool IsDeletedInSource { get; set; } = false;
         public DateTime? SyncedAt { get; set; }
+    }
+
+    public class RedcapBatchUpsertResult
+    {
+        public int Inserted { get; set; }
+        public int Updated { get; set; }
+        public int Skipped { get; set; }
+        public bool UsedStoredProc { get; set; }
     }
 
     public class RedcapDataDictionaryDto

@@ -88,6 +88,7 @@ namespace BVTL.Tests
             }
 
             public void WriteAuditLog(AuditLogDto audit) => Audits.Add(audit);
+            public void UpdateApiSyncCursors(int apiId, DateTime? incrementalCursor, DateTime? lastFullSyncAt) { }
         }
 
         private class StubApiBase : IApiBase

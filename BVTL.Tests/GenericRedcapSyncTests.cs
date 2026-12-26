@@ -28,14 +28,15 @@ namespace BVTL.Tests
             public int UpdateCount;
             public int MarkDeletedCount;
 
-            private static string Key(string r, string ri, int rp) => $"{r}|{ri}|{rp}";
+            // DAS-18: 4-part key — adds EventName
+            private static string Key(string r, string ev, string ri, int rp) => $"{r}|{ev}|{ri}|{rp}";
 
             public List<RedcapRawRecordDto> GetExistingKeys(string maDuAn, int apiId) =>
                 Records.Values.Where(r => r.MaDuAn == maDuAn && r.Api_Id == apiId).ToList();
 
             public int InsertRawRecord(RedcapRawRecordDto record)
             {
-                var k = Key(record.RecordId, record.RepeatInstrument, record.RepeatInstance);
+                var k = Key(record.RecordId, record.EventName ?? "", record.RepeatInstrument ?? "", record.RepeatInstance);
                 if (Records.ContainsKey(k))
                     throw new InvalidOperationException("UQ_REDCAP_RAW_RECORD violation for key: " + k);
                 record.Id = Records.Count + 1;
@@ -46,7 +47,7 @@ namespace BVTL.Tests
 
             public int UpdateRawRecord(RedcapRawRecordDto record)
             {
-                var k = Key(record.RecordId, record.RepeatInstrument, record.RepeatInstance);
+                var k = Key(record.RecordId, record.EventName ?? "", record.RepeatInstrument ?? "", record.RepeatInstance);
                 if (Records.ContainsKey(k)) Records[k] = record;
                 UpdateCount++;
                 return 1;
@@ -58,7 +59,7 @@ namespace BVTL.Tests
                 int count = 0;
                 foreach (var rec in Records.Values.Where(r => r.MaDuAn == maDuAn && r.Api_Id == apiId && !r.IsDeletedInSource).ToList())
                 {
-                    var k = Key(rec.RecordId, rec.RepeatInstrument, rec.RepeatInstance);
+                    var k = Key(rec.RecordId, rec.EventName ?? "", rec.RepeatInstrument ?? "", rec.RepeatInstance);
                     if (!presentSet.Contains(k))
                     {
                         rec.IsDeletedInSource = true;
@@ -67,6 +68,42 @@ namespace BVTL.Tests
                     }
                 }
                 return count;
+            }
+
+            public RedcapBatchUpsertResult UpsertBatch(string maDuAn, int apiId, IList<RedcapRawRecordDto> batch)
+            {
+                var existingList = GetExistingKeys(maDuAn, apiId);
+                var existingMap = existingList.ToDictionary(
+                    e => Key(e.RecordId, e.EventName ?? "", e.RepeatInstrument ?? "", e.RepeatInstance),
+                    e => e,
+                    StringComparer.OrdinalIgnoreCase);
+
+                int inserted = 0, updated = 0, skipped = 0;
+                foreach (var r in batch)
+                {
+                    r.MaDuAn = maDuAn;
+                    r.Api_Id = apiId;
+                    var key = Key(r.RecordId, r.EventName ?? "", r.RepeatInstrument ?? "", r.RepeatInstance);
+                    RedcapRawRecordDto existing;
+                    if (existingMap.TryGetValue(key, out existing))
+                    {
+                        if (string.Equals(existing.PayloadHash, r.PayloadHash, StringComparison.Ordinal) && !existing.IsDeletedInSource)
+                        {
+                            skipped++;
+                        }
+                        else
+                        {
+                            UpdateRawRecord(r);
+                            updated++;
+                        }
+                    }
+                    else
+                    {
+                        InsertRawRecord(r);
+                        inserted++;
+                    }
+                }
+                return new RedcapBatchUpsertResult { Inserted = inserted, Updated = updated, Skipped = skipped, UsedStoredProc = false };
             }
         }
 
@@ -137,6 +174,7 @@ namespace BVTL.Tests
                 foreach (var f in fields) { f.DictVersion = dictVersion; Dicts[k].Add(f); }
             }
             public void WriteAuditLog(AuditLogDto audit) { }
+            public void UpdateApiSyncCursors(int apiId, DateTime? incrementalCursor, DateTime? lastFullSyncAt) { }
         }
 
         private class FakeProjectMgmtRepo : IProjectManagementRepository
@@ -310,7 +348,7 @@ namespace BVTL.Tests
             var apiBase = new StubRedcapApiBase();
 
             // Seed an existing record with a different hash
-            repo.Records["1||0"] = new RedcapRawRecordDto
+            repo.Records["1|||0"] = new RedcapRawRecordDto
             {
                 Id = 1, MaDuAn = "TEST", Api_Id = 1,
                 RecordId = "1", RepeatInstrument = "", RepeatInstance = 0,
@@ -340,7 +378,7 @@ namespace BVTL.Tests
             var payload = new Dictionary<string, object> { { "record_id", "1" }, { "age", "25" } };
             var hash = RedcapPayloadHasher.ComputeHash(payload);
 
-            repo.Records["1||0"] = new RedcapRawRecordDto
+            repo.Records["1|||0"] = new RedcapRawRecordDto
             {
                 Id = 1, MaDuAn = "TEST", Api_Id = 1,
                 RecordId = "1", RepeatInstrument = "", RepeatInstance = 0,
@@ -381,7 +419,7 @@ namespace BVTL.Tests
         public async Task GenericHandler_FullPull_MarksAbsentRows()
         {
             var repo = new FakeGenericRedcapRepo();
-            repo.Records["OLD||0"] = new RedcapRawRecordDto
+            repo.Records["OLD|||0"] = new RedcapRawRecordDto
             {
                 Id = 99, MaDuAn = "TEST", Api_Id = 1,
                 RecordId = "OLD", RepeatInstrument = "", RepeatInstance = 0,
@@ -405,14 +443,14 @@ namespace BVTL.Tests
 
             Assert.IsTrue(result.Success);
             Assert.AreEqual(1, result.RecordsMarkedDeleted);
-            Assert.IsTrue(repo.Records["OLD||0"].IsDeletedInSource);
+            Assert.IsTrue(repo.Records["OLD|||0"].IsDeletedInSource);
         }
 
         [TestMethod]
         public async Task GenericHandler_EmptyResponse_NoMarkedDeleted()
         {
             var repo = new FakeGenericRedcapRepo();
-            repo.Records["OLD||0"] = new RedcapRawRecordDto
+            repo.Records["OLD|||0"] = new RedcapRawRecordDto
             {
                 Id = 1, MaDuAn = "TEST", Api_Id = 1,
                 RecordId = "OLD", RepeatInstrument = "", RepeatInstance = 0,
@@ -441,7 +479,7 @@ namespace BVTL.Tests
         public async Task GenericHandler_NonOkResponse_NoMarkedDeleted()
         {
             var repo = new FakeGenericRedcapRepo();
-            repo.Records["OLD||0"] = new RedcapRawRecordDto
+            repo.Records["OLD|||0"] = new RedcapRawRecordDto
             {
                 Id = 1, MaDuAn = "TEST", Api_Id = 1,
                 RecordId = "OLD", RepeatInstrument = "", RepeatInstance = 0,
@@ -468,7 +506,7 @@ namespace BVTL.Tests
         public async Task GenericHandler_NonEmptyFilterLogic_NoMarkedDeleted()
         {
             var repo = new FakeGenericRedcapRepo();
-            repo.Records["OLD||0"] = new RedcapRawRecordDto
+            repo.Records["OLD|||0"] = new RedcapRawRecordDto
             {
                 Id = 1, MaDuAn = "TEST", Api_Id = 1,
                 RecordId = "OLD", RepeatInstrument = "", RepeatInstance = 0,
@@ -723,7 +761,7 @@ namespace BVTL.Tests
             var repo = new FakeGenericRedcapRepo();
             var payload = "[{\"record_id\":\"R1\",\"field_a\":\"same\"}]";
             var recDict = new Dictionary<string, object> { { "record_id", "R1" }, { "field_a", "same" } };
-            repo.Records["R1||0"] = new RedcapRawRecordDto
+            repo.Records["R1|||0"] = new RedcapRawRecordDto
             {
                 Id = 1,
                 MaDuAn = "PROJ_GEN",
@@ -749,7 +787,7 @@ namespace BVTL.Tests
             Assert.AreEqual(0, repo.InsertCount);
             Assert.AreEqual(1, repo.UpdateCount);
             Assert.AreEqual(1, result.RecordsUpdated);
-            Assert.IsFalse(repo.Records["R1||0"].IsDeletedInSource);
+            Assert.IsFalse(repo.Records["R1|||0"].IsDeletedInSource);
         }
 
         [TestMethod]
@@ -799,7 +837,7 @@ namespace BVTL.Tests
             var result = await handler.SyncAsync(ctx);
             Assert.IsFalse(result.Success);
             Assert.AreEqual(0, result.RecordsMarkedDeleted);
-            Assert.IsFalse(repo.Records["KEEP1||0"].IsDeletedInSource);
+            Assert.IsFalse(repo.Records["KEEP1|||0"].IsDeletedInSource);
         }
 
         [TestMethod]

@@ -48,7 +48,10 @@ namespace Data.API
                 var secrets = new SecretProtector();
                 var apiBase = new ApiBase();
                 var genericRepo = new GenericRedcapRepository();
-                var generic = new GenericRedcapSyncHandler(apiBase, genericRepo, _apiRegistryRepo, secrets);
+                // DAS-18: pass discovery repo, unit resolver to enable v2 sync engine
+                var generic = new GenericRedcapSyncHandler(
+                    apiBase, genericRepo, _apiRegistryRepo, secrets,
+                    new RedcapDiscoveryRepository(), _projectMgmtRepo, new ProjectUnitResolver());
                 var cd45 = new CD45DreamhSyncHandler(this);
                 var legacy = new LegacySyncHandler(this);
                 _handlerFactory = new RedcapSyncHandlerFactory(generic, cd45, legacy);
@@ -88,14 +91,49 @@ namespace Data.API
                         FilterLogic = apiRecord?.FilterLogic,
                         ExportDataAccessGroups = apiRecord?.ExportDataAccessGroups ?? false,
                         TimeoutSeconds = apiRecord?.TimeoutSeconds ?? 60,
-                        MaxRetries = apiRecord?.MaxRetries ?? 1
+                        MaxRetries = apiRecord?.MaxRetries ?? 1,
+                        // DAS-18: v2 sync context fields
+                        ExportMode = string.IsNullOrWhiteSpace(apiRecord?.ExportMode)
+                            ? (string.IsNullOrWhiteSpace(reportId) ? "RECORD" : "REPORT")
+                            : apiRecord.ExportMode,
+                        BatchSize = apiRecord?.BatchSize ?? 500,
+                        IncrementalEnabled = apiRecord?.IncrementalEnabled ?? false,
+                        IncrementalCursor = apiRecord?.IncrementalCursor
                     };
                     var handler = _handlerFactory?.Resolve(ctx);
                     if (handler is GenericRedcapSyncHandler)
                     {
+                        var startedAt = DateTime.Now;
                         var execResult = await handler.SyncAsync(ctx);
                         result = execResult.ToBaseResult();
                         insertDataDA.UpdateTimeSync(apiCode, false, result.Message);
+                        try
+                        {
+                            new SyncGovernanceRepository().InsertSyncLog(new SyncLogEntry
+                            {
+                                ApiCode = apiCode,
+                                ApiId = apiRecord?.Api_Id,
+                                MaDuAn = maDuAn,
+                                Status = execResult.Success ? "SUCCESS" : "ERROR",
+                                Message = execResult.MessageRedacted,
+                                IsManual = false,
+                                StartedAt = startedAt,
+                                DurationMs = execResult.DurationMs,
+                                SyncMode = execResult.SyncMode,
+                                BatchCount = execResult.BatchCount,
+                                RecordsFetched = execResult.RecordsFetched,
+                                RecordsInserted = execResult.RecordsInserted,
+                                RecordsUpdated = execResult.RecordsUpdated,
+                                RecordsSkipped = execResult.RecordsSkipped,
+                                RecordsMarkedDeleted = execResult.RecordsMarkedDeleted,
+                                DqWarnings = execResult.DqWarnings,
+                                DqErrors = execResult.DqErrors
+                            });
+                        }
+                        catch (Exception exLog)
+                        {
+                            log.Warn("InsertSyncLog non-fatal: " + new SecretProtector().RedactText(exLog.Message));
+                        }
                         return result;
                     }
                 }

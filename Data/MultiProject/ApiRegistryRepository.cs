@@ -43,6 +43,7 @@ namespace Data.MultiProject
             ISNULL(ExportMode, 'RECORD')        AS ExportMode";
 
         private static bool ColumnExists(BVTL_REPORTINGEntities db, string tableName, string columnName)
+
         {
             var len = db.Database
                 .SqlQuery<int?>("SELECT CAST(COL_LENGTH(@TableName, @ColumnName) AS INT)",
@@ -54,7 +55,23 @@ namespace Data.MultiProject
 
         private static string GetApiSelectCols(BVTL_REPORTINGEntities db)
         {
-            return ColumnExists(db, "BVTL_API", "ExportMode") ? ApiSelectColsWithExportMode : ApiSelectCols;
+            var cols = ColumnExists(db, "BVTL_API", "ExportMode") ? ApiSelectColsWithExportMode : ApiSelectCols;
+
+            // DAS-18: v2 incremental/batch columns — additive with ColumnExists guards
+            cols += ColumnExists(db, "BVTL_API", "BatchSize")
+                ? ",\n            ISNULL(BatchSize, 500)               AS BatchSize"
+                : ",\n            500                                  AS BatchSize";
+            cols += ColumnExists(db, "BVTL_API", "IncrementalEnabled")
+                ? ",\n            ISNULL(IncrementalEnabled, 0)        AS IncrementalEnabled"
+                : ",\n            CAST(0 AS BIT)                       AS IncrementalEnabled";
+            cols += ColumnExists(db, "BVTL_API", "IncrementalCursor")
+                ? ",\n            IncrementalCursor"
+                : ",\n            CAST(NULL AS DATETIME)               AS IncrementalCursor";
+            cols += ColumnExists(db, "BVTL_API", "LastFullSyncAt")
+                ? ",\n            LastFullSyncAt"
+                : ",\n            CAST(NULL AS DATETIME)               AS LastFullSyncAt";
+
+            return cols;
         }
 
         private static bool TableExists(BVTL_REPORTINGEntities db, string tableName)
@@ -351,6 +368,38 @@ namespace Data.MultiProject
             catch (Exception ex)
             {
                 log.Warn("ApiRegistryRepository.WriteAuditLog best-effort failed: " + ex.Message);
+            }
+        }
+
+        public void UpdateApiSyncCursors(int apiId, DateTime? incrementalCursor, DateTime? lastFullSyncAt)
+        {
+            using (var db = new BVTL_REPORTINGEntities())
+            {
+                bool hasIncrCursor = ColumnExists(db, "BVTL_API", "IncrementalCursor");
+                bool hasLastFull = ColumnExists(db, "BVTL_API", "LastFullSyncAt");
+
+                if (!hasIncrCursor && !hasLastFull) return;
+
+                var setClauses = new List<string>();
+                var parms = new List<object>();
+
+                if (hasIncrCursor && incrementalCursor.HasValue)
+                {
+                    setClauses.Add("IncrementalCursor = @IncrementalCursor");
+                    parms.Add(new SqlParameter("IncrementalCursor", incrementalCursor.Value));
+                }
+                if (hasLastFull && lastFullSyncAt.HasValue)
+                {
+                    setClauses.Add("LastFullSyncAt = @LastFullSyncAt");
+                    parms.Add(new SqlParameter("LastFullSyncAt", lastFullSyncAt.Value));
+                }
+
+                if (!setClauses.Any()) return;
+
+                parms.Add(new SqlParameter("ApiId", apiId));
+                db.Database.ExecuteSqlCommand(
+                    "UPDATE dbo.BVTL_API SET " + string.Join(", ", setClauses) + " WHERE Api_Id = @ApiId",
+                    parms.ToArray());
             }
         }
 

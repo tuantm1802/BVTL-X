@@ -238,6 +238,26 @@ namespace Common.Common
                 forms.Add("f8_phiu_t_vn_t_ln_2");
             }
 
+            string recordIdField = string.IsNullOrWhiteSpace(options.RecordIdField) ? "record_id" : options.RecordIdField.Trim();
+
+            // DAS-18: KeysOnly — stripped-down record pull returning only the ID field
+            if (options.KeysOnly)
+            {
+                data.Add(new KeyValuePair<string, string>("content", "record"));
+                data.Add(new KeyValuePair<string, string>("type", "flat"));
+                data.Add(new KeyValuePair<string, string>("fields[0]", recordIdField));
+                if (options.ExportDataAccessGroups)
+                    data.Add(new KeyValuePair<string, string>("exportDataAccessGroups", "true"));
+                if (!string.IsNullOrWhiteSpace(options.DateRangeBegin))
+                    data.Add(new KeyValuePair<string, string>("dateRangeBegin", options.DateRangeBegin));
+                if (options.Events != null)
+                    for (int i = 0; i < options.Events.Count; i++)
+                        data.Add(new KeyValuePair<string, string>("events[" + i + "]", options.Events[i]));
+                if (!string.IsNullOrWhiteSpace(options.FilterLogic))
+                    data.Add(new KeyValuePair<string, string>("filterLogic", options.FilterLogic.Trim()));
+                return data;
+            }
+
             if (forms.Count > 0)
             {
                 data.Add(new KeyValuePair<string, string>("content", "record"));
@@ -246,19 +266,60 @@ namespace Common.Common
                 {
                     data.Add(new KeyValuePair<string, string>("forms[" + i + "]", forms[i]));
                 }
-                data.Add(new KeyValuePair<string, string>("fields[0]", "record_id"));
+                data.Add(new KeyValuePair<string, string>("fields[0]", recordIdField));
                 if (options.ExportDataAccessGroups || isLegacyF8Fallback)
-                {
                     data.Add(new KeyValuePair<string, string>("exportDataAccessGroups", "true"));
-                }
+                // DAS-18: batch record filter
+                if (options.Records != null && options.Records.Count > 0)
+                    for (int i = 0; i < options.Records.Count; i++)
+                        data.Add(new KeyValuePair<string, string>("records[" + i + "]", options.Records[i]));
+                // DAS-18: event filter
+                if (options.Events != null && options.Events.Count > 0)
+                    for (int i = 0; i < options.Events.Count; i++)
+                        data.Add(new KeyValuePair<string, string>("events[" + i + "]", options.Events[i]));
+                // DAS-18: incremental date range
+                if (!string.IsNullOrWhiteSpace(options.DateRangeBegin))
+                    data.Add(new KeyValuePair<string, string>("dateRangeBegin", options.DateRangeBegin));
             }
             else
             {
-                data.Add(new KeyValuePair<string, string>("content", "report"));
-                data.Add(new KeyValuePair<string, string>("report_id", options.ReportId ?? string.Empty));
-                if (options.ExportDataAccessGroups)
+                bool hasRecords = options.Records != null && options.Records.Count > 0;
+                bool hasDateRange = !string.IsNullOrWhiteSpace(options.DateRangeBegin);
+                bool hasFields = options.Fields != null && options.Fields.Count > 0;
+                bool isReportMode = string.Equals(options.ExportMode, "REPORT", StringComparison.OrdinalIgnoreCase);
+                bool isExplicitRecordMode = string.Equals(options.ExportMode, "RECORD", StringComparison.OrdinalIgnoreCase);
+
+                if (!isReportMode && (hasRecords || hasDateRange || hasFields || isExplicitRecordMode))
                 {
-                    data.Add(new KeyValuePair<string, string>("exportDataAccessGroups", "true"));
+                    // DAS-18: Pure RECORD mode (do NOT send fields[0] unless explicitly requested,
+                    // otherwise REDCap exports ONLY record_id and drops all other columns!)
+                    data.Add(new KeyValuePair<string, string>("content", "record"));
+                    data.Add(new KeyValuePair<string, string>("type", "flat"));
+                    if (hasFields)
+                    {
+                        for (int i = 0; i < options.Fields.Count; i++)
+                            data.Add(new KeyValuePair<string, string>("fields[" + i + "]", options.Fields[i]));
+                    }
+                    if (hasRecords)
+                    {
+                        for (int i = 0; i < options.Records.Count; i++)
+                            data.Add(new KeyValuePair<string, string>("records[" + i + "]", options.Records[i]));
+                    }
+                    if (options.Events != null && options.Events.Count > 0)
+                        for (int i = 0; i < options.Events.Count; i++)
+                            data.Add(new KeyValuePair<string, string>("events[" + i + "]", options.Events[i]));
+                    if (hasDateRange)
+                        data.Add(new KeyValuePair<string, string>("dateRangeBegin", options.DateRangeBegin));
+                    if (options.ExportDataAccessGroups)
+                        data.Add(new KeyValuePair<string, string>("exportDataAccessGroups", "true"));
+                }
+                else
+                {
+                    // REPORT mode (existing behavior)
+                    data.Add(new KeyValuePair<string, string>("content", "report"));
+                    data.Add(new KeyValuePair<string, string>("report_id", options.ReportId ?? string.Empty));
+                    if (options.ExportDataAccessGroups)
+                        data.Add(new KeyValuePair<string, string>("exportDataAccessGroups", "true"));
                 }
             }
 

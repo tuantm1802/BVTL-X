@@ -242,7 +242,264 @@ ELSE
     PRINT N'  Bảng BVTL_SYS_SETTING chưa tồn tại — bỏ qua ownership markers.';
 GO
 
-IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-16] PROD guard — batch skipped.'; RETURN; END
-PRINT N'=== HOÀN TẤT SCRIPT NÂNG CẤP v2.1 (DAS-16) ===';
+-- ===================================================================================
+-- §6  REDCAP_RAW_RECORD — Thêm EventName, UnitCode & nâng UQ_REDCAP_RAW_RECORD lên 6 cột (DAS-18)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-18] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§6 REDCAP_RAW_RECORD — Thêm EventName và UnitCode...';
+
+IF OBJECT_ID(N'dbo.REDCAP_RAW_RECORD', N'U') IS NOT NULL
+BEGIN
+    IF COL_LENGTH(N'dbo.REDCAP_RAW_RECORD', N'EventName') IS NULL
+    BEGIN
+        PRINT N'  Thêm EventName VARCHAR(150) NOT NULL DEFAULT (empty)...';
+        ALTER TABLE [dbo].[REDCAP_RAW_RECORD]
+            ADD [EventName] VARCHAR(150) NOT NULL CONSTRAINT [DF_REDCAP_RAW_RECORD_EventName] DEFAULT ('');
+        PRINT N'  -> Đã thêm EventName.';
+    END
+    ELSE PRINT N'  EventName đã tồn tại — bỏ qua.';
+
+    IF COL_LENGTH(N'dbo.REDCAP_RAW_RECORD', N'UnitCode') IS NULL
+    BEGIN
+        PRINT N'  Thêm UnitCode NVARCHAR(150) NULL...';
+        ALTER TABLE [dbo].[REDCAP_RAW_RECORD]
+            ADD [UnitCode] NVARCHAR(150) NULL;
+        PRINT N'  -> Đã thêm UnitCode.';
+    END
+    ELSE PRINT N'  UnitCode đã tồn tại — bỏ qua.';
+END
+ELSE
+    PRINT N'  Bảng REDCAP_RAW_RECORD chưa tồn tại — chạy SQL_MultiProject_v2_Schema.sql trước.';
+GO
+
+-- Batch riêng sau khi cột EventName đã chắc chắn tồn tại: nâng UQ_REDCAP_RAW_RECORD lên 6 cột
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-18] PROD guard — batch skipped.'; RETURN; END
+IF OBJECT_ID(N'dbo.REDCAP_RAW_RECORD', N'U') IS NOT NULL
+   AND COL_LENGTH(N'dbo.REDCAP_RAW_RECORD', N'EventName') IS NOT NULL
+BEGIN
+    DECLARE @HasEventNameInUq BIT = 0;
+    IF EXISTS (
+        SELECT 1
+        FROM sys.indexes i
+        INNER JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+        INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+        WHERE i.object_id = OBJECT_ID(N'dbo.REDCAP_RAW_RECORD')
+          AND i.name = N'UQ_REDCAP_RAW_RECORD'
+          AND c.name = N'EventName'
+    )
+        SET @HasEventNameInUq = 1;
+
+    IF @HasEventNameInUq = 0
+    BEGIN
+        IF EXISTS (
+            SELECT 1 FROM sys.key_constraints
+            WHERE parent_object_id = OBJECT_ID(N'dbo.REDCAP_RAW_RECORD')
+              AND name = N'UQ_REDCAP_RAW_RECORD'
+        )
+        BEGIN
+            PRINT N'  Gỡ constraint cũ UQ_REDCAP_RAW_RECORD (5 cột)...';
+            ALTER TABLE [dbo].[REDCAP_RAW_RECORD] DROP CONSTRAINT [UQ_REDCAP_RAW_RECORD];
+        END
+        ELSE IF EXISTS (
+            SELECT 1 FROM sys.indexes
+            WHERE object_id = OBJECT_ID(N'dbo.REDCAP_RAW_RECORD')
+              AND name = N'UQ_REDCAP_RAW_RECORD'
+        )
+        BEGIN
+            PRINT N'  Gỡ index cũ UQ_REDCAP_RAW_RECORD (5 cột)...';
+            DROP INDEX [UQ_REDCAP_RAW_RECORD] ON [dbo].[REDCAP_RAW_RECORD];
+        END
+
+        PRINT N'  Tạo lại UQ_REDCAP_RAW_RECORD (6 cột: MaDuAn, Api_Id, RecordId, EventName, RepeatInstrument, RepeatInstance)...';
+        ALTER TABLE [dbo].[REDCAP_RAW_RECORD]
+            ADD CONSTRAINT [UQ_REDCAP_RAW_RECORD] UNIQUE NONCLUSTERED
+                ([MaDuAn], [Api_Id], [RecordId], [EventName], [RepeatInstrument], [RepeatInstance]);
+        PRINT N'  -> Đã cập nhật UQ_REDCAP_RAW_RECORD 6 cột.';
+    END
+    ELSE
+        PRINT N'  UQ_REDCAP_RAW_RECORD đã gồm EventName — bỏ qua.';
+END
+GO
+
+-- ===================================================================================
+-- §7  BVTL_API_SYNC_LOG — Thêm 5 cột metric Sync Engine v2 (DAS-18)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-18] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§7 BVTL_API_SYNC_LOG — Thêm các cột metric v2...';
+
+IF OBJECT_ID(N'dbo.BVTL_API_SYNC_LOG', N'U') IS NOT NULL
+BEGIN
+    IF COL_LENGTH(N'dbo.BVTL_API_SYNC_LOG', N'SyncMode') IS NULL
+        ALTER TABLE [dbo].[BVTL_API_SYNC_LOG] ADD [SyncMode] VARCHAR(20) NULL;
+    IF COL_LENGTH(N'dbo.BVTL_API_SYNC_LOG', N'BatchCount') IS NULL
+        ALTER TABLE [dbo].[BVTL_API_SYNC_LOG] ADD [BatchCount] INT NULL;
+    IF COL_LENGTH(N'dbo.BVTL_API_SYNC_LOG', N'RecordsSkipped') IS NULL
+        ALTER TABLE [dbo].[BVTL_API_SYNC_LOG] ADD [RecordsSkipped] INT NULL;
+    IF COL_LENGTH(N'dbo.BVTL_API_SYNC_LOG', N'RecordsMarkedDeleted') IS NULL
+        ALTER TABLE [dbo].[BVTL_API_SYNC_LOG] ADD [RecordsMarkedDeleted] INT NULL;
+    IF COL_LENGTH(N'dbo.BVTL_API_SYNC_LOG', N'DurationMs') IS NULL
+        ALTER TABLE [dbo].[BVTL_API_SYNC_LOG] ADD [DurationMs] BIGINT NULL;
+    PRINT N'  -> Đã kiểm tra/bổ sung 5 cột metric BVTL_API_SYNC_LOG.';
+END
+ELSE
+    PRINT N'  Bảng BVTL_API_SYNC_LOG chưa tồn tại — chạy SQL_MultiProject_v2_Schema.sql trước.';
+GO
+
+-- ===================================================================================
+-- §8  TVP dbo.TVP_RedcapRawRecord (DAS-18)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-18] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§8 Tạo TVP dbo.TVP_RedcapRawRecord nếu chưa tồn tại...';
+
+IF TYPE_ID(N'dbo.TVP_RedcapRawRecord') IS NULL
+BEGIN
+    CREATE TYPE [dbo].[TVP_RedcapRawRecord] AS TABLE (
+        [MaDuAn]             VARCHAR(50)    NOT NULL,
+        [Api_Id]             INT            NOT NULL,
+        [RecordId]           VARCHAR(100)   NOT NULL,
+        [EventName]          VARCHAR(150)   NOT NULL,
+        [RepeatInstrument]   VARCHAR(150)   NOT NULL,
+        [RepeatInstance]     INT            NOT NULL,
+        [Dag]                VARCHAR(150)   NULL,
+        [UnitCode]           NVARCHAR(150)  NULL,
+        [FormCompleteStatus] VARCHAR(50)    NULL,
+        [PayloadJson]        NVARCHAR(MAX)  NULL,
+        [PayloadHash]        VARCHAR(64)    NOT NULL
+    );
+    PRINT N'  -> Đã tạo TVP dbo.TVP_RedcapRawRecord.';
+END
+ELSE
+    PRINT N'  TVP dbo.TVP_RedcapRawRecord đã tồn tại — bỏ qua.';
+GO
+
+-- ===================================================================================
+-- §9  SP dbo.SP_REDCAP_RAW_UPSERT — Upsert theo lô bằng TVP (DAS-18)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-18] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§9 Tạo/cập nhật SP dbo.SP_REDCAP_RAW_UPSERT...';
+
+IF OBJECT_ID(N'dbo.SP_REDCAP_RAW_UPSERT', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [dbo].[SP_REDCAP_RAW_UPSERT] AS BEGIN SET NOCOUNT ON; END');
+GO
+
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-18] PROD guard — batch skipped.'; RETURN; END
+ALTER PROCEDURE [dbo].[SP_REDCAP_RAW_UPSERT]
+    @Rows     [dbo].[TVP_RedcapRawRecord] READONLY,
+    @Inserted INT OUTPUT,
+    @Updated  INT OUTPUT,
+    @Skipped  INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @Actions TABLE (Act NVARCHAR(10));
+    DECLARE @TotalDistinct INT = (
+        SELECT COUNT(*)
+        FROM (
+            SELECT DISTINCT MaDuAn, Api_Id, RecordId, EventName, RepeatInstrument, RepeatInstance
+            FROM @Rows
+        ) d
+    );
+
+    ;WITH Dedup AS (
+        SELECT
+            MaDuAn,
+            Api_Id,
+            RecordId,
+            EventName,
+            RepeatInstrument,
+            RepeatInstance,
+            Dag,
+            UnitCode,
+            FormCompleteStatus,
+            PayloadJson,
+            PayloadHash,
+            ROW_NUMBER() OVER (
+                PARTITION BY MaDuAn, Api_Id, RecordId, EventName, RepeatInstrument, RepeatInstance
+                ORDER BY (SELECT NULL)
+            ) AS rn
+        FROM @Rows
+    )
+    MERGE [dbo].[REDCAP_RAW_RECORD] AS t
+    USING (SELECT * FROM Dedup WHERE rn = 1) AS s
+       ON t.MaDuAn = s.MaDuAn
+      AND t.Api_Id = s.Api_Id
+      AND t.RecordId = s.RecordId
+      AND ISNULL(t.EventName, '') = ISNULL(s.EventName, '')
+      AND ISNULL(t.RepeatInstrument, '') = ISNULL(s.RepeatInstrument, '')
+      AND t.RepeatInstance = s.RepeatInstance
+    WHEN MATCHED AND (
+        t.PayloadHash <> s.PayloadHash
+        OR ISNULL(t.UnitCode, N'') <> ISNULL(s.UnitCode, N'')
+        OR ISNULL(t.Dag, '') <> ISNULL(s.Dag, '')
+        OR ISNULL(t.IsDeletedInSource, 0) = 1
+    ) THEN
+        UPDATE SET
+            t.Dag = s.Dag,
+            t.UnitCode = s.UnitCode,
+            t.FormCompleteStatus = s.FormCompleteStatus,
+            t.PayloadJson = s.PayloadJson,
+            t.PayloadHash = s.PayloadHash,
+            t.IsDeletedInSource = 0,
+            t.SyncedAt = GETDATE()
+    WHEN NOT MATCHED BY TARGET THEN
+        INSERT (
+            MaDuAn, Api_Id, RecordId, EventName, RepeatInstrument, RepeatInstance,
+            Dag, UnitCode, FormCompleteStatus, PayloadJson, PayloadHash,
+            IsDeletedInSource, SyncedAt
+        )
+        VALUES (
+            s.MaDuAn, s.Api_Id, s.RecordId, s.EventName, s.RepeatInstrument, s.RepeatInstance,
+            s.Dag, s.UnitCode, s.FormCompleteStatus, s.PayloadJson, s.PayloadHash,
+            0, GETDATE()
+        )
+    OUTPUT $action INTO @Actions;
+
+    SELECT
+        @Inserted = ISNULL(SUM(CASE WHEN Act = N'INSERT' THEN 1 ELSE 0 END), 0),
+        @Updated  = ISNULL(SUM(CASE WHEN Act = N'UPDATE' THEN 1 ELSE 0 END), 0)
+    FROM @Actions;
+
+    SET @Skipped = @TotalDistinct - @Inserted - @Updated;
+    IF @Skipped < 0 SET @Skipped = 0;
+END
+GO
+
+-- ===================================================================================
+-- §10 OWNERSHIP MARKERS — DAS-18 (BVTL_SYS_SETTING)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-18] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§10 Ghi ownership markers DAS-18 vào BVTL_SYS_SETTING...';
+
+IF OBJECT_ID(N'dbo.BVTL_SYS_SETTING', N'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS18_Owned_EventName')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS18_Owned_EventName', '1', N'DAS-18: Cột EventName và UQ 6 cột trên REDCAP_RAW_RECORD', 'DAS-18', GETDATE());
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS18_Owned_UnitCode')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS18_Owned_UnitCode', '1', N'DAS-18: Cột UnitCode trên REDCAP_RAW_RECORD', 'DAS-18', GETDATE());
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS18_Owned_TVP_RedcapRawRecord')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS18_Owned_TVP_RedcapRawRecord', '1', N'DAS-18: TVP dbo.TVP_RedcapRawRecord', 'DAS-18', GETDATE());
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS18_Owned_SP_REDCAP_RAW_UPSERT')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS18_Owned_SP_REDCAP_RAW_UPSERT', '1', N'DAS-18: SP dbo.SP_REDCAP_RAW_UPSERT', 'DAS-18', GETDATE());
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS18_Applied')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS18_Applied', '1', N'DAS-18 Gói B (Sync Engine v2) đã chạy thành công', 'DAS-18', GETDATE());
+
+    PRINT N'  -> Đã ghi ownership markers DAS18.';
+END
+ELSE
+    PRINT N'  Bảng BVTL_SYS_SETTING chưa tồn tại — bỏ qua ownership markers DAS-18.';
+GO
+
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-18] PROD guard — batch skipped.'; RETURN; END
+PRINT N'=== HOÀN TẤT SCRIPT NÂNG CẤP v2.1 (DAS-16 / DAS-18) ===';
 PRINT N'=== Môi trường: ' + DB_NAME() + N' ===';
 GO

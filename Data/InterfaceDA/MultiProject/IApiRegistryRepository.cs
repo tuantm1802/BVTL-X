@@ -1,4 +1,5 @@
 using Model.ModelExtend.MultiProject;
+using System;
 using System.Collections.Generic;
 
 namespace Data.InterfaceDA.MultiProject
@@ -15,5 +16,6 @@ namespace Data.InterfaceDA.MultiProject
         List<RedcapDataDictionaryDto> GetDataDictionary(string maDuAn, int apiId, int? dictVersion = null);
         void SaveDataDictionaryVersion(string maDuAn, int apiId, int dictVersion, List<RedcapDataDictionaryDto> fields);
         void WriteAuditLog(AuditLogDto audit);
+        void UpdateApiSyncCursors(int apiId, DateTime? incrementalCursor, DateTime? lastFullSyncAt);
     }
 }

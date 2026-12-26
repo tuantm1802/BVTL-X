@@ -14,6 +14,13 @@ namespace Model.ModelExtend.MultiProject
         public string RawOrLabel { get; set; } = "label";
         public int TimeoutSeconds { get; set; } = 120;
         public int MaxRetries { get; set; } = 3;
+        public string ExportMode { get; set; }
+        public string RecordIdField { get; set; }
+        public List<string> Fields { get; set; }
+        public List<string> Records { get; set; }
+        public List<string> Events { get; set; }
+        public string DateRangeBegin { get; set; }
+        public bool KeysOnly { get; set; }
     }
 
     public class ApiUpsertRequest
@@ -101,6 +108,10 @@ namespace Model.ModelExtend.MultiProject
         public int? LastRecordCount { get; set; }
         public string RawOrLabel { get; set; }
         public string ExportMode { get; set; }
+        public int BatchSize { get; set; } = 500;
+        public bool IncrementalEnabled { get; set; }
+        public DateTime? IncrementalCursor { get; set; }
+        public DateTime? LastFullSyncAt { get; set; }
     }
 
     public class ApiConnectionTestResult

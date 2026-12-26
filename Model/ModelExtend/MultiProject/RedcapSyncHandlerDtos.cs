@@ -1,4 +1,5 @@
 using Model.ModelExtend;
+using System;
 using System.Collections.Generic;
 
 namespace Model.ModelExtend.MultiProject
@@ -19,6 +20,12 @@ namespace Model.ModelExtend.MultiProject
         public bool ExportDataAccessGroups { get; set; }
         public int TimeoutSeconds { get; set; } = 60;
         public int MaxRetries { get; set; } = 1;
+        public string ExportMode { get; set; } = "RECORD";
+        public int BatchSize { get; set; } = 500;
+        public bool IncrementalEnabled { get; set; }
+        public DateTime? IncrementalCursor { get; set; }
+        public string RecordIdField { get; set; }
+        public bool IsLongitudinal { get; set; }
     }
 
     public class RedcapSyncExecutionResult
@@ -33,6 +40,9 @@ namespace Model.ModelExtend.MultiProject
         public int DqWarnings { get; set; }
         public int DqErrors { get; set; }
         public List<GenericDqIssueDto> Issues { get; set; } = new List<GenericDqIssueDto>();
+        public string SyncMode { get; set; }
+        public int BatchCount { get; set; }
+        public long DurationMs { get; set; }
 
         public BaseResult ToBaseResult()
         {

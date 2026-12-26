@@ -126,11 +126,11 @@ namespace Data.MultiProject
                     DateTime? endedAt = entry.DurationMs.HasValue
                         ? (DateTime?)entry.StartedAt.AddMilliseconds(entry.DurationMs.Value)
                         : null;
-                    db.Database.ExecuteSqlCommand(@"
-                        INSERT INTO dbo.BVTL_API_SYNC_LOG
-                            (Api_Code, Api_Id, MaDuAn, TriggerType, StartedAt, EndedAt, Status, MessageRedacted)
-                        VALUES
-                            (@ApiCode, @ApiId, @MaDuAn, @TriggerType, @StartedAt, @EndedAt, @Status, @MessageRedacted)",
+
+                    var cols = "Api_Code, Api_Id, MaDuAn, TriggerType, StartedAt, EndedAt, Status, MessageRedacted";
+                    var vals = "@ApiCode, @ApiId, @MaDuAn, @TriggerType, @StartedAt, @EndedAt, @Status, @MessageRedacted";
+                    var parms = new List<SqlParameter>
+                    {
                         new SqlParameter("ApiCode", (object)entry.ApiCode ?? DBNull.Value),
                         new SqlParameter("ApiId", (object)entry.ApiId ?? DBNull.Value),
                         new SqlParameter("MaDuAn", (object)entry.MaDuAn ?? DBNull.Value),
@@ -138,7 +138,38 @@ namespace Data.MultiProject
                         new SqlParameter("StartedAt", entry.StartedAt),
                         new SqlParameter("EndedAt", (object)endedAt ?? DBNull.Value),
                         new SqlParameter("Status", (object)entry.Status ?? DBNull.Value),
-                        new SqlParameter("MessageRedacted", (object)entry.Message ?? DBNull.Value));
+                        new SqlParameter("MessageRedacted", (object)entry.Message ?? DBNull.Value)
+                    };
+
+                    // DAS-18: optional v2.1 metric columns guarded with COL_LENGTH
+                    Func<string, bool> hasCol = col => db.Database
+                        .SqlQuery<int?>("SELECT CAST(COL_LENGTH('dbo.BVTL_API_SYNC_LOG', @Col) AS INT)", new SqlParameter("Col", col))
+                        .FirstOrDefault().HasValue;
+
+                    Action<string, object> addOpt = (col, val) =>
+                    {
+                        if (hasCol(col))
+                        {
+                            cols += ", " + col;
+                            vals += ", @" + col;
+                            parms.Add(new SqlParameter(col, val ?? DBNull.Value));
+                        }
+                    };
+
+                    addOpt("RecordsFetched", entry.RecordsFetched);
+                    addOpt("RecordsInserted", entry.RecordsInserted);
+                    addOpt("RecordsUpdated", entry.RecordsUpdated);
+                    addOpt("DqWarnings", entry.DqWarnings);
+                    addOpt("DqErrors", entry.DqErrors);
+                    addOpt("SyncMode", entry.SyncMode);
+                    addOpt("BatchCount", entry.BatchCount);
+                    addOpt("RecordsSkipped", entry.RecordsSkipped);
+                    addOpt("RecordsMarkedDeleted", entry.RecordsMarkedDeleted);
+                    addOpt("DurationMs", entry.DurationMs);
+
+                    db.Database.ExecuteSqlCommand(
+                        string.Format("INSERT INTO dbo.BVTL_API_SYNC_LOG ({0}) VALUES ({1})", cols, vals),
+                        parms.Cast<object>().ToArray());
                 }
             }
             catch (Exception ex)

@@ -51,6 +51,7 @@ namespace BVTL.Tests
                 DictVersions[dictVersion] = fields;
             }
             public void WriteAuditLog(AuditLogDto audit) => Audits.Add(audit);
+            public void UpdateApiSyncCursors(int apiId, DateTime? incrementalCursor, DateTime? lastFullSyncAt) { }
         }
 
         private class FakeSession : HttpSessionStateBase

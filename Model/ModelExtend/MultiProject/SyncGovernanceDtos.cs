@@ -40,6 +40,15 @@ namespace Model.ModelExtend.MultiProject
         public bool IsManual { get; set; }
         public DateTime StartedAt { get; set; } = DateTime.Now;
         public long? DurationMs { get; set; }
+        public string SyncMode { get; set; }
+        public int? BatchCount { get; set; }
+        public int? RecordsFetched { get; set; }
+        public int? RecordsInserted { get; set; }
+        public int? RecordsUpdated { get; set; }
+        public int? RecordsSkipped { get; set; }
+        public int? RecordsMarkedDeleted { get; set; }
+        public int? DqWarnings { get; set; }
+        public int? DqErrors { get; set; }
     }
 
     public class NotifyRoutingResult
