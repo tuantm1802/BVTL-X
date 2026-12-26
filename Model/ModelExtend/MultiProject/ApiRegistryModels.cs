@@ -31,7 +31,7 @@ namespace Model.ModelExtend.MultiProject
         public string NameSyncdata { get; set; }
         public string HrefApi { get; set; }
         public string BaseServerUrl { get; set; }
-        public int? TypeApi { get; set; }
+        public string TypeApi { get; set; }
         public string PlainTokenApi { get; set; }
         public string TableNameSaveData { get; set; }
         public bool IsActive { get; set; } = true;
@@ -57,7 +57,7 @@ namespace Model.ModelExtend.MultiProject
         public string NameSyncdata { get; set; }
         public string HrefApi { get; set; }
         public string BaseServerUrl { get; set; }
-        public int? TypeApi { get; set; }
+        public string TypeApi { get; set; }
         public string TableNameSaveData { get; set; }
         public bool IsActive { get; set; }
         public string ReportId { get; set; }
@@ -89,7 +89,7 @@ namespace Model.ModelExtend.MultiProject
         public string NameSyncdata { get; set; }
         public string HrefApi { get; set; }
         public string BaseServerUrl { get; set; }
-        public int? TypeApi { get; set; }
+        public string TypeApi { get; set; }
         public string TokenApi { get; set; }
         public string TableNameSaveData { get; set; }
         public bool IsActive { get; set; }

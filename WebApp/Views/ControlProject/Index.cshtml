@@ -1318,10 +1318,20 @@ function multiProjectAdmin() {
             if (tab === 'indicators' && this.indProject) { this.loadIndicators(); this.loadIndicatorDict(); }
         },
         notify(msg, isError) { this.notice = { type: isError ? 'error' : 'ok', text: msg }; },
-        fmtDate(v) { return v ? String(v).substring(0, 10) : '—'; },
+        fmtDate(v) {
+            if (!v) return '—';
+            const m = /\/Date\((-?\d+)(?:[+-]\d+)?\)\//.exec(String(v));
+            if (m) {
+                const d = new Date(Number(m[1]));
+                if (isNaN(d)) return String(v);
+                const pad = n => String(n).padStart(2, '0');
+                return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+            }
+            return String(v).substring(0, 10);
+        },
         fmtDateTime(v) {
             if (!v) return '—';
-            const m = /\/Date\((\d+)\)\//.exec(v);
+            const m = /\/Date\((-?\d+)(?:[+-]\d+)?\)\//.exec(String(v));
             const d = m ? new Date(Number(m[1])) : new Date(v);
             return isNaN(d) ? String(v) : d.toLocaleString('vi-VN');
         },

@@ -412,7 +412,7 @@ namespace Data.MultiProject
                 new SqlParameter("NameSyncdata", (object)record.NameSyncdata ?? DBNull.Value),
                 new SqlParameter("HrefApi", (object)record.HrefApi ?? DBNull.Value),
                 new SqlParameter("BaseServerUrl", (object)record.BaseServerUrl ?? DBNull.Value),
-                new SqlParameter("TypeApi", (object)record.TypeApi ?? DBNull.Value),
+                new SqlParameter("TypeApi", string.IsNullOrWhiteSpace(record.TypeApi) ? "json" : record.TypeApi.Trim()),
                 new SqlParameter("TokenApi", record.TokenApi ?? string.Empty),
                 new SqlParameter("TableNameSaveData", (object)record.TableNameSaveData ?? DBNull.Value),
                 new SqlParameter("IsActive", record.IsActive),
