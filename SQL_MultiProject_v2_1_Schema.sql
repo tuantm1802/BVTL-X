@@ -499,7 +499,377 @@ ELSE
     PRINT N'  Bảng BVTL_SYS_SETTING chưa tồn tại — bỏ qua ownership markers DAS-18.';
 GO
 
-IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-18] PROD guard — batch skipped.'; RETURN; END
-PRINT N'=== HOÀN TẤT SCRIPT NÂNG CẤP v2.1 (DAS-16 / DAS-18) ===';
+-- ===================================================================================
+-- §11 REDCAP_RECORD_VALUE — Kho giá trị phẳng (Page Compression, DAS-19)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-19] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§11 Tạo bảng REDCAP_RECORD_VALUE (DATA_COMPRESSION = PAGE)...';
+
+IF OBJECT_ID(N'dbo.REDCAP_RECORD_VALUE', N'U') IS NULL
+BEGIN
+    IF OBJECT_ID(N'dbo.REDCAP_RAW_RECORD', N'U') IS NOT NULL
+    BEGIN
+        CREATE TABLE [dbo].[REDCAP_RECORD_VALUE] (
+            [RawRecordId] BIGINT         NOT NULL,
+            [MaDuAn]      VARCHAR(50)    NOT NULL,
+            [Api_Id]      INT            NOT NULL,
+            [FieldName]   VARCHAR(150)   NOT NULL,
+            [ChoiceCode]  VARCHAR(50)    NOT NULL CONSTRAINT [DF_REDCAP_RECORD_VALUE_ChoiceCode] DEFAULT (''),
+            [ValueText]   NVARCHAR(200)  NOT NULL,
+            [ValueNum]    DECIMAL(18,4)  NULL,
+            [ValueDate]   DATETIME       NULL,
+            CONSTRAINT [PK_REDCAP_RECORD_VALUE] PRIMARY KEY CLUSTERED ([RawRecordId], [FieldName], [ChoiceCode])
+                WITH (DATA_COMPRESSION = PAGE),
+            CONSTRAINT [FK_REDCAP_RECORD_VALUE_RAW] FOREIGN KEY ([RawRecordId])
+                REFERENCES [dbo].[REDCAP_RAW_RECORD]([Id]) ON DELETE CASCADE
+        );
+        PRINT N'  -> Đã tạo REDCAP_RECORD_VALUE.';
+    END
+    ELSE
+        PRINT N'  Bảng REDCAP_RAW_RECORD chưa tồn tại — chạy SQL_MultiProject_v2_Schema.sql trước.';
+END
+ELSE
+    PRINT N'  REDCAP_RECORD_VALUE đã tồn tại — bỏ qua.';
+GO
+
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-19] PROD guard — batch skipped.'; RETURN; END
+IF OBJECT_ID(N'dbo.REDCAP_RECORD_VALUE', N'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.REDCAP_RECORD_VALUE') AND name = N'IX_REDCAP_RECORD_VALUE_Lookup')
+        CREATE NONCLUSTERED INDEX [IX_REDCAP_RECORD_VALUE_Lookup]
+            ON [dbo].[REDCAP_RECORD_VALUE] ([MaDuAn], [Api_Id], [FieldName], [ValueText])
+            INCLUDE ([RawRecordId], [ChoiceCode], [ValueNum], [ValueDate])
+            WITH (DATA_COMPRESSION = PAGE);
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.REDCAP_RECORD_VALUE') AND name = N'IX_REDCAP_RECORD_VALUE_Num')
+        CREATE NONCLUSTERED INDEX [IX_REDCAP_RECORD_VALUE_Num]
+            ON [dbo].[REDCAP_RECORD_VALUE] ([MaDuAn], [Api_Id], [FieldName], [ValueNum])
+            INCLUDE ([RawRecordId])
+            WHERE [ValueNum] IS NOT NULL
+            WITH (DATA_COMPRESSION = PAGE);
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.REDCAP_RECORD_VALUE') AND name = N'IX_REDCAP_RECORD_VALUE_Date')
+        CREATE NONCLUSTERED INDEX [IX_REDCAP_RECORD_VALUE_Date]
+            ON [dbo].[REDCAP_RECORD_VALUE] ([MaDuAn], [Api_Id], [FieldName], [ValueDate])
+            INCLUDE ([RawRecordId])
+            WHERE [ValueDate] IS NOT NULL
+            WITH (DATA_COMPRESSION = PAGE);
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.REDCAP_RECORD_VALUE') AND name = N'IX_REDCAP_RECORD_VALUE_Choice')
+        CREATE NONCLUSTERED INDEX [IX_REDCAP_RECORD_VALUE_Choice]
+            ON [dbo].[REDCAP_RECORD_VALUE] ([MaDuAn], [Api_Id], [FieldName], [ChoiceCode])
+            INCLUDE ([RawRecordId])
+            WHERE [ChoiceCode] <> ''
+            WITH (DATA_COMPRESSION = PAGE);
+
+    PRINT N'  -> Đã kiểm tra/tạo 4 chỉ mục nén trang trên REDCAP_RECORD_VALUE.';
+END
+GO
+
+-- ===================================================================================
+-- §12 TVP dbo.TVP_RedcapRecordValue (DAS-19)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-19] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§12 Tạo TVP dbo.TVP_RedcapRecordValue nếu chưa tồn tại...';
+
+IF TYPE_ID(N'dbo.TVP_RedcapRecordValue') IS NULL
+BEGIN
+    CREATE TYPE [dbo].[TVP_RedcapRecordValue] AS TABLE (
+        [RawRecordId] BIGINT         NOT NULL,
+        [MaDuAn]      VARCHAR(50)    NOT NULL,
+        [Api_Id]      INT            NOT NULL,
+        [FieldName]   VARCHAR(150)   NOT NULL,
+        [ChoiceCode]  VARCHAR(50)    NOT NULL,
+        [ValueText]   NVARCHAR(200)  NOT NULL,
+        [ValueNum]    DECIMAL(18,4)  NULL,
+        [ValueDate]   DATETIME       NULL
+    );
+    PRINT N'  -> Đã tạo TVP dbo.TVP_RedcapRecordValue.';
+END
+ELSE
+    PRINT N'  TVP dbo.TVP_RedcapRecordValue đã tồn tại — bỏ qua.';
+GO
+
+-- ===================================================================================
+-- §13 Cập nhật SP_REDCAP_RAW_UPSERT (tự làm phẳng) & thêm SP_REDCAP_VALUE_REBUILD (DAS-19)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-19] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§13 Cập nhật SP_REDCAP_RAW_UPSERT để đồng bộ REDCAP_RECORD_VALUE...';
+
+IF OBJECT_ID(N'dbo.SP_REDCAP_RAW_UPSERT', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [dbo].[SP_REDCAP_RAW_UPSERT] AS BEGIN SET NOCOUNT ON; END');
+GO
+
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-19] PROD guard — batch skipped.'; RETURN; END
+ALTER PROCEDURE [dbo].[SP_REDCAP_RAW_UPSERT]
+    @Rows     [dbo].[TVP_RedcapRawRecord] READONLY,
+    @Inserted INT OUTPUT,
+    @Updated  INT OUTPUT,
+    @Skipped  INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @Actions TABLE (Act NVARCHAR(10), RawRecordId BIGINT);
+    DECLARE @TotalDistinct INT = (
+        SELECT COUNT(*)
+        FROM (
+            SELECT DISTINCT MaDuAn, Api_Id, RecordId, EventName, RepeatInstrument, RepeatInstance
+            FROM @Rows
+        ) d
+    );
+
+    ;WITH Dedup AS (
+        SELECT
+            MaDuAn,
+            Api_Id,
+            RecordId,
+            EventName,
+            RepeatInstrument,
+            RepeatInstance,
+            Dag,
+            UnitCode,
+            FormCompleteStatus,
+            PayloadJson,
+            PayloadHash,
+            ROW_NUMBER() OVER (
+                PARTITION BY MaDuAn, Api_Id, RecordId, EventName, RepeatInstrument, RepeatInstance
+                ORDER BY (SELECT NULL)
+            ) AS rn
+        FROM @Rows
+    )
+    MERGE [dbo].[REDCAP_RAW_RECORD] AS t
+    USING (SELECT * FROM Dedup WHERE rn = 1) AS s
+       ON t.MaDuAn = s.MaDuAn
+      AND t.Api_Id = s.Api_Id
+      AND t.RecordId = s.RecordId
+      AND ISNULL(t.EventName, '') = ISNULL(s.EventName, '')
+      AND ISNULL(t.RepeatInstrument, '') = ISNULL(s.RepeatInstrument, '')
+      AND t.RepeatInstance = s.RepeatInstance
+    WHEN MATCHED AND (
+        t.PayloadHash <> s.PayloadHash
+        OR ISNULL(t.UnitCode, N'') <> ISNULL(s.UnitCode, N'')
+        OR ISNULL(t.Dag, '') <> ISNULL(s.Dag, '')
+        OR ISNULL(t.IsDeletedInSource, 0) = 1
+    ) THEN
+        UPDATE SET
+            t.Dag = s.Dag,
+            t.UnitCode = s.UnitCode,
+            t.FormCompleteStatus = s.FormCompleteStatus,
+            t.PayloadJson = s.PayloadJson,
+            t.PayloadHash = s.PayloadHash,
+            t.IsDeletedInSource = 0,
+            t.SyncedAt = GETDATE()
+    WHEN NOT MATCHED BY TARGET THEN
+        INSERT (
+            MaDuAn, Api_Id, RecordId, EventName, RepeatInstrument, RepeatInstance,
+            Dag, UnitCode, FormCompleteStatus, PayloadJson, PayloadHash,
+            IsDeletedInSource, SyncedAt
+        )
+        VALUES (
+            s.MaDuAn, s.Api_Id, s.RecordId, s.EventName, s.RepeatInstrument, s.RepeatInstance,
+            s.Dag, s.UnitCode, s.FormCompleteStatus, s.PayloadJson, s.PayloadHash,
+            0, GETDATE()
+        )
+    OUTPUT $action, inserted.Id INTO @Actions;
+
+    SELECT
+        @Inserted = ISNULL(SUM(CASE WHEN Act = N'INSERT' THEN 1 ELSE 0 END), 0),
+        @Updated  = ISNULL(SUM(CASE WHEN Act = N'UPDATE' THEN 1 ELSE 0 END), 0)
+    FROM @Actions;
+
+    SET @Skipped = @TotalDistinct - @Inserted - @Updated;
+    IF @Skipped < 0 SET @Skipped = 0;
+
+    -- Làm phẳng các bản ghi vừa INSERT/UPDATE vào REDCAP_RECORD_VALUE (bản không đổi giữ nguyên)
+    IF OBJECT_ID(N'dbo.REDCAP_RECORD_VALUE', N'U') IS NOT NULL
+       AND EXISTS (SELECT 1 FROM @Actions WHERE RawRecordId IS NOT NULL)
+    BEGIN
+        DELETE v
+        FROM [dbo].[REDCAP_RECORD_VALUE] v
+        INNER JOIN @Actions a ON a.RawRecordId = v.RawRecordId;
+
+        ;WITH RawChanged AS (
+            SELECT r.Id AS RawRecordId, r.MaDuAn, r.Api_Id, r.PayloadJson
+            FROM [dbo].[REDCAP_RAW_RECORD] r
+            INNER JOIN (SELECT DISTINCT RawRecordId FROM @Actions WHERE RawRecordId IS NOT NULL) a
+                ON a.RawRecordId = r.Id
+            WHERE ISJSON(r.PayloadJson) = 1
+        ),
+        Parsed AS (
+            SELECT
+                rc.RawRecordId,
+                rc.MaDuAn,
+                rc.Api_Id,
+                CAST(j.[key] AS VARCHAR(250)) AS RawKey,
+                LTRIM(RTRIM(ISNULL(CAST(j.[value] AS NVARCHAR(MAX)), N''))) AS RawVal
+            FROM RawChanged rc
+            CROSS APPLY OPENJSON(rc.PayloadJson) j
+            WHERE j.[value] IS NOT NULL
+              AND LOWER(j.[key]) NOT IN ('redcap_event_name', 'redcap_repeat_instrument', 'redcap_repeat_instance', 'redcap_data_access_group')
+        ),
+        Normalized AS (
+            SELECT
+                p.RawRecordId,
+                p.MaDuAn,
+                p.Api_Id,
+                LEFT(CASE WHEN CHARINDEX('___', p.RawKey) > 1 THEN LEFT(p.RawKey, CHARINDEX('___', p.RawKey) - 1) ELSE p.RawKey END, 150) AS FieldName,
+                LEFT(CASE WHEN CHARINDEX('___', p.RawKey) > 1 THEN SUBSTRING(p.RawKey, CHARINDEX('___', p.RawKey) + 3, 50) ELSE '' END, 50) AS ChoiceCode,
+                LEFT(CASE WHEN CHARINDEX('___', p.RawKey) > 1 THEN N'1' ELSE p.RawVal END, 200) AS ValueText,
+                CASE WHEN CHARINDEX('___', p.RawKey) > 1 THEN NULL ELSE TRY_CONVERT(DECIMAL(18,4), p.RawVal) END AS ValueNum,
+                CASE
+                    WHEN CHARINDEX('___', p.RawKey) > 1 THEN NULL
+                    WHEN LEN(p.RawVal) >= 8 AND p.RawVal LIKE '[12][0-9][0-9][0-9]-%'
+                        THEN COALESCE(TRY_CONVERT(DATETIME, p.RawVal, 126), TRY_CONVERT(DATETIME, p.RawVal))
+                    ELSE NULL
+                END AS ValueDate,
+                ROW_NUMBER() OVER (
+                    PARTITION BY
+                        p.RawRecordId,
+                        LEFT(CASE WHEN CHARINDEX('___', p.RawKey) > 1 THEN LEFT(p.RawKey, CHARINDEX('___', p.RawKey) - 1) ELSE p.RawKey END, 150),
+                        LEFT(CASE WHEN CHARINDEX('___', p.RawKey) > 1 THEN SUBSTRING(p.RawKey, CHARINDEX('___', p.RawKey) + 3, 50) ELSE '' END, 50)
+                    ORDER BY (SELECT NULL)
+                ) AS rn
+            FROM Parsed p
+            WHERE p.RawVal <> N''
+              AND (
+                    CHARINDEX('___', p.RawKey) <= 1
+                    OR LOWER(p.RawVal) IN (N'1', N'checked', N'true')
+                  )
+        )
+        INSERT INTO [dbo].[REDCAP_RECORD_VALUE]
+            (RawRecordId, MaDuAn, Api_Id, FieldName, ChoiceCode, ValueText, ValueNum, ValueDate)
+        SELECT RawRecordId, MaDuAn, Api_Id, FieldName, ChoiceCode, ValueText, ValueNum, ValueDate
+        FROM Normalized
+        WHERE rn = 1;
+    END
+END
+GO
+
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-19] PROD guard — batch skipped.'; RETURN; END
+PRINT N'  Tạo/cập nhật SP dbo.SP_REDCAP_VALUE_REBUILD...';
+
+IF OBJECT_ID(N'dbo.SP_REDCAP_VALUE_REBUILD', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [dbo].[SP_REDCAP_VALUE_REBUILD] AS BEGIN SET NOCOUNT ON; END');
+GO
+
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-19] PROD guard — batch skipped.'; RETURN; END
+ALTER PROCEDURE [dbo].[SP_REDCAP_VALUE_REBUILD]
+    @MaDuAn         VARCHAR(50),
+    @ApiId          INT = NULL,
+    @RebuiltRecords INT OUTPUT,
+    @InsertedValues INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET @RebuiltRecords = 0;
+    SET @InsertedValues = 0;
+
+    IF OBJECT_ID(N'dbo.REDCAP_RECORD_VALUE', N'U') IS NULL
+       OR OBJECT_ID(N'dbo.REDCAP_RAW_RECORD', N'U') IS NULL
+        RETURN;
+
+    DELETE FROM [dbo].[REDCAP_RECORD_VALUE]
+    WHERE MaDuAn = @MaDuAn
+      AND (@ApiId IS NULL OR Api_Id = @ApiId);
+
+    SELECT @RebuiltRecords = COUNT(1)
+    FROM [dbo].[REDCAP_RAW_RECORD]
+    WHERE MaDuAn = @MaDuAn
+      AND (@ApiId IS NULL OR Api_Id = @ApiId)
+      AND ISNULL(IsDeletedInSource, 0) = 0
+      AND ISJSON(PayloadJson) = 1;
+
+    ;WITH RawSource AS (
+        SELECT Id AS RawRecordId, MaDuAn, Api_Id, PayloadJson
+        FROM [dbo].[REDCAP_RAW_RECORD]
+        WHERE MaDuAn = @MaDuAn
+          AND (@ApiId IS NULL OR Api_Id = @ApiId)
+          AND ISNULL(IsDeletedInSource, 0) = 0
+          AND ISJSON(PayloadJson) = 1
+    ),
+    Parsed AS (
+        SELECT
+            rc.RawRecordId,
+            rc.MaDuAn,
+            rc.Api_Id,
+            CAST(j.[key] AS VARCHAR(250)) AS RawKey,
+            LTRIM(RTRIM(ISNULL(CAST(j.[value] AS NVARCHAR(MAX)), N''))) AS RawVal
+        FROM RawSource rc
+        CROSS APPLY OPENJSON(rc.PayloadJson) j
+        WHERE j.[value] IS NOT NULL
+          AND LOWER(j.[key]) NOT IN ('redcap_event_name', 'redcap_repeat_instrument', 'redcap_repeat_instance', 'redcap_data_access_group')
+    ),
+    Normalized AS (
+        SELECT
+            p.RawRecordId,
+            p.MaDuAn,
+            p.Api_Id,
+            LEFT(CASE WHEN CHARINDEX('___', p.RawKey) > 1 THEN LEFT(p.RawKey, CHARINDEX('___', p.RawKey) - 1) ELSE p.RawKey END, 150) AS FieldName,
+            LEFT(CASE WHEN CHARINDEX('___', p.RawKey) > 1 THEN SUBSTRING(p.RawKey, CHARINDEX('___', p.RawKey) + 3, 50) ELSE '' END, 50) AS ChoiceCode,
+            LEFT(CASE WHEN CHARINDEX('___', p.RawKey) > 1 THEN N'1' ELSE p.RawVal END, 200) AS ValueText,
+            CASE WHEN CHARINDEX('___', p.RawKey) > 1 THEN NULL ELSE TRY_CONVERT(DECIMAL(18,4), p.RawVal) END AS ValueNum,
+            CASE
+                WHEN CHARINDEX('___', p.RawKey) > 1 THEN NULL
+                WHEN LEN(p.RawVal) >= 8 AND p.RawVal LIKE '[12][0-9][0-9][0-9]-%'
+                    THEN COALESCE(TRY_CONVERT(DATETIME, p.RawVal, 126), TRY_CONVERT(DATETIME, p.RawVal))
+                ELSE NULL
+            END AS ValueDate,
+            ROW_NUMBER() OVER (
+                PARTITION BY
+                    p.RawRecordId,
+                    LEFT(CASE WHEN CHARINDEX('___', p.RawKey) > 1 THEN LEFT(p.RawKey, CHARINDEX('___', p.RawKey) - 1) ELSE p.RawKey END, 150),
+                    LEFT(CASE WHEN CHARINDEX('___', p.RawKey) > 1 THEN SUBSTRING(p.RawKey, CHARINDEX('___', p.RawKey) + 3, 50) ELSE '' END, 50)
+                ORDER BY (SELECT NULL)
+            ) AS rn
+        FROM Parsed p
+        WHERE p.RawVal <> N''
+          AND (
+                CHARINDEX('___', p.RawKey) <= 1
+                OR LOWER(p.RawVal) IN (N'1', N'checked', N'true')
+              )
+    )
+    INSERT INTO [dbo].[REDCAP_RECORD_VALUE]
+        (RawRecordId, MaDuAn, Api_Id, FieldName, ChoiceCode, ValueText, ValueNum, ValueDate)
+    SELECT RawRecordId, MaDuAn, Api_Id, FieldName, ChoiceCode, ValueText, ValueNum, ValueDate
+    FROM Normalized
+    WHERE rn = 1;
+
+    SET @InsertedValues = @@ROWCOUNT;
+END
+GO
+
+-- ===================================================================================
+-- §14 OWNERSHIP MARKERS — DAS-19 (BVTL_SYS_SETTING)
+-- ===================================================================================
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-19] PROD guard — batch skipped.'; RETURN; END
+PRINT N'§14 Ghi ownership markers DAS-19 vào BVTL_SYS_SETTING...';
+
+IF OBJECT_ID(N'dbo.BVTL_SYS_SETTING', N'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS19_Owned_REDCAP_RECORD_VALUE')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS19_Owned_REDCAP_RECORD_VALUE', '1', N'DAS-19: Bảng kho giá trị phẳng REDCAP_RECORD_VALUE (nén trang)', 'DAS-19', GETDATE());
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS19_Owned_TVP_RedcapRecordValue')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS19_Owned_TVP_RedcapRecordValue', '1', N'DAS-19: TVP dbo.TVP_RedcapRecordValue', 'DAS-19', GETDATE());
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS19_Owned_SP_REDCAP_VALUE_REBUILD')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS19_Owned_SP_REDCAP_VALUE_REBUILD', '1', N'DAS-19: SP dbo.SP_REDCAP_VALUE_REBUILD', 'DAS-19', GETDATE());
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.BVTL_SYS_SETTING WHERE SettingKey = 'DAS19_Applied')
+        INSERT INTO dbo.BVTL_SYS_SETTING (SettingKey, SettingValue, Description, UpdatedBy, UpdatedDate)
+        VALUES ('DAS19_Applied', '1', N'DAS-19 Gói C (REDCAP_RECORD_VALUE) đã chạy thành công', 'DAS-19', GETDATE());
+
+    PRINT N'  -> Đã ghi ownership markers DAS19.';
+END
+ELSE
+    PRINT N'  Bảng BVTL_SYS_SETTING chưa tồn tại — bỏ qua ownership markers DAS-19.';
+GO
+
+IF SUBSTRING(ISNULL(CONTEXT_INFO(), 0x00), 1, 1) = 0xFF BEGIN PRINT N'[DAS-19] PROD guard — batch skipped.'; RETURN; END
+PRINT N'=== HOÀN TẤT SCRIPT NÂNG CẤP v2.1 (DAS-16 / DAS-18 / DAS-19) ===';
 PRINT N'=== Môi trường: ' + DB_NAME() + N' ===';
 GO

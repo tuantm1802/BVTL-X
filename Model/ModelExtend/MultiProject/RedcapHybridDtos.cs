@@ -28,6 +28,29 @@ namespace Model.ModelExtend.MultiProject
         public bool UsedStoredProc { get; set; }
     }
 
+    public class RedcapRecordValueDto
+    {
+        public long RawRecordId { get; set; }
+        public string MaDuAn { get; set; }
+        public int Api_Id { get; set; }
+        public string FieldName { get; set; }
+        public string ChoiceCode { get; set; } = string.Empty;
+        public string ValueText { get; set; }
+        public decimal? ValueNum { get; set; }
+        public DateTime? ValueDate { get; set; }
+    }
+
+    public class RedcapValueRebuildResultDto
+    {
+        public string MaDuAn { get; set; }
+        public int? ApiId { get; set; }
+        public int RebuiltRecords { get; set; }
+        public int InsertedValues { get; set; }
+        public bool UsedStoredProc { get; set; }
+        public bool SchemaReady { get; set; } = true;
+        public string Message { get; set; }
+    }
+
     public class RedcapDataDictionaryDto
     {
         public int Id { get; set; }

@@ -199,6 +199,7 @@
     <Compile Include="MultiProject\ProjectLifecycleWatchdogRepository.cs" />
     <Compile Include="MultiProject\ProjectLifecycleWatchdogService.cs" />
     <Compile Include="MultiProject\GenericRedcapRepository.cs" />
+    <Compile Include="MultiProject\RedcapValueFlattener.cs" />
     <Compile Include="MultiProject\RedcapSync\RedcapPayloadHasher.cs" />
     <Compile Include="MultiProject\RedcapSync\GenericMetadataDqValidator.cs" />
     <Compile Include="MultiProject\RedcapSync\CD45DreamhSyncHandler.cs" />

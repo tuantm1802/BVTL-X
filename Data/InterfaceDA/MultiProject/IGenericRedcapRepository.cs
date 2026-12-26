@@ -10,5 +10,6 @@ namespace Data.InterfaceDA.MultiProject
         int UpdateRawRecord(RedcapRawRecordDto record);
         int MarkDeletedExcept(string maDuAn, int apiId, IEnumerable<string> presentUniqueKeys);
         RedcapBatchUpsertResult UpsertBatch(string maDuAn, int apiId, IList<RedcapRawRecordDto> batch);
+        RedcapValueRebuildResultDto RebuildValueStore(string maDuAn, int? apiId = null);
     }
 }

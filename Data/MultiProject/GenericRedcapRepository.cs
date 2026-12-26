@@ -321,6 +321,104 @@ namespace Data.MultiProject
             return new RedcapBatchUpsertResult { Inserted = inserted, Updated = updated, Skipped = skipped, UsedStoredProc = false };
         }
 
+        public RedcapValueRebuildResultDto RebuildValueStore(string maDuAn, int? apiId = null)
+        {
+            var res = new RedcapValueRebuildResultDto
+            {
+                MaDuAn = maDuAn,
+                ApiId = apiId
+            };
+            if (string.IsNullOrWhiteSpace(maDuAn))
+            {
+                res.SchemaReady = false;
+                res.Message = "Mã dự án không hợp lệ.";
+                return res;
+            }
+
+            using (var db = new BVTL_REPORTINGEntities())
+            {
+                if (!TableExists(db, "REDCAP_RECORD_VALUE") || !TableExists(db, "REDCAP_RAW_RECORD"))
+                {
+                    res.SchemaReady = false;
+                    res.Message = "Chưa có bảng REDCAP_RECORD_VALUE trên CSDL (vui lòng chạy SQL_MultiProject_v2_1_Schema.sql §11–§14).";
+                    return res;
+                }
+
+                bool spExists = db.Database.SqlQuery<int>(
+                    "SELECT COUNT(1) FROM sys.objects WHERE name = 'SP_REDCAP_VALUE_REBUILD' AND type = 'P'")
+                    .FirstOrDefault() > 0;
+
+                if (spExists)
+                {
+                    var pRebuilt = new SqlParameter("@RebuiltRecords", SqlDbType.Int) { Direction = ParameterDirection.Output };
+                    var pInserted = new SqlParameter("@InsertedValues", SqlDbType.Int) { Direction = ParameterDirection.Output };
+                    db.Database.ExecuteSqlCommand(
+                        "EXEC dbo.SP_REDCAP_VALUE_REBUILD @MaDuAn, @ApiId, @RebuiltRecords OUTPUT, @InsertedValues OUTPUT",
+                        new SqlParameter("MaDuAn", maDuAn.Trim()),
+                        new SqlParameter("ApiId", (object)apiId ?? DBNull.Value),
+                        pRebuilt, pInserted);
+                    res.RebuiltRecords = pRebuilt.Value == DBNull.Value ? 0 : Convert.ToInt32(pRebuilt.Value);
+                    res.InsertedValues = pInserted.Value == DBNull.Value ? 0 : Convert.ToInt32(pInserted.Value);
+                    res.UsedStoredProc = true;
+                    res.Message = string.Format("Đã dựng lại {0} bản ghi ({1} giá trị) bằng SP_REDCAP_VALUE_REBUILD.", res.RebuiltRecords, res.InsertedValues);
+                    return res;
+                }
+
+                // Fallback C# flattener path when table exists without SP
+                db.Database.ExecuteSqlCommand(
+                    "DELETE FROM dbo.REDCAP_RECORD_VALUE WHERE MaDuAn = @MaDuAn AND (@ApiId IS NULL OR Api_Id = @ApiId)",
+                    new SqlParameter("MaDuAn", maDuAn.Trim()),
+                    new SqlParameter("ApiId", (object)apiId ?? DBNull.Value));
+
+                var rawRows = db.Database.SqlQuery<RawPayloadRow>(@"
+                    SELECT Id, MaDuAn, Api_Id, PayloadJson
+                    FROM dbo.REDCAP_RAW_RECORD
+                    WHERE MaDuAn = @MaDuAn
+                      AND (@ApiId IS NULL OR Api_Id = @ApiId)
+                      AND ISNULL(IsDeletedInSource, 0) = 0",
+                    new SqlParameter("MaDuAn", maDuAn.Trim()),
+                    new SqlParameter("ApiId", (object)apiId ?? DBNull.Value)).ToList();
+
+                int insertedValues = 0;
+                foreach (var row in rawRows)
+                {
+                    if (!row.Api_Id.HasValue) continue;
+                    var flat = RedcapValueFlattener.Flatten(row.Id, row.MaDuAn, row.Api_Id.Value, row.PayloadJson);
+                    foreach (var v in flat)
+                    {
+                        db.Database.ExecuteSqlCommand(@"
+                            INSERT INTO dbo.REDCAP_RECORD_VALUE
+                                (RawRecordId, MaDuAn, Api_Id, FieldName, ChoiceCode, ValueText, ValueNum, ValueDate)
+                            VALUES
+                                (@RawRecordId, @MaDuAn, @ApiId, @FieldName, @ChoiceCode, @ValueText, @ValueNum, @ValueDate)",
+                            new SqlParameter("RawRecordId", v.RawRecordId),
+                            new SqlParameter("MaDuAn", v.MaDuAn),
+                            new SqlParameter("ApiId", v.Api_Id),
+                            new SqlParameter("FieldName", v.FieldName),
+                            new SqlParameter("ChoiceCode", v.ChoiceCode ?? string.Empty),
+                            new SqlParameter("ValueText", v.ValueText ?? string.Empty),
+                            new SqlParameter("ValueNum", (object)v.ValueNum ?? DBNull.Value),
+                            new SqlParameter("ValueDate", (object)v.ValueDate ?? DBNull.Value));
+                        insertedValues++;
+                    }
+                }
+
+                res.RebuiltRecords = rawRows.Count;
+                res.InsertedValues = insertedValues;
+                res.UsedStoredProc = false;
+                res.Message = string.Format("Đã dựng lại {0} bản ghi ({1} giá trị) bằng C# flattener.", res.RebuiltRecords, res.InsertedValues);
+                return res;
+            }
+        }
+
+        private class RawPayloadRow
+        {
+            public long Id { get; set; }
+            public string MaDuAn { get; set; }
+            public int? Api_Id { get; set; }
+            public string PayloadJson { get; set; }
+        }
+
         private class RawRecordKeyProjection
         {
             public long Id { get; set; }

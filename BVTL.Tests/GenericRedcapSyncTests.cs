@@ -105,6 +105,9 @@ namespace BVTL.Tests
                 }
                 return new RedcapBatchUpsertResult { Inserted = inserted, Updated = updated, Skipped = skipped, UsedStoredProc = false };
             }
+
+            public RedcapValueRebuildResultDto RebuildValueStore(string maDuAn, int? apiId = null)
+                => new RedcapValueRebuildResultDto { MaDuAn = maDuAn, ApiId = apiId, SchemaReady = true };
         }
 
         private class StubRedcapApiBase : IApiBase

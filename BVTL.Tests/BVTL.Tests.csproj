@@ -114,6 +114,7 @@
     <Compile Include="RedcapDiscoveryTests.cs" />
     <Compile Include="ApiImportAndDictionaryUploadTests.cs" />
     <Compile Include="SyncEngineV2Tests.cs" />
+    <Compile Include="RedcapValueStoreTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config">

@@ -22,6 +22,7 @@ namespace WebApp.Controllers
         private readonly IProjectLifecycleWatchdogService _watchdogService;
         private readonly IMenuProjectFilterService _menuFilterService;
         private readonly IProjectArchiveService _archiveService;
+        private readonly IGenericRedcapRepository _genericRedcapRepo;
 
         public ControlProjectController(
             IProjectManagementService projectMgmtService = null,
@@ -29,7 +30,8 @@ namespace WebApp.Controllers
             IProjectValidityService projectValidityService = null,
             IProjectLifecycleWatchdogService watchdogService = null,
             IMenuProjectFilterService menuFilterService = null,
-            IProjectArchiveService archiveService = null)
+            IProjectArchiveService archiveService = null,
+            IGenericRedcapRepository genericRedcapRepo = null)
         {
             _projectValidityService = projectValidityService ?? new ProjectValidityService();
             _projectMgmtService = projectMgmtService ?? new ProjectManagementService(null, _projectValidityService);
@@ -37,6 +39,7 @@ namespace WebApp.Controllers
             _watchdogService = watchdogService ?? new ProjectLifecycleWatchdogService(null, _projectValidityService, null);
             _menuFilterService = menuFilterService ?? new MenuProjectFilterService();
             _archiveService = archiveService ?? new ProjectArchiveService();
+            _genericRedcapRepo = genericRedcapRepo ?? new GenericRedcapRepository();
         }
 
         // GET: ControlProject
@@ -471,6 +474,19 @@ namespace WebApp.Controllers
             {
                 return null;
             }
+        }
+
+        [HttpPost]
+        public ActionResult RebuildValueStore(string maDuAn, int? apiId = null)
+        {
+            if (!IsCurrentUserAdmin())
+                return AdminDeniedResult();
+
+            if (string.IsNullOrWhiteSpace(maDuAn))
+                return StatusJson(400, false, "INVALID_PROJECT", "Thiếu mã dự án.", null);
+
+            var data = _genericRedcapRepo.RebuildValueStore(maDuAn.Trim(), apiId);
+            return Json(new { success = data.SchemaReady, message = data.Message, data });
         }
 
         private ActionResult AdminDeniedResult()
