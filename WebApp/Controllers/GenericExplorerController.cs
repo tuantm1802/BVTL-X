@@ -12,15 +12,22 @@ namespace WebApp.Controllers
     public class GenericExplorerController : BaseController
     {
         private readonly IGenericDataExplorerService _explorerService;
+        private readonly IProjectAccessService _projectAccessService;
 
-        public GenericExplorerController(IGenericDataExplorerService explorerService = null)
+        public GenericExplorerController(
+            IGenericDataExplorerService explorerService = null,
+            IProjectAccessService projectAccessService = null)
         {
             _explorerService = explorerService ?? new GenericDataExplorerService();
+            _projectAccessService = projectAccessService ?? new ProjectAccessService();
         }
 
         [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public ActionResult Index()
         {
+            string scoped;
+            var gate = CheckUnitScopeGate(null, out scoped, isPageAction: true);
+            if (gate != null) return gate;
             return View();
         }
 
@@ -28,7 +35,10 @@ namespace WebApp.Controllers
         [RequireActiveProject(Mode = ProjectAccessMode.Read)]
         public ActionResult GetSchemaAndFilters(string maDuAn = null, int? apiId = null)
         {
-            string scoped = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
+            string scoped;
+            var gate = CheckUnitScopeGate(maDuAn, out scoped, isPageAction: false);
+            if (gate != null) return gate;
+            if (string.IsNullOrWhiteSpace(scoped)) scoped = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
             if (scoped == "__NO_ACCESS__")
                 return StatusJson(403, false, "PROJECT_ACCESS_DENIED", "Bạn không có quyền truy cập dự án này.", null);
 
@@ -68,7 +78,10 @@ namespace WebApp.Controllers
             int pageIndex = 1,
             int pageSize = 25)
         {
-            string scoped = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
+            string scoped;
+            var gate = CheckUnitScopeGate(maDuAn, out scoped, isPageAction: false);
+            if (gate != null) return gate;
+            if (string.IsNullOrWhiteSpace(scoped)) scoped = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
             if (scoped == "__NO_ACCESS__")
                 return StatusJson(403, false, "PROJECT_ACCESS_DENIED", "Bạn không có quyền truy cập dự án này.", null);
 
@@ -97,7 +110,10 @@ namespace WebApp.Controllers
             string unitFilter = null,
             string completeStatus = null)
         {
-            string scoped = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
+            string scoped;
+            var gate = CheckUnitScopeGate(maDuAn, out scoped, isPageAction: false);
+            if (gate != null) return gate;
+            if (string.IsNullOrWhiteSpace(scoped)) scoped = ResolveActiveProjectCode(maDuAn, legacyUnitTestFallback: "CD45");
             if (scoped == "__NO_ACCESS__")
                 return StatusJson(403, false, "PROJECT_ACCESS_DENIED", "Bạn không có quyền truy cập dự án này.", null);
 
@@ -222,6 +238,45 @@ namespace WebApp.Controllers
                 merged.Rows.AddRange(next.Rows);
             }
             return merged;
+        }
+
+        private ActionResult CheckUnitScopeGate(string maDuAn, out string resolvedMaDuAn, bool isPageAction)
+        {
+            resolvedMaDuAn = maDuAn;
+            if (System.Web.HttpContext.Current == null && (ControllerContext == null || ControllerContext.HttpContext == null || ControllerContext.HttpContext.Session == null))
+                return null;
+
+            if (IsCurrentUserAdmin())
+            {
+                resolvedMaDuAn = string.IsNullOrWhiteSpace(maDuAn) ? GetCurrentProjectCode() : maDuAn.Trim();
+                return null;
+            }
+
+            var user = GetCurrentUserSession();
+            if (user == null)
+                return isPageAction
+                    ? (ActionResult)Redirect("/Login/Index")
+                    : StatusJson(401, false, "UNAUTHENTICATED", "Vui lòng đăng nhập.", null);
+
+            string candidate = string.IsNullOrWhiteSpace(maDuAn) ? GetCurrentProjectCode() : maDuAn.Trim();
+            if (string.IsNullOrWhiteSpace(candidate))
+                return isPageAction
+                    ? (ActionResult)Redirect("/ErrorPage/Forbidden?errorCode=PROJECT_ACCESS_DENIED")
+                    : StatusJson(403, false, "PROJECT_ACCESS_DENIED", "Bạn không có quyền truy cập dự án này.", null);
+
+            var access = _projectAccessService.CheckAccess(user, candidate);
+            if (access == null || !access.CanAccess || !access.CanRead)
+                return isPageAction
+                    ? (ActionResult)Redirect("/ErrorPage/Forbidden?errorCode=PROJECT_ACCESS_DENIED")
+                    : StatusJson(403, false, "PROJECT_ACCESS_DENIED", "Bạn không có quyền truy cập dự án này.", null);
+
+            if (!string.Equals(access.EffectiveCityScopeMode, CityScopeMode.All, StringComparison.OrdinalIgnoreCase))
+                return isPageAction
+                    ? (ActionResult)Redirect("/ErrorPage/Forbidden?errorCode=UNIT_SCOPE_ALL_REQUIRED")
+                    : StatusJson(403, false, "UNIT_SCOPE_ALL_REQUIRED", "Tài khoản phạm vi đơn vị giới hạn (Custom/Inherit) tạm bị chặn ở Khai thác Dữ liệu Đa dự án cho đến v2.1. Vui lòng liên hệ quản trị viên cấp phạm vi All.", null);
+
+            resolvedMaDuAn = access.MaDuAn;
+            return null;
         }
 
         private ActionResult StatusJson(int statusCode, bool success, string errorCode, string message, object data)

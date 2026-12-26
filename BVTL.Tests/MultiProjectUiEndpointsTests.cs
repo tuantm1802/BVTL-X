@@ -522,5 +522,137 @@ namespace BVTL.Tests
                 Assert.IsFalse(secret.IsMatch(txt), "Secret literal detected in: " + rel);
             }
         }
+
+        // ── 6. DAS-15B (v2.0.1 pre-go-live hotfix) tests ────────────────────────
+
+        private class FakeUnitScopeAccessService : IProjectAccessService
+        {
+            public ProjectAccessResult NextAccess { get; set; }
+            public ProjectAccessResult CheckAccess(UserLogin user, string maDuAn, DateTime? now = null) => NextAccess;
+            public List<ProjectAccessResult> GetUserAccessibleProjects(UserLogin user, DateTime? now = null) => new List<ProjectAccessResult>();
+            public bool CanReadProject(UserLogin user, string maDuAn, DateTime? now = null) => NextAccess != null && NextAccess.CanRead;
+            public bool CanWriteProject(UserLogin user, string maDuAn, DateTime? now = null) => NextAccess != null && NextAccess.CanWrite;
+            public bool CanSyncProject(UserLogin user, string maDuAn, DateTime? now = null) => NextAccess != null && NextAccess.CanSync;
+        }
+
+        private class TestableGenericExplorerController : GenericExplorerController
+        {
+            public UserLogin FakeUser { get; set; }
+            public TestableGenericExplorerController(IGenericDataExplorerService svc, IProjectAccessService acc)
+                : base(svc, acc) { }
+            protected override UserLogin GetCurrentUserSession() => FakeUser;
+            protected override string GetCurrentProjectCode() => "DEMO_P2";
+        }
+
+        private class InMemoryApiRegistryRepo : IApiRegistryRepository
+        {
+            private int _nextId = 1;
+            public List<ApiStoredRecordDto> Apis { get; } = new List<ApiStoredRecordDto>();
+            public List<ApiStoredRecordDto> GetApis(string maDuAn = null) => Apis;
+            public ApiStoredRecordDto GetApiById(int apiId) => Apis.FirstOrDefault(a => a.Api_Id == apiId);
+            public ApiStoredRecordDto GetApiByCode(string apiCode) => Apis.FirstOrDefault(a => string.Equals(a.Api_Code, apiCode, StringComparison.OrdinalIgnoreCase));
+            public int InsertApi(ApiStoredRecordDto record) { record.Api_Id = _nextId++; Apis.Add(record); return record.Api_Id; }
+            public void UpdateApi(ApiStoredRecordDto record)
+            {
+                var idx = Apis.FindIndex(a => a.Api_Id == record.Api_Id);
+                if (idx >= 0) Apis[idx] = record;
+            }
+            public void SetApiActive(int apiId, bool isActive) { }
+            public int GetLatestDictVersion(string maDuAn, int apiId) => 0;
+            public List<RedcapDataDictionaryDto> GetDataDictionary(string maDuAn, int apiId, int? dictVersion = null) => new List<RedcapDataDictionaryDto>();
+            public void SaveDataDictionaryVersion(string maDuAn, int apiId, int dictVersion, List<RedcapDataDictionaryDto> fields) { }
+            public void WriteAuditLog(AuditLogDto audit) { }
+        }
+
+        [TestMethod]
+        public void GenericExplorerController_BlocksCustomAndInheritScopes_AllowsAllAndAdmin()
+        {
+            var repo = new FakeExplorerRepo();
+            var acc = new FakeUnitScopeAccessService();
+            var ctrl = new TestableGenericExplorerController(MakeExplorer(repo), acc);
+            ctrl.ControllerContext = new ControllerContext(new FakeHttpContext(), new RouteData(), ctrl);
+
+            // Non-admin with Custom scope -> 403 UNIT_SCOPE_ALL_REQUIRED
+            ctrl.FakeUser = new UserLogin { UserID = 20, UserName = "p2_custom", IsAdmin = false };
+            acc.NextAccess = new ProjectAccessResult
+            {
+                CanAccess = true, CanRead = true, MaDuAn = "DEMO_P2",
+                EffectiveCityScopeMode = CityScopeMode.Custom, EffectiveCustomCityCodes = "HNO"
+            };
+            var rCustom = ctrl.QueryData("DEMO_P2") as JsonResult;
+            Assert.AreEqual(403, ctrl.Response.StatusCode);
+            Assert.AreEqual("UNIT_SCOPE_ALL_REQUIRED", rCustom.Data.GetType().GetProperty("errorCode").GetValue(rCustom.Data));
+
+            // Non-admin with Inherit scope -> 403 UNIT_SCOPE_ALL_REQUIRED
+            ctrl.Response.StatusCode = 200;
+            acc.NextAccess.EffectiveCityScopeMode = CityScopeMode.Inherit;
+            var rInherit = ctrl.ExportExcel("DEMO_P2") as JsonResult;
+            Assert.AreEqual(403, ctrl.Response.StatusCode);
+            Assert.AreEqual("UNIT_SCOPE_ALL_REQUIRED", rInherit.Data.GetType().GetProperty("errorCode").GetValue(rInherit.Data));
+
+            // Non-admin with All scope -> 200
+            ctrl.Response.StatusCode = 200;
+            acc.NextAccess.EffectiveCityScopeMode = CityScopeMode.All;
+            var rAll = ctrl.QueryData("DEMO_P2") as JsonResult;
+            Assert.AreEqual(200, ctrl.Response.StatusCode);
+            Assert.AreEqual(true, rAll.Data.GetType().GetProperty("success").GetValue(rAll.Data));
+
+            // Admin bypasses scope gate -> 200
+            ctrl.Response.StatusCode = 200;
+            ctrl.FakeUser = new UserLogin { UserID = 1, UserName = "admin", IsAdmin = true };
+            var rAdmin = ctrl.QueryData("DEMO_P2") as JsonResult;
+            Assert.AreEqual(200, ctrl.Response.StatusCode);
+            Assert.AreEqual(true, rAdmin.Data.GetType().GetProperty("success").GetValue(rAdmin.Data));
+        }
+
+        [TestMethod]
+        public void ApiRegistryService_SaveApi_DefaultsRawForGenericAndPreservesExplicit()
+        {
+            var repo = new InMemoryApiRegistryRepo();
+            var svc = new ApiRegistryService(repo, new SecretProtector(TestMasterKey), null);
+
+            var rGeneric = svc.SaveApi(new ApiUpsertRequest
+            {
+                Api_Code = "GEN_01", MaDuAn = "DEMO_P2", HrefApi = "https://redcap.local/api/",
+                PlainTokenApi = "TOK1234567890", TableNameSaveData = null
+            }, "admin", 1, null);
+            Assert.IsTrue(rGeneric.Success, rGeneric.Message);
+            Assert.AreEqual("raw", repo.GetApiById(rGeneric.Data.Api_Id).RawOrLabel);
+            Assert.AreEqual("raw", rGeneric.Data.RawOrLabel);
+
+            var rLegacy = svc.SaveApi(new ApiUpsertRequest
+            {
+                Api_Code = "LEG_01", MaDuAn = "CD45", HrefApi = "https://redcap.local/api/",
+                PlainTokenApi = "TOK1234567890", TableNameSaveData = "CD45_KH"
+            }, "admin", 1, null);
+            Assert.IsTrue(rLegacy.Success, rLegacy.Message);
+            Assert.AreEqual("label", repo.GetApiById(rLegacy.Data.Api_Id).RawOrLabel);
+
+            var rExplicit = svc.SaveApi(new ApiUpsertRequest
+            {
+                Api_Code = "GEN_02", MaDuAn = "DEMO_P2", HrefApi = "https://redcap.local/api/",
+                PlainTokenApi = "TOK1234567890", TableNameSaveData = null, RawOrLabel = "label"
+            }, "admin", 1, null);
+            Assert.IsTrue(rExplicit.Success, rExplicit.Message);
+            Assert.AreEqual("label", repo.GetApiById(rExplicit.Data.Api_Id).RawOrLabel);
+        }
+
+        [TestMethod]
+        public void ControlProjectAndMenuViews_ContainDas15BFixes()
+        {
+            var root = GetSolutionRoot();
+            var idx = File.ReadAllText(Path.Combine(root, @"WebApp\Views\ControlProject\Index.cshtml"), Encoding.UTF8);
+            var menu = File.ReadAllText(Path.Combine(root, @"WebApp\Views\Shared\_MenuLeft.cshtml"), Encoding.UTF8);
+
+            Assert.IsTrue(idx.Contains("extendForm.AddedMonths"), "Expected extendForm.AddedMonths");
+            Assert.IsFalse(idx.Contains("extendForm.AddMonths"), "Found stale extendForm.AddMonths");
+            Assert.IsTrue(idx.Contains("wizard.api.PlainTokenApi"), "Expected wizard.api.PlainTokenApi");
+            Assert.IsTrue(idx.Contains("apiForm.PlainTokenApi"), "Expected apiForm.PlainTokenApi");
+            Assert.IsFalse(idx.Contains("wizard.api.PlainToken\""), "Found stale wizard.api.PlainToken");
+            Assert.IsFalse(idx.Contains("apiForm.PlainToken\""), "Found stale apiForm.PlainToken");
+            Assert.IsTrue(idx.Contains("j.data.MessageRedacted"), "Expected j.data.MessageRedacted");
+            Assert.IsTrue(idx.Contains("if (!j2.success)"), "Expected SaveApi failure guard in submitWizard");
+            Assert.IsTrue(menu.Contains("/ControlProject/Index#archive"), "Expected #archive link in _MenuLeft.cshtml");
+        }
     }
 }

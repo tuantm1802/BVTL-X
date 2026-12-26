@@ -123,6 +123,22 @@ namespace Data.MultiProject
                     : existing.TokenMaskedPreview;
             }
 
+            string resolvedRawOrLabel;
+            if (!string.IsNullOrWhiteSpace(request.RawOrLabel))
+            {
+                resolvedRawOrLabel = string.Equals(request.RawOrLabel.Trim(), "raw", StringComparison.OrdinalIgnoreCase)
+                    ? "raw"
+                    : "label";
+            }
+            else if (isUpdate && !string.IsNullOrWhiteSpace(existing.RawOrLabel))
+            {
+                resolvedRawOrLabel = existing.RawOrLabel;
+            }
+            else
+            {
+                resolvedRawOrLabel = string.IsNullOrWhiteSpace(request.TableNameSaveData) ? "raw" : "label";
+            }
+
             var record = new ApiStoredRecordDto
             {
                 Api_Id = isUpdate ? existing.Api_Id : 0,
@@ -147,7 +163,8 @@ namespace Data.MultiProject
                 TokenLastUpdatedAt = tokenUpdatedAt,
                 TokenMaskedPreview = maskedPreview,
                 LastSyncStatus = isUpdate ? existing.LastSyncStatus : null,
-                LastRecordCount = isUpdate ? existing.LastRecordCount : null
+                LastRecordCount = isUpdate ? existing.LastRecordCount : null,
+                RawOrLabel = resolvedRawOrLabel
             };
 
             if (isUpdate)
@@ -592,7 +609,8 @@ namespace Data.MultiProject
                 TokenLastUpdatedAt = row.TokenLastUpdatedAt,
                 TokenMaskedPreview = preview,
                 LastSyncStatus = row.LastSyncStatus,
-                LastRecordCount = row.LastRecordCount
+                LastRecordCount = row.LastRecordCount,
+                RawOrLabel = row.RawOrLabel
             };
         }
     }

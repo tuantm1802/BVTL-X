@@ -435,7 +435,11 @@ namespace BVTL.Tests
             };
             projRepo.UserAssignments["10"] = new List<NguoiDungDuAnDto>
             {
-                new NguoiDungDuAnDto { NguoiDungId = 10, MaDuAn = "CD45", IsActive = true }
+                new NguoiDungDuAnDto { NguoiDungId = 10, MaDuAn = "CD45", CityScopeMode = CityScopeMode.All, IsActive = true }
+            };
+            projRepo.UserAssignments["11"] = new List<NguoiDungDuAnDto>
+            {
+                new NguoiDungDuAnDto { NguoiDungId = 11, MaDuAn = "CD45", CityScopeMode = CityScopeMode.Custom, CustomCityCodes = "HNO", IsActive = true }
             };
 
             var ctrl = new TestableControlProjectController(svc, new ProjectAccessService(projRepo))
@@ -449,7 +453,16 @@ namespace BVTL.Tests
             Assert.IsNotNull(allowed);
             Assert.AreEqual("application/zip", allowed.ContentType);
 
+            // Custom-scope member -> 403 SNAPSHOT_SCOPE_ALL_REQUIRED (DAS-15B)
+            ctrl.Response.StatusCode = 200;
+            ctrl.FakeUser = new UserLogin { UserID = 11, UserName = "scoped_member", IsAdmin = false };
+            var deniedScope = ctrl.DownloadSnapshot(created.Data.Id) as JsonResult;
+            Assert.AreEqual(403, ctrl.Response.StatusCode);
+            Assert.IsNotNull(deniedScope);
+            Assert.AreEqual("SNAPSHOT_SCOPE_ALL_REQUIRED", deniedScope.Data.GetType().GetProperty("errorCode").GetValue(deniedScope.Data));
+
             // Unassigned user -> 403
+            ctrl.Response.StatusCode = 200;
             ctrl.FakeUser = new UserLogin { UserID = 99, UserName = "intruder", IsAdmin = false };
             ctrl.DownloadSnapshot(created.Data.Id);
             Assert.AreEqual(403, ctrl.Response.StatusCode);

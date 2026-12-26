@@ -35,6 +35,12 @@ namespace WebApp.Controllers
                 ViewBag.Title = "Dự án ở chế độ chỉ đọc";
                 ViewBag.Message = "Dự án này đã hết hạn hoặc đang trong thời gian ân hạn. Theo chế độ Mode A, bạn vẫn có thể xem chỉ đọc và tải báo cáo khóa sổ, nhưng mọi thao tác ghi hoặc đồng bộ dữ liệu đã bị khóa.";
             }
+            else if (string.Equals(ViewBag.ErrorCode, "UNIT_SCOPE_ALL_REQUIRED", StringComparison.OrdinalIgnoreCase)
+                     || string.Equals(ViewBag.ErrorCode, "SNAPSHOT_SCOPE_ALL_REQUIRED", StringComparison.OrdinalIgnoreCase))
+            {
+                ViewBag.Title = "Phạm vi đơn vị chưa được hỗ trợ";
+                ViewBag.Message = "Tài khoản có phạm vi đơn vị giới hạn (Custom/Inherit) tạm chưa được truy cập dữ liệu toàn dự án ở phiên bản v2.0. Vui lòng liên hệ quản trị viên cấp phạm vi toàn dự án (All) hoặc chờ bản v2.1.";
+            }
             else
             {
                 ViewBag.Title = "Không có quyền truy cập dự án";

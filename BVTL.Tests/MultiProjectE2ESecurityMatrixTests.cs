@@ -561,7 +561,11 @@ namespace BVTL.Tests
             };
             projRepo.UserAssignments["10"] = new List<NguoiDungDuAnDto>
             {
-                new NguoiDungDuAnDto { NguoiDungId = 10, MaDuAn = "CD45", IsActive = true }
+                new NguoiDungDuAnDto { NguoiDungId = 10, MaDuAn = "CD45", CityScopeMode = CityScopeMode.All, IsActive = true }
+            };
+            projRepo.UserAssignments["11"] = new List<NguoiDungDuAnDto>
+            {
+                new NguoiDungDuAnDto { NguoiDungId = 11, MaDuAn = "CD45", CityScopeMode = CityScopeMode.Custom, CustomCityCodes = "HCM", IsActive = true }
             };
 
             var ctrl = new TestableControlProjectController(svc, new ProjectAccessService(projRepo))
@@ -573,8 +577,16 @@ namespace BVTL.Tests
 
             var result = ctrl.DownloadSnapshot(created.Data.Id) as FileContentResult;
 
-            Assert.IsNotNull(result, "Member thuộc CD45 Expired (Mode A) phải được tải Frozen Snapshot ZIP.");
+            Assert.IsNotNull(result, "Member thuộc CD45 Expired (Mode A, CityScopeMode=All) phải được tải Frozen Snapshot ZIP.");
             Assert.AreEqual("application/zip", result.ContentType);
+
+            // DAS-15B: Member có CityScopeMode=Custom bị chặn 403 SNAPSHOT_SCOPE_ALL_REQUIRED
+            ctrl.Response.StatusCode = 200;
+            ctrl.FakeUser = new UserLogin { UserID = 11, UserName = "scoped_member", IsAdmin = false };
+            var scopedRes = ctrl.DownloadSnapshot(created.Data.Id) as JsonResult;
+            Assert.AreEqual(403, ctrl.Response.StatusCode);
+            Assert.IsNotNull(scopedRes);
+            Assert.AreEqual("SNAPSHOT_SCOPE_ALL_REQUIRED", scopedRes.Data.GetType().GetProperty("errorCode").GetValue(scopedRes.Data));
         }
 
         [TestMethod]

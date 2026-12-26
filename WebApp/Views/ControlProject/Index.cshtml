@@ -300,7 +300,7 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label fw-semibold">API Token (sẽ được mã hóa AES-256)</label>
-                        <input type="password" class="form-control" x-model="wizard.api.PlainToken" placeholder="Nhập token REDCap..." autocomplete="new-password" />
+                        <input type="password" class="form-control" x-model="wizard.api.PlainTokenApi" placeholder="Nhập token REDCap..." autocomplete="new-password" />
                     </div>
                     <div class="col-md-3">
                         <label class="form-label fw-semibold">FormNames (CSV)</label>
@@ -311,7 +311,7 @@
                         <input type="number" class="form-control" min="10" max="300" x-model.number="wizard.api.TimeoutSeconds" />
                     </div>
                     <div class="col-12 d-flex align-items-center gap-2">
-                        <button type="button" class="btn btn-outline-info btn-sm" @@click="testWizardApi()" :disabled="busy || !wizard.api.HrefApi || !wizard.api.PlainToken">
+                        <button type="button" class="btn btn-outline-info btn-sm" @@click="testWizardApi()" :disabled="busy || !wizard.api.HrefApi || !wizard.api.PlainTokenApi">
                             <i class="fas fa-vial me-1"></i>Test Connection
                         </button>
                         <span class="small" :class="wizard.testResult.ok ? 'text-success' : 'text-danger'" x-text="wizard.testResult.msg"></span>
@@ -689,14 +689,14 @@
                     <div class="col-12">
                         <label class="form-label small fw-semibold">Gia hạn thêm</label>
                         <div class="btn-group w-100">
-                            <button type="button" class="btn btn-sm" :class="extendForm.AddMonths === 6 ? 'btn-primary' : 'btn-outline-primary'" @@click="extendForm.AddMonths = 6; extendForm.NewEndDate = ''">+6 tháng</button>
-                            <button type="button" class="btn btn-sm" :class="extendForm.AddMonths === 12 ? 'btn-primary' : 'btn-outline-primary'" @@click="extendForm.AddMonths = 12; extendForm.NewEndDate = ''">+12 tháng</button>
-                            <button type="button" class="btn btn-sm" :class="extendForm.AddMonths === 24 ? 'btn-primary' : 'btn-outline-primary'" @@click="extendForm.AddMonths = 24; extendForm.NewEndDate = ''">+24 tháng</button>
+                            <button type="button" class="btn btn-sm" :class="extendForm.AddedMonths === 6 ? 'btn-primary' : 'btn-outline-primary'" @@click="extendForm.AddedMonths = 6; extendForm.NewEndDate = ''">+6 tháng</button>
+                            <button type="button" class="btn btn-sm" :class="extendForm.AddedMonths === 12 ? 'btn-primary' : 'btn-outline-primary'" @@click="extendForm.AddedMonths = 12; extendForm.NewEndDate = ''">+12 tháng</button>
+                            <button type="button" class="btn btn-sm" :class="extendForm.AddedMonths === 24 ? 'btn-primary' : 'btn-outline-primary'" @@click="extendForm.AddedMonths = 24; extendForm.NewEndDate = ''">+24 tháng</button>
                         </div>
                     </div>
                     <div class="col-12">
                         <label class="form-label small fw-semibold">Hoặc chọn ngày kết thúc mới</label>
-                        <input type="date" class="form-control form-control-sm" x-model="extendForm.NewEndDate" @@input="if(extendForm.NewEndDate) extendForm.AddMonths = null" />
+                        <input type="date" class="form-control form-control-sm" x-model="extendForm.NewEndDate" @@input="if(extendForm.NewEndDate) extendForm.AddedMonths = null" />
                     </div>
                     <div class="col-12">
                         <label class="form-label small fw-semibold">Số QĐ / Lý do gia hạn</label>
@@ -794,7 +794,7 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold">Token REDCap <span class="text-muted" x-show="apiForm.Api_Id">(để trống giữ nguyên token cũ)</span></label>
-                        <input type="password" class="form-control form-control-sm" x-model="apiForm.PlainToken" autocomplete="new-password" />
+                        <input type="password" class="form-control form-control-sm" x-model="apiForm.PlainTokenApi" autocomplete="new-password" />
                     </div>
                     <div class="col-md-3">
                         <label class="form-label small fw-semibold">FormNames (CSV)</label>
@@ -936,7 +936,8 @@ function multiProjectAdmin() {
         wizardStep: 1,
         wizard: {
             project: { MaDuAn: '', TenDuAn: '', ProjectType: 'GENERIC_REDCAP', UnitMappingMode: 'DAG', UnitMappingField: '', ThemeColor: '#4e73df', Description: '', StartDate: '', DurationMonths: 12, GracePeriodDays: 30, ReadOnlyOnExpire: true, AutoPauseSyncOnExpire: true, MaskPiiAfterExpiry: false },
-            api: { Api_Code: '', HrefApi: '', PlainToken: '', FormNames: '', TimeoutSeconds: 60 },
+            api: { Api_Code: '', HrefApi: '', PlainTokenApi: '', FormNames: '', TimeoutSeconds: 60 },
+            createdProjectCode: '',
             testResult: { ok: false, msg: '' }
         },
         apis: [],
@@ -952,10 +953,10 @@ function multiProjectAdmin() {
         snapshotForm: { SnapshotType: 'MANUAL_SNAPSHOT', PeriodLabel: '', ForceMaskPii: false },
         audit: { Items: [], AvailableActionCodes: [], TotalRows: 0, PageIndex: 1, TotalPages: 1 },
         auditFilter: { maDuAn: '', actionCode: '', userName: '', fromDate: '', toDate: '', keyword: '' },
-        extendForm: { MaDuAn: '', AddMonths: 12, NewEndDate: '', Reason: '' },
+        extendForm: { MaDuAn: '', AddedMonths: 12, NewEndDate: '', Reason: '' },
         statusForm: { MaDuAn: '', TargetStatus: 'Suspended', Reason: '' },
         flagsForm: { MaDuAn: '', Flags: [] },
-        apiForm: { Api_Id: 0, MaDuAn: '', Api_Code: '', NameSyncdata: '', HrefApi: '', ReportId: '', PlainToken: '', FormNames: '', FilterLogic: '', ExportDataAccessGroups: false, TimeoutSeconds: 60, IsActive: true },
+        apiForm: { Api_Id: 0, MaDuAn: '', Api_Code: '', NameSyncdata: '', HrefApi: '', ReportId: '', PlainTokenApi: '', FormNames: '', FilterLogic: '', ExportDataAccessGroups: false, TimeoutSeconds: 60, IsActive: true },
         assignForm: { NguoiDungId: 0, MaDuAn: '', RoleId: '', CityScopeMode: 'Inherit', CustomCityCodes: '', ValidFrom: '', ValidTo: '', IsDefault: false, IsActive: true },
 
         init() {
@@ -1031,7 +1032,7 @@ function multiProjectAdmin() {
             } finally { this.busy = false; }
         },
         openExtendModal(proj) {
-            this.extendForm = { MaDuAn: proj.MaDuAn, AddMonths: 12, NewEndDate: '', Reason: '' };
+            this.extendForm = { MaDuAn: proj.MaDuAn, AddedMonths: 12, NewEndDate: '', Reason: '' };
             new bootstrap.Modal(document.getElementById('mpExtendModal')).show();
         },
         async submitExtend() {
@@ -1084,33 +1085,41 @@ function multiProjectAdmin() {
             try {
                 const r = await fetch('/Api/TestConnection', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ hrefApi: this.wizard.api.HrefApi, plainToken: this.wizard.api.PlainToken, timeoutSeconds: this.wizard.api.TimeoutSeconds || 30 })
+                    body: JSON.stringify({ hrefApi: this.wizard.api.HrefApi, plainToken: this.wizard.api.PlainTokenApi, timeoutSeconds: this.wizard.api.TimeoutSeconds || 30 })
                 });
                 const j = await r.json();
-                this.wizard.testResult = { ok: !!j.success, msg: (j.data && j.data.Message) || (j.success ? 'Kết nối thành công!' : 'Thất bại.') };
+                this.wizard.testResult = { ok: !!j.success, msg: (j.data && (j.data.MessageRedacted || j.data.Message)) || (j.success ? 'Kết nối thành công!' : 'Thất bại.') };
             } finally { this.busy = false; }
         },
         async submitWizard() {
             this.busy = true;
             try {
-                const r1 = await fetch('/ControlProject/CreateProject', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(this.wizard.project)
-                });
-                const j1 = await r1.json();
-                if (!j1.success) { this.notify(j1.message || 'Lỗi tạo dự án.', true); return; }
+                if (this.wizard.createdProjectCode !== this.wizard.project.MaDuAn) {
+                    const r1 = await fetch('/ControlProject/CreateProject', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(this.wizard.project)
+                    });
+                    const j1 = await r1.json();
+                    if (!j1.success) { this.notify(j1.message || 'Lỗi tạo dự án.', true); return; }
+                    this.wizard.createdProjectCode = this.wizard.project.MaDuAn;
+                }
 
-                if (this.wizard.api.Api_Code && this.wizard.api.HrefApi && this.wizard.api.PlainToken) {
+                if (this.wizard.api.Api_Code && this.wizard.api.HrefApi && this.wizard.api.PlainTokenApi) {
                     const r2 = await fetch('/Api/SaveApi', {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ ...this.wizard.api, MaDuAn: this.wizard.project.MaDuAn, IsActive: true })
                     });
                     const j2 = await r2.json();
-                    if (j2.success && j2.data && j2.data.Api_Id) {
+                    if (!j2.success) {
+                        this.notify('Đã tạo dự án nhưng lưu API thất bại: ' + (j2.message || 'Lỗi không xác định'), true);
+                        return;
+                    }
+                    if (j2.data && j2.data.Api_Id) {
                         await fetch('/Api/SyncMetadata?apiId=' + j2.data.Api_Id, { method: 'POST' });
                     }
                 }
                 this.notify('Khởi tạo dự án ' + this.wizard.project.MaDuAn + ' thành công!', false);
+                this.wizard.createdProjectCode = '';
                 this.wizardStep = 1;
                 this.switchTab('portfolio');
             } finally { this.busy = false; }
@@ -1126,7 +1135,7 @@ function multiProjectAdmin() {
             if (j.success) this.syncLogs = j.data || [];
         },
         openApiModal(a) {
-            this.apiForm = a ? { ...a, PlainToken: '' } : { Api_Id: 0, MaDuAn: this.apiFilterProject || '', Api_Code: '', NameSyncdata: '', HrefApi: '', ReportId: '', PlainToken: '', FormNames: '', FilterLogic: '', ExportDataAccessGroups: false, TimeoutSeconds: 60, IsActive: true };
+            this.apiForm = a ? { ...a, PlainTokenApi: '' } : { Api_Id: 0, MaDuAn: this.apiFilterProject || '', Api_Code: '', NameSyncdata: '', HrefApi: '', ReportId: '', PlainTokenApi: '', FormNames: '', FilterLogic: '', ExportDataAccessGroups: false, TimeoutSeconds: 60, IsActive: true };
             new bootstrap.Modal(document.getElementById('mpApiModal')).show();
         },
         async submitApi() {
@@ -1141,7 +1150,7 @@ function multiProjectAdmin() {
         async testSavedApi(apiId) {
             const r = await fetch('/Api/TestConnection?apiId=' + apiId, { method: 'POST' });
             const j = await r.json();
-            this.notify((j.data && j.data.Message) || (j.success ? 'Kết nối OK!' : 'Lỗi kết nối.'), !j.success);
+            this.notify((j.data && (j.data.MessageRedacted || j.data.Message)) || (j.success ? 'Kết nối OK!' : 'Lỗi kết nối.'), !j.success);
         },
         async syncMetadata(a) {
             const r = await fetch('/Api/SyncMetadata?apiId=' + a.Api_Id, { method: 'POST' });

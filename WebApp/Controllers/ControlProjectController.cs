@@ -353,6 +353,10 @@ namespace WebApp.Controllers
                 var access = _projectAccessService.CheckAccess(user, target.MaDuAn);
                 if (access == null || !access.CanAccess || !access.CanRead)
                     return StatusJson(403, false, "PROJECT_ACCESS_DENIED", "Bạn không có quyền tải gói bàn giao của dự án này.", null);
+
+                // DAS-15B (v2.0.1 fail-closed): gói ZIP chứa dữ liệu toàn bộ đơn vị → chỉ Admin hoặc CityScopeMode=All được tải
+                if (!string.Equals(access.EffectiveCityScopeMode, CityScopeMode.All, StringComparison.OrdinalIgnoreCase))
+                    return StatusJson(403, false, "SNAPSHOT_SCOPE_ALL_REQUIRED", "Gói bàn giao ZIP chứa dữ liệu toàn bộ đơn vị; chỉ quản trị viên hoặc tài khoản phạm vi toàn dự án (All) mới được tải.", null);
             }
 
             var result = _archiveService.LoadSnapshotForDownload(

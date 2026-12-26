@@ -36,7 +36,8 @@ namespace Data.MultiProject
             TokenLastUpdatedAt,
             TokenMaskedPreview,
             LastSyncStatus,
-            LastRecordCount";
+            LastRecordCount,
+            RawOrLabel";
 
         private static bool TableExists(BVTL_REPORTINGEntities db, string tableName)
         {
@@ -89,12 +90,12 @@ namespace Data.MultiProject
                         Api_Code, maduan, NameSyncdata, HrefApi, BaseServerUrl, TypeApi,
                         TokenApi, TableNameSaveData, IsActive, ReportId, TimeReCall,
                         FormNames, FilterLogic, ExportDataAccessGroups, TimeoutSeconds, MaxRetries,
-                        IsTokenEncrypted, TokenKeyVersion, TokenLastUpdatedAt, TokenMaskedPreview
+                        IsTokenEncrypted, TokenKeyVersion, TokenLastUpdatedAt, TokenMaskedPreview, RawOrLabel
                     ) VALUES (
                         @Api_Code, @MaDuAn, @NameSyncdata, @HrefApi, @BaseServerUrl, @TypeApi,
                         @TokenApi, @TableNameSaveData, @IsActive, @ReportId, @TimeReCall,
                         @FormNames, @FilterLogic, @ExportDataAccessGroups, @TimeoutSeconds, @MaxRetries,
-                        @IsTokenEncrypted, @TokenKeyVersion, @TokenLastUpdatedAt, @TokenMaskedPreview
+                        @IsTokenEncrypted, @TokenKeyVersion, @TokenLastUpdatedAt, @TokenMaskedPreview, @RawOrLabel
                     );
                     SELECT CAST(SCOPE_IDENTITY() AS INT);";
 
@@ -128,7 +129,8 @@ namespace Data.MultiProject
                         IsTokenEncrypted       = @IsTokenEncrypted,
                         TokenKeyVersion        = @TokenKeyVersion,
                         TokenLastUpdatedAt     = @TokenLastUpdatedAt,
-                        TokenMaskedPreview     = @TokenMaskedPreview
+                        TokenMaskedPreview     = @TokenMaskedPreview,
+                        RawOrLabel             = @RawOrLabel
                     WHERE Api_Id = @Api_Id";
 
                 var list = new List<object>(BuildApiParameters(record))
@@ -301,7 +303,8 @@ namespace Data.MultiProject
                 new SqlParameter("IsTokenEncrypted", record.IsTokenEncrypted),
                 new SqlParameter("TokenKeyVersion", (object)record.TokenKeyVersion ?? DBNull.Value),
                 new SqlParameter("TokenLastUpdatedAt", (object)record.TokenLastUpdatedAt ?? DBNull.Value),
-                new SqlParameter("TokenMaskedPreview", (object)record.TokenMaskedPreview ?? DBNull.Value)
+                new SqlParameter("TokenMaskedPreview", (object)record.TokenMaskedPreview ?? DBNull.Value),
+                new SqlParameter("RawOrLabel", (object)record.RawOrLabel ?? DBNull.Value)
             };
         }
     }
