@@ -89,6 +89,28 @@ namespace Data.MultiProject
                     return ProjectOperationResult<ApiRegistryItemDto>.Fail("TOKEN_REQUIRED", "Bắt buộc nhập TokenApi khi tạo mới.");
             }
 
+            string resolvedExportMode;
+            if (!string.IsNullOrWhiteSpace(request.ExportMode))
+            {
+                resolvedExportMode = string.Equals(request.ExportMode.Trim(), "REPORT", StringComparison.OrdinalIgnoreCase)
+                    ? "REPORT"
+                    : "RECORD";
+            }
+            else if (isUpdate && !string.IsNullOrWhiteSpace(existing.ExportMode))
+            {
+                resolvedExportMode = existing.ExportMode.Trim().ToUpperInvariant();
+            }
+            else
+            {
+                resolvedExportMode = "RECORD";
+            }
+
+            if (string.Equals(resolvedExportMode, "REPORT", StringComparison.OrdinalIgnoreCase)
+                && string.IsNullOrWhiteSpace(request.ReportId))
+                return ProjectOperationResult<ApiRegistryItemDto>.Fail(
+                    "EXPORT_MODE_REPORT_REQUIRES_REPORTID",
+                    "ExportMode=REPORT yêu cầu phải có ReportId.");
+
             string storedToken;
             bool isEncrypted;
             string keyVersion;
@@ -164,7 +186,8 @@ namespace Data.MultiProject
                 TokenMaskedPreview = maskedPreview,
                 LastSyncStatus = isUpdate ? existing.LastSyncStatus : null,
                 LastRecordCount = isUpdate ? existing.LastRecordCount : null,
-                RawOrLabel = resolvedRawOrLabel
+                RawOrLabel = resolvedRawOrLabel,
+                ExportMode = resolvedExportMode
             };
 
             if (isUpdate)
@@ -610,7 +633,8 @@ namespace Data.MultiProject
                 TokenMaskedPreview = preview,
                 LastSyncStatus = row.LastSyncStatus,
                 LastRecordCount = row.LastRecordCount,
-                RawOrLabel = row.RawOrLabel
+                RawOrLabel = row.RawOrLabel,
+                ExportMode = string.IsNullOrWhiteSpace(row.ExportMode) ? "RECORD" : row.ExportMode
             };
         }
     }

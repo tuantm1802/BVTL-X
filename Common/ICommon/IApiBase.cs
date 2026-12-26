@@ -41,5 +41,7 @@ namespace Common.ICommon
         Task<HttpResponseMessage> FetchRedcapMetadataAsync(string url, string token, int timeoutSeconds = 60);
 
         Task<HttpResponseMessage> TestRedcapConnectionAsync(string url, string token, int timeoutSeconds = 30);
+
+        Task<HttpResponseMessage> FetchRedcapContentAsync(string url, string token, string content, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, string>> extraParams = null, int timeoutSeconds = 60);
     }
 }

@@ -314,7 +314,49 @@
                         <button type="button" class="btn btn-outline-info btn-sm" @@click="testWizardApi()" :disabled="busy || !wizard.api.HrefApi || !wizard.api.PlainTokenApi">
                             <i class="fas fa-vial me-1"></i>Test Connection
                         </button>
+                        <button type="button" class="btn btn-outline-primary btn-sm" @@click="discoverWizardApi()" :disabled="busy || !wizard.api.HrefApi || !wizard.api.PlainTokenApi">
+                            <i class="fas fa-search me-1"></i>Tự khám phá cấu hình (Discover)
+                        </button>
                         <span class="small" :class="wizard.testResult.ok ? 'text-success' : 'text-danger'" x-text="wizard.testResult.msg"></span>
+                    </div>
+                    <!-- Discovery results -->
+                    <div class="col-12" x-show="wizard.discovery.done">
+                        <div class="border rounded p-3 bg-light mt-2">
+                            <h6 class="fw-semibold mb-2 text-primary"><i class="fas fa-magic me-1"></i>Gợi ý từ Auto-Discovery</h6>
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold mb-1">Api_Code gợi ý</label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="text" class="form-control form-control-sm" :value="wizard.discovery.suggestedApiCode" readonly />
+                                        <button class="btn btn-outline-secondary btn-sm" type="button" @@click="wizard.api.Api_Code = wizard.discovery.suggestedApiCode">Dùng</button>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold mb-1">UnitMappingMode gợi ý</label>
+                                    <span class="badge" :class="wizard.discovery.suggestedUnitMappingMode === 'DAG' ? 'bg-success' : 'bg-secondary'" x-text="wizard.discovery.suggestedUnitMappingMode"></span>
+                                    <button type="button" class="btn btn-link btn-sm p-0 ms-2" @@click="wizard.project.UnitMappingMode = wizard.discovery.suggestedUnitMappingMode; wizard.project.UnitMappingField = wizard.discovery.suggestedUnitMappingField || ''">Áp dụng</button>
+                                </div>
+                                <div class="col-12" x-show="wizard.discovery.forms && wizard.discovery.forms.length > 0">
+                                    <label class="form-label small fw-semibold mb-1">Forms phát hiện (chọn để đưa vào FormNames)</label>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <template x-for="f in wizard.discovery.forms" :key="f.formName">
+                                            <div class="form-check form-check-inline">
+                                                <input class="form-check-input" type="checkbox" x-model="f.checked" :id="'wf_' + f.formName" @@change="updateDiscoveryFormNames()" />
+                                                <label class="form-check-label small" :for="'wf_' + f.formName" x-text="f.label || f.formName"></label>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                                <div class="col-12" x-show="wizard.discovery.warnings && wizard.discovery.warnings.length > 0">
+                                    <div class="alert alert-warning py-2 small mb-0">
+                                        <i class="fas fa-exclamation-triangle me-1"></i>
+                                        <template x-for="(w, i) in wizard.discovery.warnings" :key="i">
+                                            <div x-text="w"></div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -938,7 +980,8 @@ function multiProjectAdmin() {
             project: { MaDuAn: '', TenDuAn: '', ProjectType: 'GENERIC_REDCAP', UnitMappingMode: 'DAG', UnitMappingField: '', ThemeColor: '#4e73df', Description: '', StartDate: '', DurationMonths: 12, GracePeriodDays: 30, ReadOnlyOnExpire: true, AutoPauseSyncOnExpire: true, MaskPiiAfterExpiry: false },
             api: { Api_Code: '', HrefApi: '', PlainTokenApi: '', FormNames: '', TimeoutSeconds: 60 },
             createdProjectCode: '',
-            testResult: { ok: false, msg: '' }
+            testResult: { ok: false, msg: '' },
+            discovery: { done: false, warnings: [], forms: [], suggestedApiCode: '', suggestedUnitMappingMode: 'DAG', suggestedUnitMappingField: '' }
         },
         apis: [],
         apiFilterProject: '',
@@ -1090,6 +1133,33 @@ function multiProjectAdmin() {
                 const j = await r.json();
                 this.wizard.testResult = { ok: !!j.success, msg: (j.data && (j.data.MessageRedacted || j.data.Message)) || (j.success ? 'Kết nối thành công!' : 'Thất bại.') };
             } finally { this.busy = false; }
+        },
+        async discoverWizardApi() {
+            this.busy = true;
+            try {
+                const r = await fetch('/Api/Discover', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ HrefApi: this.wizard.api.HrefApi, PlainTokenApi: this.wizard.api.PlainTokenApi, MaDuAn: this.wizard.project.MaDuAn, TimeoutSeconds: this.wizard.api.TimeoutSeconds || 60 })
+                });
+                const j = await r.json();
+                if (!j.success) {
+                    this.notify('Discover thất bại: ' + (j.message || 'Lỗi không xác định'), true);
+                    return;
+                }
+                const d = j.data || {};
+                this.wizard.discovery.done = true;
+                this.wizard.discovery.warnings = d.Warnings || [];
+                this.wizard.discovery.forms = (d.Forms || []).map(f => ({ formName: f.FormName, label: f.Label || f.FormName, checked: f.Checked !== false }));
+                this.wizard.discovery.suggestedApiCode = d.SuggestedApiCode || '';
+                this.wizard.discovery.suggestedUnitMappingMode = d.SuggestedUnitMappingMode || 'DAG';
+                this.wizard.discovery.suggestedUnitMappingField = d.SuggestedUnitMappingField || '';
+                this.updateDiscoveryFormNames();
+                this.notify('Discover thành công! Vui lòng kiểm tra gợi ý bên dưới.', false);
+            } finally { this.busy = false; }
+        },
+        updateDiscoveryFormNames() {
+            const checked = (this.wizard.discovery.forms || []).filter(f => f.checked).map(f => f.formName);
+            this.wizard.api.FormNames = checked.join(',');
         },
         async submitWizard() {
             this.busy = true;

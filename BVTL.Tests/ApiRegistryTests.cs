@@ -112,6 +112,9 @@ namespace BVTL.Tests
 
             public Task<HttpResponseMessage> TestRedcapConnectionAsync(string url, string token, int timeoutSeconds = 30)
                 => Task.FromResult(OnTestConnection(url, token));
+
+            public Task<HttpResponseMessage> FetchRedcapContentAsync(string url, string token, string content, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, string>> extraParams = null, int timeoutSeconds = 60)
+                => throw new NotImplementedException();
         }
 
         private class TestableApiController : ApiController

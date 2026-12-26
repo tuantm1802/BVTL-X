@@ -88,6 +88,7 @@ namespace BVTL.Tests
             public Task<HttpResponseMessage> PutJsonAsyncResponse(string url, string json) => throw new NotImplementedException();
             public Task<HttpResponseMessage> PostJsonAsyncRaw(string url, string token, string reportId, string rawOrLabel) => throw new NotImplementedException();
             public Task<HttpResponseMessage> FetchRedcapMetadataAsync(string url, string token, int timeoutSeconds = 60) => throw new NotImplementedException();
+            public Task<HttpResponseMessage> FetchRedcapContentAsync(string url, string token, string content, IEnumerable<KeyValuePair<string, string>> extraParams = null, int timeoutSeconds = 60) => throw new NotImplementedException();
             public Task<HttpResponseMessage> TestRedcapConnectionAsync(string url, string token, int timeoutSeconds = 30) => throw new NotImplementedException();
         }
 

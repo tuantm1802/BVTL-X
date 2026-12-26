@@ -36,6 +36,7 @@ namespace Model.ModelExtend.MultiProject
         public int TimeoutSeconds { get; set; } = 120;
         public int MaxRetries { get; set; } = 3;
         public string RawOrLabel { get; set; }
+        public string ExportMode { get; set; }
     }
 
     /// <summary>
@@ -66,6 +67,7 @@ namespace Model.ModelExtend.MultiProject
         public string LastSyncStatus { get; set; }
         public int? LastRecordCount { get; set; }
         public string RawOrLabel { get; set; }
+        public string ExportMode { get; set; }
     }
 
     /// <summary>
@@ -98,6 +100,7 @@ namespace Model.ModelExtend.MultiProject
         public string LastSyncStatus { get; set; }
         public int? LastRecordCount { get; set; }
         public string RawOrLabel { get; set; }
+        public string ExportMode { get; set; }
     }
 
     public class ApiConnectionTestResult

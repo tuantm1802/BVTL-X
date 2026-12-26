@@ -5,6 +5,7 @@ using Data.Admin;
 using Data.InterfaceDA.Admin;
 using Data.InterfaceDA.MultiProject;
 using Data.MultiProject;
+using Model.ModelExtend.MultiProject;
 using Model.Model;
 using Model.ModelExtend;
 using Model.ModelExtend.Base;
@@ -23,18 +24,21 @@ namespace WebApp.Controllers
         readonly ISysLogDA _sysLogDA;
         readonly IApiRegistryService _apiRegistryService;
         readonly ISecretProtector _secretProtector;
+        readonly IRedcapDiscoveryService _redcapDiscoveryService;
         BaseController _helperController = new BaseController();
 
         public ApiController(
             IApiDA apiDA = null,
             ISysLogDA sysLogDA = null,
             IApiRegistryService apiRegistryService = null,
-            ISecretProtector secretProtector = null)
+            ISecretProtector secretProtector = null,
+            IRedcapDiscoveryService redcapDiscoveryService = null)
         {
             _ApiDA = apiDA ?? new ApiDA();
             _sysLogDA = sysLogDA ?? new SysLogDA();
             _secretProtector = secretProtector ?? new SecretProtector();
             _apiRegistryService = apiRegistryService ?? new ApiRegistryService(null, _secretProtector, null);
+            _redcapDiscoveryService = redcapDiscoveryService ?? new Data.MultiProject.RedcapDiscoveryService(null, null, null, _secretProtector);
         }
 
         // GET: Api
@@ -247,6 +251,25 @@ namespace WebApp.Controllers
                 return StatusJson(400, false, res.ErrorCode, res.Message, null);
 
             return Json(new { success = true, message = res.Message, data = res.Data });
+        }
+
+        [HttpPost]
+        public async Task<ActionResult> Discover(Model.ModelExtend.MultiProject.RedcapDiscoveryRequest request)
+        {
+            if (!IsCurrentUserAdmin())
+                return AdminDeniedResult();
+
+            var user = GetCurrentUserSession();
+            var res = await _redcapDiscoveryService.DiscoverAsync(
+                request,
+                user != null ? user.UserName : "system",
+                user != null ? (long?)user.UserID : null,
+                GetClientIpAddress());
+
+            if (!res.Success)
+                return StatusJson(400, false, res.ErrorCode, res.Message, null);
+
+            return Json(new { success = true, data = res.Data });
         }
 
         [HttpGet]

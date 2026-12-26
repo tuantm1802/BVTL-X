@@ -110,6 +110,7 @@
     <Compile Include="ModelExtend\MultiProject\ProjectLifecycleDtos.cs" />
     <Compile Include="ModelExtend\MultiProject\ApiSyncDtos.cs" />
     <Compile Include="ModelExtend\MultiProject\RedcapHybridDtos.cs" />
+    <Compile Include="ModelExtend\MultiProject\RedcapDiscoveryDtos.cs" />
     <Compile Include="ModelExtend\MultiProject\RedcapSyncHandlerDtos.cs" />
     <Compile Include="ModelExtend\MultiProject\GovernanceDtos.cs" />
     <Compile Include="ModelExtend\MultiProject\SyncGovernanceDtos.cs" />

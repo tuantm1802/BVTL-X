@@ -39,6 +39,24 @@ namespace Data.MultiProject
             LastRecordCount,
             RawOrLabel";
 
+        private const string ApiSelectColsWithExportMode = ApiSelectCols + @",
+            ISNULL(ExportMode, 'RECORD')        AS ExportMode";
+
+        private static bool ColumnExists(BVTL_REPORTINGEntities db, string tableName, string columnName)
+        {
+            var len = db.Database
+                .SqlQuery<int?>("SELECT CAST(COL_LENGTH(@TableName, @ColumnName) AS INT)",
+                    new SqlParameter("TableName", "dbo." + tableName),
+                    new SqlParameter("ColumnName", columnName))
+                .FirstOrDefault();
+            return len != null;
+        }
+
+        private static string GetApiSelectCols(BVTL_REPORTINGEntities db)
+        {
+            return ColumnExists(db, "BVTL_API", "ExportMode") ? ApiSelectColsWithExportMode : ApiSelectCols;
+        }
+
         private static bool TableExists(BVTL_REPORTINGEntities db, string tableName)
         {
             var objectId = db.Database
@@ -51,13 +69,14 @@ namespace Data.MultiProject
         {
             using (var db = new BVTL_REPORTINGEntities())
             {
+                var cols = GetApiSelectCols(db);
                 if (string.IsNullOrWhiteSpace(maDuAn))
                 {
-                    var sqlAll = "SELECT " + ApiSelectCols + " FROM dbo.BVTL_API ORDER BY maduan ASC, Api_Code ASC";
+                    var sqlAll = "SELECT " + cols + " FROM dbo.BVTL_API ORDER BY maduan ASC, Api_Code ASC";
                     return db.Database.SqlQuery<ApiStoredRecordDto>(sqlAll).ToList();
                 }
 
-                var sql = "SELECT " + ApiSelectCols + " FROM dbo.BVTL_API WHERE maduan = @MaDuAn ORDER BY Api_Code ASC";
+                var sql = "SELECT " + cols + " FROM dbo.BVTL_API WHERE maduan = @MaDuAn ORDER BY Api_Code ASC";
                 return db.Database.SqlQuery<ApiStoredRecordDto>(sql, new SqlParameter("MaDuAn", maDuAn.Trim())).ToList();
             }
         }
@@ -66,7 +85,7 @@ namespace Data.MultiProject
         {
             using (var db = new BVTL_REPORTINGEntities())
             {
-                var sql = "SELECT " + ApiSelectCols + " FROM dbo.BVTL_API WHERE Api_Id = @ApiId";
+                var sql = "SELECT " + GetApiSelectCols(db) + " FROM dbo.BVTL_API WHERE Api_Id = @ApiId";
                 return db.Database.SqlQuery<ApiStoredRecordDto>(sql, new SqlParameter("ApiId", apiId)).FirstOrDefault();
             }
         }
@@ -76,7 +95,7 @@ namespace Data.MultiProject
             if (string.IsNullOrWhiteSpace(apiCode)) return null;
             using (var db = new BVTL_REPORTINGEntities())
             {
-                var sql = "SELECT " + ApiSelectCols + " FROM dbo.BVTL_API WHERE Api_Code = @ApiCode";
+                var sql = "SELECT " + GetApiSelectCols(db) + " FROM dbo.BVTL_API WHERE Api_Code = @ApiCode";
                 return db.Database.SqlQuery<ApiStoredRecordDto>(sql, new SqlParameter("ApiCode", apiCode.Trim())).FirstOrDefault();
             }
         }
@@ -85,7 +104,24 @@ namespace Data.MultiProject
         {
             using (var db = new BVTL_REPORTINGEntities())
             {
-                const string sql = @"
+                bool hasExportMode = ColumnExists(db, "BVTL_API", "ExportMode");
+                string sql = hasExportMode
+                    ? @"
+                    INSERT INTO dbo.BVTL_API (
+                        Api_Code, maduan, NameSyncdata, HrefApi, BaseServerUrl, TypeApi,
+                        TokenApi, TableNameSaveData, IsActive, ReportId, TimeReCall,
+                        FormNames, FilterLogic, ExportDataAccessGroups, TimeoutSeconds, MaxRetries,
+                        IsTokenEncrypted, TokenKeyVersion, TokenLastUpdatedAt, TokenMaskedPreview, RawOrLabel,
+                        ExportMode
+                    ) VALUES (
+                        @Api_Code, @MaDuAn, @NameSyncdata, @HrefApi, @BaseServerUrl, @TypeApi,
+                        @TokenApi, @TableNameSaveData, @IsActive, @ReportId, @TimeReCall,
+                        @FormNames, @FilterLogic, @ExportDataAccessGroups, @TimeoutSeconds, @MaxRetries,
+                        @IsTokenEncrypted, @TokenKeyVersion, @TokenLastUpdatedAt, @TokenMaskedPreview, @RawOrLabel,
+                        @ExportMode
+                    );
+                    SELECT CAST(SCOPE_IDENTITY() AS INT);"
+                    : @"
                     INSERT INTO dbo.BVTL_API (
                         Api_Code, maduan, NameSyncdata, HrefApi, BaseServerUrl, TypeApi,
                         TokenApi, TableNameSaveData, IsActive, ReportId, TimeReCall,
@@ -99,7 +135,7 @@ namespace Data.MultiProject
                     );
                     SELECT CAST(SCOPE_IDENTITY() AS INT);";
 
-                return db.Database.SqlQuery<int>(sql, BuildApiParameters(record)).FirstOrDefault();
+                return db.Database.SqlQuery<int>(sql, BuildApiParameters(record, hasExportMode)).FirstOrDefault();
             }
         }
 
@@ -107,7 +143,8 @@ namespace Data.MultiProject
         {
             using (var db = new BVTL_REPORTINGEntities())
             {
-                const string sql = @"
+                bool hasExportMode = ColumnExists(db, "BVTL_API", "ExportMode");
+                string sql = @"
                     UPDATE dbo.BVTL_API
                     SET
                         Api_Code               = @Api_Code,
@@ -130,10 +167,11 @@ namespace Data.MultiProject
                         TokenKeyVersion        = @TokenKeyVersion,
                         TokenLastUpdatedAt     = @TokenLastUpdatedAt,
                         TokenMaskedPreview     = @TokenMaskedPreview,
-                        RawOrLabel             = @RawOrLabel
-                    WHERE Api_Id = @Api_Id";
+                        RawOrLabel             = @RawOrLabel"
+                    + (hasExportMode ? ",\r\n                        ExportMode             = @ExportMode" : string.Empty)
+                    + "\r\n                    WHERE Api_Id = @Api_Id";
 
-                var list = new List<object>(BuildApiParameters(record))
+                var list = new List<object>(BuildApiParameters(record, hasExportMode))
                 {
                     new SqlParameter("Api_Id", record.Api_Id)
                 };
@@ -280,9 +318,9 @@ namespace Data.MultiProject
             }
         }
 
-        private static object[] BuildApiParameters(ApiStoredRecordDto record)
+        private static object[] BuildApiParameters(ApiStoredRecordDto record, bool includeExportMode = true)
         {
-            return new object[]
+            var list = new List<object>
             {
                 new SqlParameter("Api_Code", record.Api_Code ?? string.Empty),
                 new SqlParameter("MaDuAn", (object)record.MaDuAn ?? DBNull.Value),
@@ -306,6 +344,9 @@ namespace Data.MultiProject
                 new SqlParameter("TokenMaskedPreview", (object)record.TokenMaskedPreview ?? DBNull.Value),
                 new SqlParameter("RawOrLabel", (object)record.RawOrLabel ?? DBNull.Value)
             };
+            if (includeExportMode)
+                list.Add(new SqlParameter("ExportMode", (object)record.ExportMode ?? "RECORD"));
+            return list.ToArray();
         }
     }
 }

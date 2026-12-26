@@ -111,6 +111,7 @@
     <Compile Include="MultiProjectUiEndpointsTests.cs" />
     <Compile Include="ProjectArchiveAndAuditTests.cs" />
     <Compile Include="MultiProjectE2ESecurityMatrixTests.cs" />
+    <Compile Include="RedcapDiscoveryTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config">

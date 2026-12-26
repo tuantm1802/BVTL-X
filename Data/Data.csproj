@@ -175,6 +175,8 @@
     <Compile Include="InterfaceDA\MultiProject\IGenericDataExplorerService.cs" />
     <Compile Include="InterfaceDA\MultiProject\IProjectArchiveRepository.cs" />
     <Compile Include="InterfaceDA\MultiProject\IProjectArchiveService.cs" />
+    <Compile Include="InterfaceDA\MultiProject\IRedcapDiscoveryRepository.cs" />
+    <Compile Include="InterfaceDA\MultiProject\IRedcapDiscoveryService.cs" />
     <Compile Include="MultiProject\ProjectUnitResolver.cs" />
     <Compile Include="MultiProject\MenuProjectFilterService.cs" />
     <Compile Include="MultiProject\GenericDataExplorerRepository.cs" />
@@ -187,6 +189,8 @@
     <Compile Include="MultiProject\ProjectManagementRepository.cs" />
     <Compile Include="MultiProject\ProjectManagementService.cs" />
     <Compile Include="MultiProject\ApiRegistryRepository.cs" />
+    <Compile Include="MultiProject\RedcapDiscoveryRepository.cs" />
+    <Compile Include="MultiProject\RedcapDiscoveryService.cs" />
     <Compile Include="MultiProject\ApiRegistryService.cs" />
     <Compile Include="MultiProject\UserProjectAssignmentDA.cs" />
     <Compile Include="MultiProject\SyncGovernanceRepository.cs" />

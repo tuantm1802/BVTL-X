@@ -35,6 +35,11 @@ namespace Model.ModelExtend.MultiProject
         public bool? IsRequired { get; set; }
         public string BranchingLogic { get; set; }
         public DateTime? SyncedAt { get; set; }
+        public int? FieldOrder { get; set; }
+        public string SectionHeader { get; set; }
+        public bool? IsIdentifier { get; set; }
+        public string FieldAnnotation { get; set; }
+        public string Source { get; set; }
     }
 
     public class RedcapIndicatorDefDto

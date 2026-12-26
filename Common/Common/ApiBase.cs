@@ -309,6 +309,35 @@ namespace Common.Common
             }
         }
 
+        public async Task<HttpResponseMessage> FetchRedcapContentAsync(
+            string url,
+            string token,
+            string content,
+            IEnumerable<KeyValuePair<string, string>> extraParams = null,
+            int timeoutSeconds = 60)
+        {
+            var data = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("token", token ?? string.Empty),
+                new KeyValuePair<string, string>("content", content ?? string.Empty),
+                new KeyValuePair<string, string>("format", "json"),
+                new KeyValuePair<string, string>("returnFormat", "json")
+            };
+
+            if (extraParams != null)
+                foreach (var kv in extraParams)
+                    data.Add(kv);
+
+            var timeout = timeoutSeconds > 0 ? timeoutSeconds : 60;
+            using (var formContent = new FormUrlEncodedContent(data))
+            using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeout)))
+            {
+                formContent.Headers.Clear();
+                formContent.Headers.Add("Content-Type", "application/x-www-form-urlencoded");
+                return await _instanceClient.PostAsync(url, formContent, cts.Token);
+            }
+        }
+
         public async Task<HttpResponseMessage> TestRedcapConnectionAsync(string url, string token, int timeoutSeconds = 30)
         {
             var data = new List<KeyValuePair<string, string>>

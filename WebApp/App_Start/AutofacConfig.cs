@@ -83,6 +83,9 @@ namespace WebApp.App_Start
             builder.RegisterType<Data.MultiProject.GenericDataExplorerService>().As<Data.InterfaceDA.MultiProject.IGenericDataExplorerService>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.ProjectArchiveRepository>().As<Data.InterfaceDA.MultiProject.IProjectArchiveRepository>().InstancePerRequest();
             builder.RegisterType<Data.MultiProject.ProjectArchiveService>().As<Data.InterfaceDA.MultiProject.IProjectArchiveService>().InstancePerRequest();
+            // DAS-16: REDCap Auto-Discovery
+            builder.RegisterType<Data.MultiProject.RedcapDiscoveryRepository>().As<Data.InterfaceDA.MultiProject.IRedcapDiscoveryRepository>().InstancePerRequest();
+            builder.RegisterType<Data.MultiProject.RedcapDiscoveryService>().As<Data.InterfaceDA.MultiProject.IRedcapDiscoveryService>().InstancePerRequest();
             builder.RegisterType<global::Common.Common.SecretProtector>().As<global::Common.ICommon.ISecretProtector>().SingleInstance();
             builder.RegisterType<global::Common.Common.ApiBase>().As<global::Common.ICommon.IApiBase>().SingleInstance();
 
