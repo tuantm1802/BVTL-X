@@ -21,10 +21,30 @@
     </div>
 
     <div class="row g-3 mb-3">
-        <div class="col-md-3 col-6"><div class="card border-start border-4 border-primary shadow-sm h-100"><div class="card-body py-3"><div class="text-xs fw-bold text-primary text-uppercase">Tổng bản ghi</div><div class="h4 mb-0 fw-bold" x-text="d.TotalRecords || 0"></div></div></div></div>
-        <div class="col-md-3 col-6"><div class="card border-start border-4 border-success shadow-sm h-100"><div class="card-body py-3"><div class="text-xs fw-bold text-success text-uppercase">API đang hoạt động</div><div class="h4 mb-0 fw-bold" x-text="d.ActiveApiCount || 0"></div></div></div></div>
-        <div class="col-md-3 col-6"><div class="card border-start border-4 border-info shadow-sm h-100"><div class="card-body py-3"><div class="text-xs fw-bold text-info text-uppercase">Đơn vị / DAG</div><div class="h4 mb-0 fw-bold" x-text="d.UnitCount || 0"></div></div></div></div>
-        <div class="col-md-3 col-6"><div class="card border-start border-4 border-warning shadow-sm h-100"><div class="card-body py-3"><div class="text-xs fw-bold text-warning text-uppercase">Độ mới dữ liệu</div><div class="h6 mb-0 fw-bold" x-text="d.Freshness ? d.Freshness.FreshnessLevel : 'Never'"></div></div></div></div>
+        <div class="col-md-3 col-6">
+            <div class="md3-kpi-card d-flex align-items-center justify-content-between gap-2">
+                <div><div class="md3-kpi-label">Tổng bản ghi</div><div class="md3-kpi-value" x-text="d.TotalRecords || 0"></div></div>
+                <div class="md3-kpi-icon primary"><span class="material-symbols-rounded filled">database</span></div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="md3-kpi-card d-flex align-items-center justify-content-between gap-2">
+                <div><div class="md3-kpi-label">API đang hoạt động</div><div class="md3-kpi-value" x-text="d.ActiveApiCount || 0"></div></div>
+                <div class="md3-kpi-icon success"><span class="material-symbols-rounded filled">api</span></div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="md3-kpi-card d-flex align-items-center justify-content-between gap-2">
+                <div><div class="md3-kpi-label">Đơn vị / DAG</div><div class="md3-kpi-value" x-text="d.UnitCount || 0"></div></div>
+                <div class="md3-kpi-icon info"><span class="material-symbols-rounded filled">location_on</span></div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="md3-kpi-card d-flex align-items-center justify-content-between gap-2">
+                <div><div class="md3-kpi-label">Độ mới dữ liệu</div><div class="h5 mb-0 fw-bold" x-text="d.Freshness ? d.Freshness.FreshnessLevel : 'Never'"></div></div>
+                <div class="md3-kpi-icon warning"><span class="material-symbols-rounded filled">schedule</span></div>
+            </div>
+        </div>
     </div>
 
     <div class="row g-3 mb-3" x-show="(d.IndicatorCards || []).length > 0">

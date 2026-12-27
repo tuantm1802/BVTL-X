@@ -347,12 +347,12 @@ document.addEventListener('alpine:init', function () {
                         f.C2_Step6_KhamSKTT || f.Step5_KhamChuyenKhoa || 0
                     ];
                     bgColors = [
-                        '#3b82f6', // Blue (Tiếp cận)
-                        '#06b6d4', // Cyan (Sàng lọc)
-                        '#f59e0b', // Amber (Đủ tiêu chí chăm sóc tại CĐ)
-                        '#8b5cf6', // Violet (Tư vấn L1, L2+)
-                        '#14b8a6', // Teal (Sinh hoạt nhóm & Hỗ trợ)
-                        '#10b981'  // Emerald (Khám SKTT)
+                        '#1A73E8', // Google Blue (Tiếp cận)
+                        '#12B5CB', // Google Cyan (Sàng lọc)
+                        '#F9AB00', // Google Amber (Đủ tiêu chí chăm sóc tại CĐ)
+                        '#9334E6', // Google Purple (Tư vấn L1, L2+)
+                        '#00897B', // Google Teal (Sinh hoạt nhóm & Hỗ trợ)
+                        '#1E8E3E'  // Google Green (Khám SKTT)
                     ];
                 }
 
@@ -457,26 +457,26 @@ document.addEventListener('alpine:init', function () {
                             {
                                 label: 'Mức 1: Rất cao (>=8)',
                                 data: m1,
-                                backgroundColor: '#ef4444', // Red
-                                borderRadius: 4
+                                backgroundColor: '#D93025',
+                                borderRadius: 6
                             },
                             {
                                 label: 'Mức 2: Cao (6-7)',
                                 data: m2,
-                                backgroundColor: '#f97316', // Orange
-                                borderRadius: 4
+                                backgroundColor: '#E8710A',
+                                borderRadius: 6
                             },
                             {
                                 label: 'Mức 3: Trung bình (4-5)',
                                 data: m3,
-                                backgroundColor: '#3b82f6', // Blue
-                                borderRadius: 4
+                                backgroundColor: '#1A73E8',
+                                borderRadius: 6
                             },
                             {
                                 label: 'Mức 4: Thấp (<4)',
                                 data: m4,
-                                backgroundColor: '#10b981', // Emerald
-                                borderRadius: 4
+                                backgroundColor: '#00897B',
+                                borderRadius: 6
                             }
                         ]
                     },
@@ -517,10 +517,10 @@ document.addEventListener('alpine:init', function () {
                     data: {
                         labels: labels,
                         datasets: [
-                            { label: 'Mức 1 (>=8)', data: m1, backgroundColor: '#ef4444' },
-                            { label: 'Mức 2 (6-7)', data: m2, backgroundColor: '#f97316' },
-                            { label: 'Mức 3 (4-5)', data: m3, backgroundColor: '#3b82f6' },
-                            { label: 'Mức 4 (<4)', data: m4, backgroundColor: '#10b981' }
+                            { label: 'Mức 1 (>=8)', data: m1, backgroundColor: '#D93025' },
+                            { label: 'Mức 2 (6-7)', data: m2, backgroundColor: '#E8710A' },
+                            { label: 'Mức 3 (4-5)', data: m3, backgroundColor: '#1A73E8' },
+                            { label: 'Mức 4 (<4)', data: m4, backgroundColor: '#00897B' }
                         ]
                     },
                     options: {
@@ -614,7 +614,7 @@ document.addEventListener('alpine:init', function () {
                         datasets: [{
                             data: dataVals,
                             backgroundColor: [
-                                '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'
+                                '#1A73E8', '#00897B', '#F9AB00', '#9334E6', '#D93025', '#12B5CB'
                             ],
                             borderWidth: 2,
                             borderColor: '#ffffff'
@@ -660,14 +660,14 @@ document.addEventListener('alpine:init', function () {
                             {
                                 label: 'PTSD Dương tính (Nguy cơ)',
                                 data: pos,
-                                backgroundColor: '#ef4444',
-                                borderRadius: 4
+                                backgroundColor: '#D93025',
+                                borderRadius: 6
                             },
                             {
                                 label: 'PTSD Âm tính',
                                 data: neg,
-                                backgroundColor: '#10b981',
-                                borderRadius: 4
+                                backgroundColor: '#00897B',
+                                borderRadius: 6
                             }
                         ]
                     },

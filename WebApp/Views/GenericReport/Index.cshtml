@@ -25,10 +25,13 @@
                                 <div class="fw-semibold" x-text="r.ReportName"></div>
                                 <small x-text="r.ReportCode + ' · ' + r.SourceType"></small>
                             </div>
-                            <span class="badge bg-light text-dark" x-text="r.LayoutType"></span>
+                            <span class="md3-chip pill py-0 px-2" x-text="r.LayoutType"></span>
                         </button>
                     </template>
-                    <div class="p-3 text-muted small" x-show="reports.length === 0">Chưa có mẫu báo cáo nào cho dự án này.</div>
+                    <div class="md3-empty-state py-4" x-show="reports.length === 0">
+                        <span class="material-symbols-rounded">description</span>
+                        <small>Chưa có mẫu báo cáo nào cho dự án này.</small>
+                    </div>
                 </div>
             </div>
         </div>
@@ -136,7 +139,7 @@ function genericReportApp() {
                 body: JSON.stringify({ MaDuAn: this.maDuAn, ReportCode: this.selected.ReportCode, PeriodType: this.query.PeriodType, PeriodKey: this.query.PeriodKey })
             });
             const j = await r.json();
-            if (j.success) this.execResult = j.data; else alert(j.message || 'Lỗi chạy báo cáo');
+            if (j.success) this.execResult = j.data; else if (window.md3Toast) window.md3Toast(j.message || 'Lỗi chạy báo cáo', 'error');
         },
         exportExcel() {
             if (!this.selected) return;
@@ -152,7 +155,8 @@ function genericReportApp() {
             const fd = new FormData(); fd.append('file', f);
             const r = await fetch('/GenericReport/UploadTemplate', { method: 'POST', body: fd });
             const j = await r.json();
-            if (j.success) this.form.TemplateFilePath = j.fileName; else alert(j.message || 'Lỗi tải mẫu');
+            if (j.success) { this.form.TemplateFilePath = j.fileName; if (window.md3Toast) window.md3Toast('Đã tải file mẫu thành công.', 'success'); }
+            else if (window.md3Toast) window.md3Toast(j.message || 'Lỗi tải mẫu', 'error');
         },
         async saveReport() {
             const codes = (this.form.IndicatorCodesCsv || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -165,7 +169,7 @@ function genericReportApp() {
             };
             const r = await fetch('/GenericReport/Save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
             const j = await r.json();
-            alert(j.message || 'Hoàn tất');
+            if (window.md3Toast) window.md3Toast(j.message || 'Hoàn tất', j.success ? 'success' : 'error');
             if (j.success) { bootstrap.Modal.getInstance(document.getElementById('grModal')).hide(); this.init(); }
         }
     };

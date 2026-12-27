@@ -129,8 +129,8 @@
                 <option value="100">100 / trang</option>
             </select>
         </div>
-        <div class="table-responsive">
-            <table class="table table-sm table-hover table-bordered align-middle mb-0 small">
+        <div class="table-responsive" style="max-height: 68vh;">
+            <table class="table table-sm table-hover md3-sticky-thead align-middle mb-0 small">
                 <thead class="table-light">
                     <tr>
                         <th>RecordId</th>
@@ -164,7 +164,12 @@
                         </tr>
                     </template>
                     <tr x-show="!loading && rows.length === 0">
-                        <td :colspan="7 + columns.length" class="text-center py-4 text-muted">Không có dữ liệu phù hợp (hoặc dự án chưa đồng bộ vào REDCAP_RAW_RECORD).</td>
+                        <td :colspan="7 + columns.length" class="p-0">
+                            <div class="md3-empty-state">
+                                <span class="material-symbols-rounded">table_rows</span>
+                                <div>Không có dữ liệu phù hợp (hoặc dự án chưa đồng bộ vào <code>REDCAP_RAW_RECORD</code>).</div>
+                            </div>
+                        </td>
                     </tr>
                 </tbody>
             </table>

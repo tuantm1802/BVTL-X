@@ -5,46 +5,39 @@
 <div class="container-fluid py-3 ng-scope" x-data="alpineHome()" ng-controller="HomeController">
 
     <!-- Header Section & Quick Actions -->
-    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between mb-4">
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between mb-3 gap-2">
         <div>
-            <h1 class="h3 mb-1 text-gray-800 font-weight-bold d-flex align-items-center">
-                <i class="fas fa-brain text-primary mr-2"></i> Dashboard Tổng quan Dự án CD45 (DREAMH)
+            <h1 class="h4 mb-1 fw-bold d-flex align-items-center gap-2">
+                <span class="material-symbols-rounded filled text-primary" style="font-size: 26px;">psychology</span>
+                Dashboard Tổng quan Dự án CD45 (DREAMH)
             </h1>
             <p class="text-muted small mb-0">Hệ thống theo dõi &amp; phân tích toàn diện dịch vụ Sức khỏe Tâm thần (QST), Sang chấn PTSD (PCL-5), Khám chuyên khoa và Chuyển gửi cho các nhóm đích.</p>
         </div>
-        <div class="mt-3 mt-md-0 d-flex align-items-center">
-            <!-- Tab Switcher -->
-            <div class="btn-group mr-3 shadow-xs" role="group">
-                <button type="button" class="btn btn-sm font-weight-bold" 
-                        :class="activeTab === 'visual' ? 'btn-primary' : 'btn-outline-primary'" 
-                        x-on:click="switchTab('visual')">
-                    <i class="fas fa-chart-pie mr-1"></i> Biểu đồ trực quan
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            <!-- M3 Segmented Buttons -->
+            <div class="md3-segmented" role="group">
+                <button type="button" :class="{ active: activeTab === 'visual' }" x-on:click="switchTab('visual')">
+                    <span class="material-symbols-rounded md-18">pie_chart</span> Biểu đồ trực quan
                 </button>
-                <button type="button" class="btn btn-sm font-weight-bold" 
-                        :class="activeTab === 'tables' ? 'btn-primary' : 'btn-outline-primary'" 
-                        x-on:click="switchTab('tables')">
-                    <i class="fas fa-table mr-1"></i> Bảng số liệu chi tiết
+                <button type="button" :class="{ active: activeTab === 'tables' }" x-on:click="switchTab('tables')">
+                    <span class="material-symbols-rounded md-18">table_chart</span> Bảng số liệu chi tiết
                 </button>
             </div>
-            <button type="button" class="btn btn-white shadow-sm px-3 py-2 font-weight-bold border" x-on:click="loadDashboardData()" style="border-radius: 8px; background: #fff;">
-                <i class="fas fa-sync-alt text-primary mr-1" :class="{'fa-spin': isLoading}"></i> Làm mới
+            <button type="button" class="btn btn-light btn-sm px-3 py-2 d-inline-flex align-items-center gap-1" x-on:click="loadDashboardData()">
+                <span class="material-symbols-rounded md-18 text-primary" :class="{'fa-spin': isLoading}">refresh</span> Làm mới
             </button>
         </div>
     </div>
 
-    <!-- Sync Notice Banner -->
-    <div class="card border-0 shadow-sm mb-4" style="border-radius: 10px; background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%); border-left: 4px solid #0284c7 !important;">
-        <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between flex-wrap">
-            <div class="d-flex align-items-center text-primary font-weight-bold my-1">
-                <i class="fas fa-shield-alt fa-lg mr-2" style="color: #0284c7;"></i>
-                <span class="text-dark">Dữ liệu đồng bộ lần cuối lúc: <b class="text-primary ml-1" x-text="lastSyncTime"></b></span>
-            </div>
-            <div class="my-1">
-                <span class="badge px-3 py-2 font-weight-bold shadow-xs" style="background-color: #0284c7; color: #fff;">
-                    <i class="fas fa-database mr-1"></i> Nguồn dữ liệu: Dự án CD45 (DREAMH) - SCDI
-                </span>
-            </div>
+    <!-- Sync Notice Strip (M3 Tonal Info) -->
+    <div class="alert alert-info py-2 px-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2 small">
+        <div class="d-flex align-items-center gap-2">
+            <span class="material-symbols-rounded md-20">verified_user</span>
+            <span>Dữ liệu đồng bộ lần cuối lúc: <strong x-text="lastSyncTime"></strong></span>
         </div>
+        <span class="md3-chip pill info fw-semibold">
+            <span class="material-symbols-rounded md-16">database</span> Nguồn dữ liệu: Dự án CD45 (DREAMH) - SCDI
+        </span>
     </div>
 
     <!-- Filter Toolbar (Hỗ trợ Chế độ phân tích Option A & Bộ lọc phân tầng Option B) -->
@@ -55,14 +48,14 @@
                 <div class="col-lg-3 col-md-6 mb-2 mb-lg-0">
                     <div class="d-flex align-items-center justify-content-between mb-1">
                         <label class="small font-weight-bold text-dark mb-0"><i class="fas fa-map-marker-alt text-danger mr-1"></i> Tỉnh / TP:</label>
-                        <div class="btn-group btn-group-sm" role="group">
-                            <button type="button" class="btn btn-xs px-2 py-0 font-weight-bold shadow-xs" 
-                                    :class="cityMode === 'NEW34' ? 'btn-primary text-white' : 'btn-light border text-muted'"
+                        <div class="md3-segmented sm" role="group">
+                            <button type="button"
+                                    :class="{ active: cityMode === 'NEW34' }"
                                     x-on:click="setCityMode('NEW34')" title="34 Tỉnh/Thành mới theo NQ 202/2025/QH15 (Vận hành từ 01/7/2025)">
                                 34 Tỉnh mới
                             </button>
-                            <button type="button" class="btn btn-xs px-2 py-0 font-weight-bold shadow-xs" 
-                                    :class="cityMode === 'OLD63' ? 'btn-primary text-white' : 'btn-light border text-muted'"
+                            <button type="button"
+                                    :class="{ active: cityMode === 'OLD63' }"
                                     x-on:click="setCityMode('OLD63')" title="63 Tỉnh/Thành phố trước sáp nhập">
                                 63 Tỉnh cũ
                             </button>
@@ -205,89 +198,61 @@
         </div>
     </div>
 
-    <!-- Metric Overview Cards (4 Tầng KPI) -->
-    <div class="row mb-4">
-        <!-- Card 1: Tổng khách hàng -->
-        <div class="col-xl-3 col-md-6 mb-3 mb-xl-0">
-            <div class="card border-0 shadow-sm h-100 py-2" style="border-radius: 12px; border-left: 4px solid #3b82f6 !important; background: #ffffff;">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Tổng KH được chăm sóc</div>
-                            <div class="h3 mb-0 font-weight-bold text-gray-800" x-text="overview.TongKhachHang">0</div>
-                            <div class="small text-muted mt-1">Lũy kế khách hàng tham gia</div>
-                        </div>
-                        <div class="col-auto">
-                            <div class="p-3 rounded-circle" style="background: rgba(59, 130, 246, 0.1);">
-                                <i class="fas fa-users fa-2x text-primary"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Card 2: Sàng lọc QST & Nguy cơ cao -->
-        <div class="col-xl-3 col-md-6 mb-3 mb-xl-0">
-            <div class="card border-0 shadow-sm h-100 py-2" style="border-radius: 12px; border-left: 4px solid #f59e0b !important; background: #ffffff;">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Sàng lọc SKTT (QST)</div>
-                            <div class="h3 mb-0 font-weight-bold text-gray-800" x-text="overview.TongSangLocQST">0</div>
-                            <div class="small font-weight-bold text-danger mt-1">
-                                <i class="fas fa-exclamation-triangle mr-1"></i>
-                                <span x-text="overview.QSTNguyCoCao">0</span> ca nguy cơ cao (<span x-text="overview.TyLeQSTNguyCoCao">0</span>%)
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <div class="p-3 rounded-circle" style="background: rgba(245, 158, 11, 0.15);">
-                                <i class="fas fa-brain fa-2x text-warning"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Card 3: Khám Chuyên khoa SKTT -->
-        <div class="col-xl-3 col-md-6 mb-3 mb-xl-0">
-            <div class="card border-0 shadow-sm h-100 py-2" style="border-radius: 12px; border-left: 4px solid #10b981 !important; background: #ffffff;">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Khám Chuyên khoa SKTT</div>
-                            <div class="h3 mb-0 font-weight-bold text-gray-800" x-text="overview.TongKhamSKTT">0</div>
-                            <div class="small text-muted mt-1">
-                                <span class="badge badge-success px-2 py-1" x-text="overview.TongLuotKhamSKTT + ' lượt khám'">0 lượt khám</span>
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <div class="p-3 rounded-circle" style="background: rgba(16, 185, 129, 0.1);">
-                                <i class="fas fa-user-md fa-2x text-success"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Card 4: Tư vấn Tâm lý & PTSD -->
+    <!-- Metric Overview Cards (Looker Studio M3 KPI Cards) -->
+    <div class="row g-3 mb-4">
         <div class="col-xl-3 col-md-6">
-            <div class="card border-0 shadow-sm h-100 py-2" style="border-radius: 12px; border-left: 4px solid #8b5cf6 !important; background: #ffffff;">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-purple text-uppercase mb-1" style="color: #8b5cf6;">Tư vấn lần 1</div>
-                            <div class="h3 mb-0 font-weight-bold text-gray-800" x-text="overview.TongTuVanL1">0</div>
-                            <div class="small text-muted mt-1">Đánh giá PTSD, AUDIT-C, Kỳ thị</div>
-                        </div>
-                        <div class="col-auto">
-                            <div class="p-3 rounded-circle" style="background: rgba(139, 92, 246, 0.1);">
-                                <i class="fas fa-hands-helping fa-2x" style="color: #8b5cf6;"></i>
-                            </div>
-                        </div>
+            <div class="md3-kpi-card d-flex align-items-center justify-content-between gap-3">
+                <div>
+                    <div class="md3-kpi-label">Tổng KH được chăm sóc</div>
+                    <div class="md3-kpi-value" x-text="overview.TongKhachHang">0</div>
+                    <div class="small text-muted mt-1">Lũy kế khách hàng tham gia</div>
+                </div>
+                <div class="md3-kpi-icon primary">
+                    <span class="material-symbols-rounded filled md-24">groups</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="md3-kpi-card d-flex align-items-center justify-content-between gap-3">
+                <div>
+                    <div class="md3-kpi-label">Sàng lọc SKTT (QST)</div>
+                    <div class="md3-kpi-value" x-text="overview.TongSangLocQST">0</div>
+                    <div class="small fw-medium text-danger mt-1 d-inline-flex align-items-center gap-1">
+                        <span class="material-symbols-rounded md-16">warning</span>
+                        <span x-text="overview.QSTNguyCoCao">0</span> ca nguy cơ cao (<span x-text="overview.TyLeQSTNguyCoCao">0</span>%)
                     </div>
+                </div>
+                <div class="md3-kpi-icon warning">
+                    <span class="material-symbols-rounded filled md-24">psychology</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="md3-kpi-card d-flex align-items-center justify-content-between gap-3">
+                <div>
+                    <div class="md3-kpi-label">Khám Chuyên khoa SKTT</div>
+                    <div class="md3-kpi-value" x-text="overview.TongKhamSKTT">0</div>
+                    <div class="mt-1">
+                        <span class="md3-chip pill success py-0 px-2" x-text="overview.TongLuotKhamSKTT + ' lượt khám'">0 lượt khám</span>
+                    </div>
+                </div>
+                <div class="md3-kpi-icon success">
+                    <span class="material-symbols-rounded filled md-24">medical_services</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="md3-kpi-card d-flex align-items-center justify-content-between gap-3">
+                <div>
+                    <div class="md3-kpi-label">Tư vấn lần 1</div>
+                    <div class="md3-kpi-value" x-text="overview.TongTuVanL1">0</div>
+                    <div class="small text-muted mt-1">Đánh giá PTSD, AUDIT-C, Kỳ thị</div>
+                </div>
+                <div class="md3-kpi-icon purple">
+                    <span class="material-symbols-rounded filled md-24">support_agent</span>
                 </div>
             </div>
         </div>
