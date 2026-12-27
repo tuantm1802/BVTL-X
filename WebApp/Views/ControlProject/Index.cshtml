@@ -163,7 +163,7 @@
                                     <span class="badge bg-light text-dark border" x-text="item.Project.ProjectType || 'LEGACY'"></span>
                                     <div class="small text-muted">Mode: <span x-text="item.Project.UnitMappingMode || 'None'"></span></div>
                                 </td>
-                                <td class="small">
+                                <td class="small text-nowrap">
                                     <div>Từ: <span x-text="fmtDate(item.Project.StartDate)"></span></div>
                                     <div>Đến: <strong x-text="fmtDate(item.Project.EndDate)"></strong></div>
                                     <template x-if="item.Validity && item.Validity.DaysUntilExpiry !== null">
@@ -1211,11 +1211,11 @@
                             <i class="fas fa-sync-alt me-1"></i>Tính lại UnitCode
                         </button>
                     </div>
-                    <div class="row g-2 mb-3">
+                    <div class="row g-2 mb-3 align-items-center">
                         <div class="col-md-3"><input type="text" class="form-control form-control-sm" x-model="unitsForm.newUnit.UnitCode" placeholder="Mã đơn vị (DAG)" /></div>
                         <div class="col-md-4"><input type="text" class="form-control form-control-sm" x-model="unitsForm.newUnit.UnitName" placeholder="Tên đơn vị" /></div>
                         <div class="col-md-3"><input type="text" class="form-control form-control-sm" x-model="unitsForm.newUnit.CityCode" placeholder="Mã tỉnh (VD: HNO)" /></div>
-                        <div class="col-md-2"><button type="button" class="btn btn-primary btn-sm w-100" @@click="saveUnit(unitsForm.newUnit)" :disabled="busy">Thêm/Lưu</button></div>
+                        <div class="col-md-2"><button type="button" class="btn btn-primary btn-sm w-100 text-nowrap px-2" @@click="saveUnit(unitsForm.newUnit)" :disabled="busy">Lưu</button></div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-sm table-bordered align-middle mb-0 small">

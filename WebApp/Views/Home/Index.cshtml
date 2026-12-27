@@ -201,59 +201,51 @@
     <!-- Metric Overview Cards (Looker Studio M3 KPI Cards) -->
     <div class="row g-3 mb-4">
         <div class="col-xl-3 col-md-6">
-            <div class="md3-kpi-card d-flex align-items-center justify-content-between gap-3">
-                <div>
+            <div class="md3-kpi-card d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-start justify-content-between gap-2">
                     <div class="md3-kpi-label">Tổng KH được chăm sóc</div>
-                    <div class="md3-kpi-value" x-text="overview.TongKhachHang">0</div>
-                    <div class="small text-muted mt-1">Lũy kế khách hàng tham gia</div>
+                    <div class="md3-kpi-icon primary"><span class="material-symbols-rounded filled md-22">groups</span></div>
                 </div>
-                <div class="md3-kpi-icon primary">
-                    <span class="material-symbols-rounded filled md-24">groups</span>
-                </div>
+                <div class="md3-kpi-value mt-1" x-text="overview.TongKhachHang">0</div>
+                <div class="small text-muted mt-1">Lũy kế khách hàng tham gia</div>
             </div>
         </div>
 
         <div class="col-xl-3 col-md-6">
-            <div class="md3-kpi-card d-flex align-items-center justify-content-between gap-3">
-                <div>
+            <div class="md3-kpi-card d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-start justify-content-between gap-2">
                     <div class="md3-kpi-label">Sàng lọc SKTT (QST)</div>
-                    <div class="md3-kpi-value" x-text="overview.TongSangLocQST">0</div>
-                    <div class="small fw-medium text-danger mt-1 d-inline-flex align-items-center gap-1">
-                        <span class="material-symbols-rounded md-16">warning</span>
-                        <span x-text="overview.QSTNguyCoCao">0</span> ca nguy cơ cao (<span x-text="overview.TyLeQSTNguyCoCao">0</span>%)
-                    </div>
+                    <div class="md3-kpi-icon warning"><span class="material-symbols-rounded filled md-22">psychology</span></div>
                 </div>
-                <div class="md3-kpi-icon warning">
-                    <span class="material-symbols-rounded filled md-24">psychology</span>
+                <div class="md3-kpi-value mt-1" x-text="overview.TongSangLocQST">0</div>
+                <div class="small fw-medium text-danger mt-1 d-flex align-items-center gap-1 flex-wrap">
+                    <span class="material-symbols-rounded md-16">warning</span>
+                    <span><strong x-text="overview.QSTNguyCoCao">0</strong> nguy cơ cao (<span x-text="overview.TyLeQSTNguyCoCao">0</span>%)</span>
                 </div>
             </div>
         </div>
 
         <div class="col-xl-3 col-md-6">
-            <div class="md3-kpi-card d-flex align-items-center justify-content-between gap-3">
-                <div>
+            <div class="md3-kpi-card d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-start justify-content-between gap-2">
                     <div class="md3-kpi-label">Khám Chuyên khoa SKTT</div>
-                    <div class="md3-kpi-value" x-text="overview.TongKhamSKTT">0</div>
-                    <div class="mt-1">
-                        <span class="md3-chip pill success py-0 px-2" x-text="overview.TongLuotKhamSKTT + ' lượt khám'">0 lượt khám</span>
-                    </div>
+                    <div class="md3-kpi-icon success"><span class="material-symbols-rounded filled md-22">medical_services</span></div>
                 </div>
-                <div class="md3-kpi-icon success">
-                    <span class="material-symbols-rounded filled md-24">medical_services</span>
+                <div class="md3-kpi-value mt-1" x-text="overview.TongKhamSKTT">0</div>
+                <div class="mt-1">
+                    <span class="md3-chip pill success py-0 px-2" x-text="overview.TongLuotKhamSKTT + ' lượt khám'">0 lượt khám</span>
                 </div>
             </div>
         </div>
 
         <div class="col-xl-3 col-md-6">
-            <div class="md3-kpi-card d-flex align-items-center justify-content-between gap-3">
-                <div>
+            <div class="md3-kpi-card d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-start justify-content-between gap-2">
                     <div class="md3-kpi-label">Tư vấn lần 1</div>
-                    <div class="md3-kpi-value" x-text="overview.TongTuVanL1">0</div>
-                    <div class="small text-muted mt-1">Đánh giá PTSD, AUDIT-C, Kỳ thị</div>
+                    <div class="md3-kpi-icon purple"><span class="material-symbols-rounded filled md-22">support_agent</span></div>
                 </div>
-                <div class="md3-kpi-icon purple">
-                    <span class="material-symbols-rounded filled md-24">support_agent</span>
-                </div>
+                <div class="md3-kpi-value mt-1" x-text="overview.TongTuVanL1">0</div>
+                <div class="small text-muted mt-1">Đánh giá PTSD, AUDIT-C, Kỳ thị</div>
             </div>
         </div>
     </div>

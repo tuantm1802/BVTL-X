@@ -589,7 +589,7 @@ code, pre, .font-monospace {
     background: var(--md-sys-color-surface) !important;
     border: 1px solid var(--md-sys-color-outline-variant) !important;
     border-radius: var(--md-shape-lg) !important;
-    padding: 18px 20px;
+    padding: 16px 18px;
     height: 100%;
     transition: box-shadow var(--md-dur-short) var(--md-ease-standard),
                 border-color var(--md-dur-short) var(--md-ease-standard);
@@ -601,9 +601,9 @@ code, pre, .font-monospace {
 }
 
 .md3-kpi-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 14px;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1015,6 +1015,53 @@ select.form-control {
                 box-shadow var(--md-dur-short) var(--md-ease-standard);
 }
 
+select.form-control,
+select.form-select,
+.form-select {
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    appearance: none !important;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23444746' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 0.7rem center !important;
+    background-size: 13px 9px !important;
+    padding-right: 2.15rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    min-height: 36px;
+    line-height: 1.4;
+}
+
+select::picker-icon,
+select.form-control::picker-icon,
+select.form-select::picker-icon {
+    display: none !important;
+    content: none !important;
+}
+
+select::-ms-expand {
+    display: none !important;
+}
+
+select.form-control.form-control-sm,
+select.form-select.form-select-sm,
+.form-select-sm {
+    min-height: 31px;
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+    background-position: right 0.55rem center !important;
+    padding-right: 1.9rem !important;
+}
+
+select.form-control[multiple],
+select.form-control[size],
+select.form-select[multiple],
+select.form-select[size] {
+    background-image: none !important;
+    padding-right: 0.75rem !important;
+}
+
 .form-control:hover:not(:disabled):not(:focus),
 .form-select:hover:not(:disabled):not(:focus) {
     border-color: var(--md-sys-color-outline) !important;
@@ -1032,14 +1079,25 @@ select.form-control {
     font-weight: 500;
 }
 
-/* M3 Switch */
+/* M3 Switch (increased padding-left prevents toggle pill from overlapping label) */
+.form-switch {
+    padding-left: 3.5rem !important;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+}
+
 .form-switch .form-check-input {
-    width: 42px;
-    height: 24px;
+    width: 40px !important;
+    height: 22px !important;
+    margin-left: -3.5rem !important;
+    margin-right: 0.5rem;
+    margin-top: 0 !important;
     border-radius: var(--md-shape-full);
     background-color: var(--md-sys-color-surface-container-highest);
     border: 2px solid var(--md-sys-color-outline);
     cursor: pointer;
+    flex-shrink: 0;
     transition: background-color var(--md-dur-short) var(--md-ease-standard),
                 border-color var(--md-dur-short) var(--md-ease-standard);
 }
@@ -1195,9 +1253,51 @@ span.error::before,
 
 /* --------------------------------------------------------------------------
    10. M3 Dialogs (Modals), Chips, Alerts & Badges
+   Fixes BS4 (sb-admin-2) vs BS5 modal/backdrop z-index collision (1050 vs 1050)
    -------------------------------------------------------------------------- */
+.modal-backdrop {
+    z-index: 1040 !important;
+    background-color: rgba(15, 23, 42, 0.48) !important;
+}
+
+.modal-backdrop.fade {
+    transition: none !important;
+}
+
+.modal-backdrop.show {
+    opacity: 1 !important;
+}
+
+.modal {
+    z-index: 1055 !important;
+}
+
+.modal.fade {
+    transition: none !important;
+}
+
+.modal.fade .modal-dialog {
+    transition: none !important;
+    transform: none !important;
+}
+
+.modal.fade:not(.show) {
+    display: none !important;
+}
+
+.modal.show {
+    opacity: 1 !important;
+}
+
+.modal-dialog {
+    position: relative;
+    z-index: 1056 !important;
+    margin-top: 28px;
+}
+
 .modal-content {
-    background-color: var(--md-sys-color-surface) !important;
+    background-color: #FFFFFF !important;
+    opacity: 1 !important;
     border: 1px solid var(--md-sys-color-outline-variant) !important;
     border-radius: var(--md-shape-xl) !important;
     box-shadow: var(--md-elev-3) !important;
