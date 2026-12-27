@@ -82,16 +82,16 @@
     }
 }
 
-<!-- Sidebar -->
-<ul class="navbar-nav bg-gradient-primary sidebar sidebar-dark accordion" id="accordionSidebar">
+<!-- Sidebar (M3 Light Navigation Drawer) -->
+<ul class="navbar-nav md3-drawer sidebar accordion" id="accordionSidebar">
 
     <!-- Sidebar - Brand -->
-    <a class="sidebar-brand d-flex align-items-center justify-content-center" href="/Home/Index">
-        <div class="sidebar-brand-icon">
-            @*<i class="fas fa-laugh-wink"></i>*@
-            <img style="width:100% !important;" src="~/Content/Images/logo.jpg" />
+    <a class="sidebar-brand d-flex align-items-center" href="/Home/Index">
+        <img class="md3-brand-logo" src="~/Content/Images/logo.jpg" alt="SCDI Logo" />
+        <div class="md3-brand-text">
+            <span class="md3-brand-title">DAS Reporting</span>
+            <span class="md3-brand-sub">SCDI Multi-Project</span>
         </div>
-        <!--<div class="sidebar-brand-text mx-3">BVTL--> @*<sup>2</sup>*@<!--</div>-->
     </a>
 
     <!-- Divider -->
@@ -99,24 +99,24 @@
 
     <!-- Nav Item - Dashboard -->
     <li class="nav-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/home") || HttpContext.Current.Request.Url.AbsolutePath == "/" ? "active" : "")">
-        <a class="nav-link" href="/Home/Index">
-            <i class="fas fa-fw fa-tachometer-alt"></i>
+        <a class="nav-link" href="/Home/Index" title="Dashboard">
+            <span class="material-symbols-rounded">dashboard</span>
             <span>Dashboard</span>
         </a>
     </li>
 
     <!-- Nav Item - Generic REDCap Data Explorer (DAS-13) -->
     <li class="nav-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/genericexplorer") ? "active" : "")">
-        <a class="nav-link" href="/GenericExplorer/Index">
-            <i class="fas fa-fw fa-table"></i>
+        <a class="nav-link" href="/GenericExplorer/Index" title="Khai thác Dữ liệu Đa dự án">
+            <span class="material-symbols-rounded">table_chart</span>
             <span>Khai thác Dữ liệu Đa dự án</span>
         </a>
     </li>
 
     <!-- Nav Item - Generic REDCap Reports (DAS-22) -->
     <li class="nav-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/genericreport") ? "active" : "")">
-        <a class="nav-link" href="/GenericReport/Index">
-            <i class="fas fa-fw fa-file-excel"></i>
+        <a class="nav-link" href="/GenericReport/Index" title="Báo cáo Đa dự án">
+            <span class="material-symbols-rounded">description</span>
             <span>Báo cáo Đa dự án</span>
         </a>
     </li>
@@ -145,12 +145,12 @@
                 bool isParentActive = menuChikd2.Any(x => !string.IsNullOrEmpty(x.HREF_URL) && x.HREF_URL != "/" && url.IndexOf(x.HREF_URL, StringComparison.OrdinalIgnoreCase) >= 0);
                 <li class="nav-item @(isParentActive ? "active" : "")">
                     <a class="nav-link @(isParentActive ? "" : "collapsed")" href="@itemM1.HREF_URL" data-bs-toggle="collapse" data-bs-target="#collapseTwo@(itemM1.ID)"
-                       aria-expanded="@(isParentActive ? "true" : "false")" aria-controls="collapseTwo@(itemM1.ID)">
-                        <i class="fas fa-fw fa-cog"></i>
+                       aria-expanded="@(isParentActive ? "true" : "false")" aria-controls="collapseTwo@(itemM1.ID)" title="@itemM1.NAME">
+                        <span class="material-symbols-rounded">settings</span>
                         <span>@itemM1.NAME</span>
                     </a>
                     <div id="collapseTwo@(itemM1.ID)" class="collapse @(isParentActive ? "show" : "")" aria-labelledby="headingTwo@(itemM1.ID)" data-bs-parent="#accordionSidebar">
-                        <div class="bg-white py-2 collapse-inner rounded">
+                        <div class="collapse-inner">
                             @if (tenDuAns != null && tenDuAns.Count > 0)
                             {
                                 foreach (var tenDuAn in tenDuAns)
@@ -189,9 +189,9 @@
             else
             {
                 <!-- Nav Item - Cap 1 -->
-                <li class="nav-item active">
-                    <a class="nav-link" href="@itemM1.HREF_URL">
-                        <i class="fas fa-fw fa-table"></i>
+                <li class="nav-item">
+                    <a class="nav-link" href="@itemM1.HREF_URL" title="@itemM1.NAME">
+                        <span class="material-symbols-rounded">article</span>
                         <span>@itemM1.NAME</span>
                     </a>
                 </li>
@@ -203,48 +203,45 @@
     {
         <!-- Divider -->
         <hr class="sidebar-divider">
-        <div class="sidebar-heading" style="color: rgba(255,255,255,0.7); font-size: 0.75rem; text-transform: uppercase; padding: 0 1rem; font-weight: 700;">
-            Quản trị Đa dự án
-        </div>
+        <div class="sidebar-heading">Quản trị Đa dự án</div>
         <li class="nav-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/controlproject") ? "active" : "")">
-            <a class="nav-link @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/controlproject") ? "" : "collapsed")" href="#" data-bs-toggle="collapse" data-bs-target="#collapseMultiProject" aria-expanded="false" aria-controls="collapseMultiProject">
-                <i class="fas fa-fw fa-layer-group"></i>
+            <a class="nav-link @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/controlproject") ? "" : "collapsed")" href="#" data-bs-toggle="collapse" data-bs-target="#collapseMultiProject" aria-expanded="false" aria-controls="collapseMultiProject" title="Đa dự án &amp; Vòng đời">
+                <span class="material-symbols-rounded">layers</span>
                 <span>Đa dự án &amp; Vòng đời</span>
             </a>
             <div id="collapseMultiProject" class="collapse @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/controlproject") ? "show" : "")" data-bs-parent="#accordionSidebar">
-                <div class="bg-white py-2 collapse-inner rounded">
-                    <a class="collapse-item" href="/ControlProject/Index#portfolio"><i class="fas fa-th-large me-1"></i> Portfolio &amp; Gia hạn</a>
-                    <a class="collapse-item" href="/ControlProject/Index#wizard"><i class="fas fa-magic me-1"></i> Wizard Tạo Dự án</a>
-                    <a class="collapse-item" href="/ControlProject/Index#api"><i class="fas fa-plug me-1"></i> API Registry &amp; Sync</a>
-                    <a class="collapse-item" href="/ControlProject/Index#matrix"><i class="fas fa-users-cog me-1"></i> Ma trận Phân quyền</a>
-                <a class="collapse-item" href="/ControlProject/Index#archive"><i class="fas fa-archive me-1"></i> Snapshot &amp; Audit</a>
+                <div class="collapse-inner">
+                    <a class="collapse-item" href="/ControlProject/Index#portfolio"><span class="material-symbols-rounded md-18">grid_view</span> Portfolio &amp; Gia hạn</a>
+                    <a class="collapse-item" href="/ControlProject/Index#wizard"><span class="material-symbols-rounded md-18">auto_awesome</span> Wizard Tạo Dự án</a>
+                    <a class="collapse-item" href="/ControlProject/Index#api"><span class="material-symbols-rounded md-18">api</span> API Registry &amp; Sync</a>
+                    <a class="collapse-item" href="/ControlProject/Index#matrix"><span class="material-symbols-rounded md-18">manage_accounts</span> Ma trận Phân quyền</a>
+                    <a class="collapse-item" href="/ControlProject/Index#archive"><span class="material-symbols-rounded md-18">archive</span> Snapshot &amp; Audit</a>
+                    <a class="collapse-item" href="/ControlProject/Index#indicators"><span class="material-symbols-rounded md-18">analytics</span> Chỉ số (KPI Builder)</a>
                 </div>
             </div>
         </li>
 
         <!-- Divider -->
         <hr class="sidebar-divider">
-        <div class="sidebar-heading" style="color: rgba(255,255,255,0.7); font-size: 0.75rem; text-transform: uppercase; padding: 0 1rem; font-weight: 700;">
-            Giám sát Hệ thống
-        </div>
+        <div class="sidebar-heading">Giám sát Hệ thống</div>
         <li class="nav-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/systemmonitor") || HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/dataquality") ? "active" : "")">
-            <a class="nav-link @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/systemmonitor") || HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/dataquality") ? "" : "collapsed")" href="#" data-bs-toggle="collapse" data-bs-target="#collapseSystemMonitor" aria-expanded="true" aria-controls="collapseSystemMonitor">
-                <i class="fas fa-fw fa-chart-line"></i>
-                <span>Giám sát & Thống kê</span>
+            <a class="nav-link @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/systemmonitor") || HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/dataquality") ? "" : "collapsed")" href="#" data-bs-toggle="collapse" data-bs-target="#collapseSystemMonitor" aria-expanded="true" aria-controls="collapseSystemMonitor" title="Giám sát &amp; Thống kê">
+                <span class="material-symbols-rounded">monitoring</span>
+                <span>Giám sát &amp; Thống kê</span>
             </a>
             <div id="collapseSystemMonitor" class="collapse @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/systemmonitor") || HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/dataquality") ? "show" : "")" data-bs-parent="#accordionSidebar">
-                <div class="bg-white py-2 collapse-inner rounded">
-                    <h6 class="collapse-header">Giám sát Truy cập:</h6>
+                <div class="collapse-inner">
+                    <h6 class="collapse-header">Giám sát Truy cập</h6>
                     <a class="collapse-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/systemmonitor/useraccess") ? "active" : "")" href="/SystemMonitor/UserAccess">
-                        <i class="fas fa-users-cog me-1"></i> Truy cập & Online
+                        <span class="material-symbols-rounded md-18">group</span> Truy cập &amp; Online
                     </a>
-                    <h6 class="collapse-header">Phân tích Khai thác:</h6>
+                    <h6 class="collapse-header">Phân tích Khai thác</h6>
                     <a class="collapse-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/systemmonitor/featureusage") ? "active" : "")" href="/SystemMonitor/FeatureUsage">
-                        <i class="fas fa-chart-pie me-1"></i> Thống kê Chức năng
+                        <span class="material-symbols-rounded md-18">pie_chart</span> Thống kê Chức năng
                     </a>
-                    <h6 class="collapse-header">Chất lượng Dữ liệu:</h6>
+                    <h6 class="collapse-header">Chất lượng Dữ liệu</h6>
                     <a class="collapse-item @(HttpContext.Current.Request.Url.AbsolutePath.ToLower().Contains("/dataquality") ? "active" : "")" href="/DataQuality/Index">
-                        <i class="fas fa-database me-1"></i> Chuẩn hóa & Cảnh báo
+                        <span class="material-symbols-rounded md-18">fact_check</span> Chuẩn hóa &amp; Cảnh báo
                     </a>
                 </div>
             </div>
@@ -254,9 +251,11 @@
     <!-- Divider -->
     <hr class="sidebar-divider d-none d-md-block">
 
-    <!-- Sidebar Toggler (Sidebar) -->
-    <div class="text-center d-none d-md-inline">
-        <button class="rounded-circle border-0" id="sidebarToggle"></button>
+    <!-- Sidebar Toggler (M3 Navigation Rail Toggle) -->
+    <div class="text-center d-none d-md-flex justify-content-center">
+        <button type="button" class="border-0" id="sidebarToggle" title="Thu gọn / Mở rộng menu">
+            <span class="material-symbols-rounded">menu_open</span>
+        </button>
     </div>
 
 </ul>

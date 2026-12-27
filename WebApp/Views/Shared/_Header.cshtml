@@ -12,34 +12,35 @@
     var notifications = Session["Notifications"] as List<Model.ModelExtend.User.NotificationModel>;
 }
 
-<!-- Topbar -->
-<nav class="navbar navbar-expand navbar-light bg-white topbar mb-4 static-top shadow">
+<!-- Topbar (M3 64px Top App Bar) -->
+<nav class="navbar navbar-expand navbar-light bg-white topbar md3-topbar static-top">
 
-    <!-- Sidebar Toggle (Topbar) -->
-    <form class="form-inline">
-        <button id="sidebarToggleTop" class="btn btn-link d-md-none rounded-circle mr-3">
-            <i class="fa fa-bars"></i>
-        </button>
-    </form>
+    <!-- Sidebar Toggle (Topbar - Mobile) -->
+    <button id="sidebarToggleTop" type="button" class="btn md3-topbar-icon-btn d-md-none me-2" aria-label="Mở menu">
+        <span class="material-symbols-rounded">menu</span>
+    </button>
 
-    <!-- Smart Project Switcher + Freshness (DAS-13) -->
-    <div class="d-flex align-items-center gap-2 ms-2" x-data="smartProjectHeader()" x-init="init()">
+    <!-- Smart Project Switcher + Freshness (DAS-13 + Material You Dynamic Color) -->
+    <div class="d-flex align-items-center gap-2 ms-1" x-data="smartProjectHeader()" x-init="init()">
         <div class="dropdown">
-            <button class="btn btn-sm btn-outline-primary dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                <span style="width:9px;height:9px;border-radius:50%;display:inline-block;" :style="'background:' + (activeTheme || '#4e73df')"></span>
-                <span class="fw-bold" x-text="currentCode || 'Chọn dự án'"></span>
-                <span class="badge bg-light text-dark border d-none d-md-inline" x-show="lifecycleLabel" x-text="lifecycleLabel"></span>
+            <button class="btn md3-project-chip dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <span style="width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0;" :style="'background:' + (activeTheme || 'var(--md-seed)')"></span>
+                <span class="fw-semibold" x-text="currentCode || 'Chọn dự án'"></span>
+                <span class="md3-chip pill py-0 px-2 d-none d-md-inline-flex" style="font-size:11px;border-color:transparent;background:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container);" x-show="lifecycleLabel" x-text="lifecycleLabel"></span>
             </button>
-            <ul class="dropdown-menu shadow border-0" style="min-width: 260px;">
-                <li class="dropdown-header small fw-bold">Chuyển đổi Dự án</li>
+            <ul class="dropdown-menu" style="min-width: 268px;">
+                <li class="dropdown-header small fw-semibold">Chuyển đổi Dự án</li>
                 <template x-for="p in projects" :key="p.MaDuAn">
                     <li>
-                        <a class="dropdown-item d-flex justify-content-between align-items-center py-2 small" href="#" @@click.prevent="switchProject(p.MaDuAn)" :class="{ 'active fw-bold': p.MaDuAn === currentCode }">
-                            <span>
-                                <strong x-text="p.MaDuAn"></strong>
-                                <div class="text-muted" style="font-size:11px;" x-show="p.MaDuAn !== currentCode" x-text="p.Validity ? p.Validity.EffectiveLifecycleStatus : ''"></div>
+                        <a class="dropdown-item d-flex justify-content-between align-items-center py-2 small" href="#" @@click.prevent="switchProject(p.MaDuAn)" :class="{ 'active fw-semibold': p.MaDuAn === currentCode }">
+                            <span class="d-flex align-items-center gap-2">
+                                <span style="width:8px;height:8px;border-radius:50%;display:inline-block;" :style="'background:' + (themeColors[p.MaDuAn] || '#1A73E8')"></span>
+                                <span>
+                                    <strong x-text="p.MaDuAn"></strong>
+                                    <div class="text-muted" style="font-size:11px;" x-show="p.MaDuAn !== currentCode" x-text="p.Validity ? p.Validity.EffectiveLifecycleStatus : ''"></div>
+                                </span>
                             </span>
-                            <span class="badge" :class="p.CanWrite ? 'bg-success' : 'bg-warning text-dark'" x-text="p.CanWrite ? 'Ghi' : 'Chỉ đọc'"></span>
+                            <span class="md3-chip pill py-0 px-2" style="font-size:11px;" :class="p.CanWrite ? 'success' : 'warning'" x-text="p.CanWrite ? 'Ghi' : 'Chỉ đọc'"></span>
                         </a>
                     </li>
                 </template>
@@ -48,13 +49,13 @@
         </div>
 
         <!-- Per-Tab Project Lock warning -->
-        <button type="button" class="btn btn-sm btn-warning py-0 px-2 small" x-show="tabMismatch" style="display:none;" @@click="syncTabProject()">
-            <i class="fas fa-exchange-alt me-1"></i>Tab khác đã đổi sang <strong x-text="currentCode"></strong>
+        <button type="button" class="btn btn-warning btn-sm py-1 px-3 small" x-show="tabMismatch" style="display:none;" @@click="syncTabProject()">
+            <span class="material-symbols-rounded md-16 me-1">sync_alt</span>Tab khác đã đổi sang <strong x-text="currentCode"></strong>
         </button>
 
-        <!-- Data Freshness Badge -->
-        <span class="badge d-none d-lg-inline-flex align-items-center gap-1 py-1 px-2" :class="freshnessClass()" x-show="currentCode" :title="'Lần đồng bộ gần nhất: ' + (freshness.LastSyncStatus || 'N/A')">
-            <i class="fas fa-clock"></i>
+        <!-- Data Freshness Assist Chip -->
+        <span class="md3-chip pill d-none d-lg-inline-flex" :class="freshnessClass()" x-show="currentCode" :title="'Lần đồng bộ gần nhất: ' + (freshness.LastSyncStatus || 'N/A')">
+            <span class="material-symbols-rounded md-16">schedule</span>
             <span x-text="freshnessLabel()"></span>
         </span>
     </div>
@@ -87,17 +88,19 @@
         </li>
 
         <!-- Nav Item - Alerts (Merged System + Per-Project Notifications) -->
-        <li class="nav-item dropdown no-arrow mx-1" x-data="projectNotificationBell()" x-init="init()">
-            <a class="nav-link dropdown-toggle" href="#" id="alertsDropdown" role="button"
-               data-bs-toggle="dropdown" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                <i class="fas fa-bell fa-fw"></i>
-                <span class="badge bg-danger text-white badge-counter" style="position: absolute; transform: scale(.7); transform-origin: top right; right: .25rem; margin-top: -.25rem;"
+        <li class="nav-item dropdown no-arrow mx-1 d-flex align-items-center" x-data="projectNotificationBell()" x-init="init()">
+            <a class="nav-link md3-topbar-icon-btn dropdown-toggle" href="#" id="alertsDropdown" role="button"
+               data-bs-toggle="dropdown" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Thông báo">
+                <span class="material-symbols-rounded md-22">notifications</span>
+                <span class="badge bg-danger text-white rounded-pill" style="position: absolute; top: 4px; right: 2px; font-size: 10px; padding: 2px 5px; line-height: 1;"
+                      x-show="(@(notifications != null ? notifications.Count : 0) + items.length) > 0"
                       x-text="@(notifications != null ? notifications.Count : 0) + items.length">@(notifications != null ? notifications.Count : 0)</span>
             </a>
-            <div class="dropdown-list dropdown-menu dropdown-menu-end dropdown-menu-right shadow animated--grow-in"
-                 aria-labelledby="alertsDropdown" style="min-width: 320px; max-height: 420px; overflow-y: auto;">
-                <h6 class="dropdown-header bg-primary text-white py-2">
-                    <i class="fas fa-bell me-1"></i> Thông báo dự án &amp; hệ thống
+            <div class="dropdown-list dropdown-menu dropdown-menu-end dropdown-menu-right animated--grow-in"
+                 aria-labelledby="alertsDropdown" style="min-width: 332px; max-height: 420px; overflow-y: auto;">
+                <h6 class="dropdown-header py-2 d-flex align-items-center gap-2">
+                    <span class="material-symbols-rounded md-18 text-primary">notifications</span>
+                    Thông báo dự án &amp; hệ thống
                 </h6>
                 <template x-for="n in items" :key="n.Id">
                     <a class="dropdown-item d-flex align-items-start py-2 border-bottom" href="/GenericExplorer/Index">
@@ -137,40 +140,40 @@
         <!-- Nav Item - User Information -->
         @if (userSession != null)
         {
-            <li class="nav-item dropdown no-arrow">
-                <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="userDropdown" role="button"
+            <li class="nav-item dropdown no-arrow d-flex align-items-center">
+                <a class="nav-link md3-user-chip dropdown-toggle d-flex align-items-center gap-2" href="#" id="userDropdown" role="button"
                    data-bs-toggle="dropdown" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" style="cursor: pointer;">
-                    <span class="mr-2 me-2 d-none d-lg-inline text-gray-600 font-weight-semibold small">@userSession.Name</span>
+                    <span class="d-none d-lg-inline fw-medium small" style="color: var(--md-sys-color-on-surface);">@userSession.Name</span>
                     @if (string.IsNullOrEmpty(avatar))
                     {
-                        <div class="avatar-circle bg-light text-primary font-weight-bold d-flex align-items-center justify-content-center rounded-circle shadow-sm" 
-                             style="width: 36px; height: 36px; border: 1px solid #e3e6f0;">
+                        <div class="avatar-circle d-flex align-items-center justify-content-center rounded-circle fw-semibold"
+                             style="width: 34px; height: 34px; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); font-size: 13px;">
                             <span>@(string.IsNullOrEmpty(userSession.UserName) ? "US" : (userSession.UserName.Length >= 2 ? userSession.UserName.Substring(0, 2).ToUpper() : userSession.UserName.ToUpper()))</span>
                         </div>
                     }
                     else
                     {
-                        <img class="img-profile rounded-circle shadow-sm" src="@avatar" style="width: 36px; height: 36px; object-fit: cover; border: 1px solid #e3e6f0;">
+                        <img class="img-profile rounded-circle" src="@avatar" style="width: 34px; height: 34px; object-fit: cover; border: 1px solid var(--md-sys-color-outline-variant);">
                     }
                 </a>
                 <!-- Dropdown - User Information -->
-                <div class="dropdown-menu dropdown-menu-end dropdown-menu-right shadow border-0 animated--grow-in py-2"
-                     aria-labelledby="userDropdown" style="min-width: 220px; z-index: 1050;">
-                    <div class="px-3 py-2 border-bottom bg-light">
-                        <div class="font-weight-bold text-gray-900">@userSession.Name</div>
+                <div class="dropdown-menu dropdown-menu-end dropdown-menu-right animated--grow-in"
+                     aria-labelledby="userDropdown" style="min-width: 236px; z-index: 1050;">
+                    <div class="px-3 py-2 mb-1 border-bottom" style="border-color: var(--md-sys-color-outline-variant) !important;">
+                        <div class="fw-semibold" style="color: var(--md-sys-color-on-surface);">@userSession.Name</div>
                         <div class="small text-muted font-monospace">@userSession.UserName</div>
                     </div>
-                    <a class="dropdown-item py-2" href="/User/GetProfile?Id=@userSession.UserID">
-                        <i class="fas fa-user-circle fa-sm fa-fw mr-2 me-2 text-primary"></i>
+                    <a class="dropdown-item d-flex align-items-center gap-2" href="/User/GetProfile?Id=@userSession.UserID">
+                        <span class="material-symbols-rounded md-18 text-primary">account_circle</span>
                         <span>Thông tin tài khoản (Profile)</span>
                     </a>
-                    <a class="dropdown-item py-2" href="/User/ChangePassword?Id=@userSession.UserID">
-                        <i class="fas fa-key fa-sm fa-fw mr-2 me-2 text-warning"></i>
+                    <a class="dropdown-item d-flex align-items-center gap-2" href="/User/ChangePassword?Id=@userSession.UserID">
+                        <span class="material-symbols-rounded md-18 text-warning">key</span>
                         <span>Đổi mật khẩu</span>
                     </a>
                     <div class="dropdown-divider my-1"></div>
-                    <a class="dropdown-item py-2 text-danger font-weight-bold" href="/Login/Logout">
-                        <i class="fas fa-sign-out-alt fa-sm fa-fw mr-2 me-2 text-danger"></i>
+                    <a class="dropdown-item d-flex align-items-center gap-2 text-danger fw-medium" href="/Login/Logout">
+                        <span class="material-symbols-rounded md-18 text-danger">logout</span>
                         <span>Đăng xuất</span>
                     </a>
                 </div>
@@ -186,8 +189,9 @@
 function smartProjectHeader() {
     return {
         projects: [],
+        themeColors: {},
         currentCode: '',
-        activeTheme: '#4e73df',
+        activeTheme: '#1A73E8',
         lifecycleLabel: '',
         tabMismatch: false,
         freshness: { FreshnessLevel: 'Never', HoursSinceSync: null, LastSyncStatus: '' },
@@ -198,11 +202,15 @@ function smartProjectHeader() {
                 const j = await r.json();
                 if (!j.success) return;
                 this.projects = j.data || [];
+                this.themeColors = j.themeColors || {};
                 this.currentCode = j.currentProjectCode || (this.projects[0] ? this.projects[0].MaDuAn : '');
                 const active = this.projects.find(p => p.MaDuAn === this.currentCode) || null;
                 if (active && active.Validity) {
                     this.lifecycleLabel = active.Validity.EffectiveLifecycleStatus || '';
                 }
+                const projColor = this.currentCode ? (this.themeColors[this.currentCode] || '') : '';
+                if (window.md3ApplyThemeColor) window.md3ApplyThemeColor(projColor);
+                this.activeTheme = (projColor && projColor.toUpperCase() !== '#4E73DF') ? projColor : '#1A73E8';
                 const tabKey = 'DAS_TAB_PROJECT';
                 const storedTabProj = sessionStorage.getItem(tabKey);
                 if (!storedTabProj && this.currentCode) {
@@ -210,7 +218,7 @@ function smartProjectHeader() {
                 } else if (storedTabProj && this.currentCode && storedTabProj !== this.currentCode) {
                     this.tabMismatch = true;
                 }
-                const state = { currentCode: this.currentCode, active: active, projects: this.projects };
+                const state = { currentCode: this.currentCode, active: active, projects: this.projects, themeColors: this.themeColors };
                 window.__dasProjectState = state;
                 window.dispatchEvent(new CustomEvent('das:project-loaded', { detail: state }));
                 if (this.currentCode) this.loadFreshness();
@@ -238,10 +246,10 @@ function smartProjectHeader() {
             window.location.reload();
         },
         freshnessClass() {
-            if (this.freshness.FreshnessLevel === 'Fresh') return 'bg-success text-white';
-            if (this.freshness.FreshnessLevel === 'Stale') return 'bg-warning text-dark';
-            if (this.freshness.FreshnessLevel === 'Outdated') return 'bg-danger text-white';
-            return 'bg-light text-muted border';
+            if (this.freshness.FreshnessLevel === 'Fresh') return 'success';
+            if (this.freshness.FreshnessLevel === 'Stale') return 'warning';
+            if (this.freshness.FreshnessLevel === 'Outdated') return 'danger';
+            return '';
         },
         freshnessLabel() {
             if (this.freshness.FreshnessLevel === 'Fresh') return 'Mới (' + this.freshness.HoursSinceSync + 'h)';

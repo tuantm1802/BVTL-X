@@ -204,7 +204,34 @@ namespace WebApp.Controllers
                 return StatusJson(401, false, "UNAUTHENTICATED", "Vui lòng đăng nhập.", null);
 
             var list = _projectAccessService.GetUserAccessibleProjects(user);
-            return Json(new { success = true, currentProjectCode = GetCurrentProjectCode(), data = list }, JsonRequestBehavior.AllowGet);
+            var themeColors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var allowed = new HashSet<string>(
+                    (list ?? new List<ProjectAccessResult>())
+                        .Where(x => !string.IsNullOrWhiteSpace(x.MaDuAn))
+                        .Select(x => x.MaDuAn.Trim()),
+                    StringComparer.OrdinalIgnoreCase);
+                var portfolio = _projectMgmtService.GetPortfolio(user.IsAdmin);
+                if (portfolio != null && portfolio.Items != null)
+                {
+                    foreach (var item in portfolio.Items)
+                    {
+                        var proj = item.Project;
+                        if (proj != null && !string.IsNullOrWhiteSpace(proj.MaDuAn)
+                            && allowed.Contains(proj.MaDuAn.Trim())
+                            && !string.IsNullOrWhiteSpace(proj.ThemeColor))
+                        {
+                            themeColors[proj.MaDuAn.Trim()] = proj.ThemeColor.Trim();
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // Fail-open: UI falls back to default Material 3 Google Blue seed
+            }
+            return Json(new { success = true, currentProjectCode = GetCurrentProjectCode(), data = list, themeColors = themeColors }, JsonRequestBehavior.AllowGet);
         }
 
         [HttpGet]

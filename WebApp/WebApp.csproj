@@ -4389,6 +4389,8 @@
     <Content Include="Content\select2\js\select2.min.js" />
     <Content Include="Content\Site.css" />
     <Content Include="Content\custom-style.css" />
+    <Content Include="Content\md3-tokens.css" />
+    <Content Include="Content\md3-components.css" />
     <Content Include="Content\style.css" />
     <Content Include="Content\styleComboTree1.css" />
     <Content Include="Content\styleConboTree.css" />
@@ -4478,6 +4480,7 @@
     <Content Include="Scripts\jquery.validate.unobtrusive.min.js" />
     <Content Include="Scripts\modernizr-2.8.3.js" />
     <Content Include="Scripts\smart-date-input.js" />
+    <Content Include="Scripts\md3-ui.js" />
     <Content Include="Views\Customer\Index.cshtml" />
     <Content Include="Views\DemoReport\Index.cshtml" />
     <Content Include="Views\ErrorPage\Error404.cshtml" />
