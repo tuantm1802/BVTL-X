@@ -73,6 +73,27 @@ namespace Common.ICommon
         void ConvertApiDGHLToEntity(List<ResultApiDGHLModel> resultApiModels, string maDuAn, string apiCode, ref List<VIIV_DANH_GIA_HAI_LONG> lsObjDB);
         void ConvertApiTTKHMaDaToEntity(List<ResultApiTTKHMaDaModel> resultApiModels, string maDuAn, string apiCode, ref List<VIIV_TT_KH_MAT_DAU> lsObjDB);
         void ConvertApiBVTLTHEODAUKHoEntity(List<ResultApiTheoDauKHModel> resultApiModels, string maDuAn, string apiCode, ref List<BVTL_THEO_DAU_KH> lsObjDB);
+        void ConvertApiKhachHangTTCBEntity(List<ResultApiKhachHangTTCBModel> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CD43_KHACH_HANG_THONG_TIN_CO_BAN> lsObjDB);
+        void ConvertApiKhachHangSangLocNuocTieuEntity(List<ResultApiKhachHangSangLocNuocTieuModel> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CD43_KHACH_HANG_SANG_LOC_NUOC_TIEU> lsObjDB);
+        void ConvertApiKhachHangSangLocHIVEntity(List<ResultApiKhachHangSangLocHIVModel> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CD43_KHACH_HANG_SANG_LOC_HIV> lsObjDB);
+        void ConvertApiKhachHangDanhGiaHaiLongEntity(List<ResultApiKhachHangDanhGiaHaiLongModel> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CD43_KHACH_HANG_DANH_GIA_HAI_LONG> lsObjDB);
+        void ConvertApiKhachHangTheoDauEntity(List<ResultApiKhachHangTheoDauModel> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CD43_KHACH_HANG_THEO_DAU> lsObjDB);
+        void ConvertApiKhachHangDanhGiaTacDongEntity(List<ResultApiKhachHangDanhGiaTacDongModel> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CD43_KHACH_HANG_DANH_GIA_TAC_DONG> lsObjDB);
+        void ConvertApiKhachHangSinhHoatNhomEntity(List<ResultApiKhachHangSinhHoatNhomModel> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CD43_KHACH_HANG_SINH_HOAT_NHOM> lsObjDB);
+        void ConvertApiKhachHangPhieuTuVanEntity(List<ResultApiKhachHangPhieuTuVanModel> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CD43_KHACH_HANG_PHIEU_TU_VAN> lsObjDB);
+        void ConvertApiKhachHangChuyenGuiEntity(List<ResultApiKhachHangChuyenGuiModel> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CD43_KHACH_HANG_CHUYEN_GUI> lsObjDB);
+        void ConvertApiKhachHangHanhViNguyCoEntity(List<ResultApiKhachHangHanhViNguyCoModel> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CD43_KHACH_HANG_HANH_VI_NGUY_CO> lsObjDB);
+        void ConvertApiKhachHangTTCBCH07Entity(List<ResultApiKhachHangTTCBCH07Model> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CH07_KHACH_HANG_THONG_TIN_CO_BAN> lsObjDB);
+        void ConvertApiKhachHangSangLocNuocTieuCH07Entity(List<ResultApiKhachHangSangLocNuocTieuCH07Model> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CH07_KHACH_HANG_SANG_LOC_NUOC_TIEU> lsObjDB);
+        void ConvertApiKhachHangSangLocHIVCH07Entity(List<ResultApiKhachHangSangLocHIVCH07Model> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CH07_KHACH_HANG_SANG_LOC_HIV> lsObjDB);
+        void ConvertApiKhachHangPhieuTuVanCH07Entity(List<ResultApiKhachHangPhieuTuVanCH07Model> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CH07_KHACH_HANG_PHIEU_TU_VAN> lsObjDB);
+        void ConvertApiKhachHangChuyenGuiCH07Entity(List<ResultApiKhachHangChuyenGuiDichVuCH07Model> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CH07_KHACH_HANG_CHUYEN_GUI> lsObjDB);
+        void ConvertApiKhachHangTheoDauCH07Entity(List<ResultApiKhachHangTheoDauCH07Model> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CH07_KHACH_HANG_THEO_DAU> lsObjDB);
+        void ConvertApiKhachHangPhieuXetNghiemLaiHIVCH07Entity(List<ResultApiKhachHangPhieuXetNghiemLaiHIVCH07Model> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CH07_KHACH_HANG_PHIEU_XET_NGHIEM_LAI_HIV> lsObjDB);
+        void ConvertApiKhachHangBangHoiACECH07Entity(List<ResultApiKhachHangBangHoiACECH07Model> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CH07_KHACH_HANG_BANG_HOI_ACE> lsObjDB);
+        void ConvertApiKhachHangAssistQstKienThucCH07Entity(List<ResultApiKhachHangAssistQstKienThucCH07Model> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CH07_KHACH_HANG_ASSIST_QST_KIEN_THUC> lsObjDB);
+        void ConvertApiCH07TTTTToEntity(List<ResultApiCH07ThongTinTruyenThongModel> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<CH07_THONG_TIN_TRUYEN_THONG> lsObjDB);
 
+        void ConvertApiBBGNVatPhamCD43Entity(List<ResultApiBBGNVatPhamModel> resultApiModels, string maDuAn, string apiCode, string cityCode, ref List<PhieuXuatNhap> lsObjDB, ref List<ChiTietPhieuXuatNhap> lsObjDBChiTiet);
     }
 }

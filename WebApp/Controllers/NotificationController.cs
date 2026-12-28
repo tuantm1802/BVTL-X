@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using Common.Common;
 using Common.ICommon;
 using Data.Admin;
@@ -17,9 +17,15 @@ using System.Web.Mvc;
 
 namespace WebApp.Controllers
 {
-    public class NotificationController : Controller
+    public class NotificationController : BaseController
     {
-        ISysLogDA _sysLogDA = new SysLogDA();
+        readonly ISysLogDA _sysLogDA;
+
+        public NotificationController(ISysLogDA sysLogDA)
+        {
+            _sysLogDA = sysLogDA;
+        }
+
         // GET: Notification
         public ActionResult Index()
         {

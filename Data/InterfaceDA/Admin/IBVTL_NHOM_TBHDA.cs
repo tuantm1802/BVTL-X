@@ -1,4 +1,4 @@
-﻿using Model.Model;
+using Model.Model;
 using Model.ModelExtend;
 using Model.ModelExtend.Base;
 using System;
@@ -24,7 +24,7 @@ namespace Data.InterfaceDA.Admin
         /// </summary>
         /// <param name="modelSearch"></param>
         /// <returns></returns>
-        List<BVTL_NHOM_TBH> GetAll();
+        List<BVTL_NHOM_TBH> GetAll(string maDuAn = "CD45");
 
         /// <summary>
         /// Lấy Nhóm thu thập dữ liệu theo id
@@ -39,6 +39,7 @@ namespace Data.InterfaceDA.Admin
         /// <param name="maNhoms"></param>
         /// <returns></returns>
          List<NhomTBHPageModel> GetItemByMaNhoms(string maNhoms);
+         List<NhomTBHPageModel> GetItemByMaNhomMap(string maNhom);
 
         /// <summary>
         /// Lấy Nhóm thu thập dữ liệu theo tỉnh
@@ -46,6 +47,7 @@ namespace Data.InterfaceDA.Admin
         /// <param name="maNhom"></param>
         /// <returns></returns>
         List<NhomTBHPageModel> GetItemByCityCodes(string cityCodes);
+        List<NhomTBHPageModel> GetItemByCityCodesMaDuAn(string cityCodes, string maDuAn);
 
         /// <summary>
         /// Lấy danh sách người dùng thep Nhóm thu thập dữ liệu theo id
@@ -75,5 +77,9 @@ namespace Data.InterfaceDA.Admin
         /// <returns></returns>
         ObjectMessage Delete(string maNhom, int userId);
 
+        /// <summary>
+        /// Cập nhật Xưng danh (Prefix), Xưng danh viết tắt (ShortPrefix) và Chức danh người ký (ChucDanh) cho Nhóm CBO
+        /// </summary>
+        bool UpdatePrefix(string maNhom, string prefix, string shortPrefix, string chucDanh = null);
     }
 }

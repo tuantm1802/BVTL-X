@@ -1,0 +1,33 @@
+﻿@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    string errorCode = ViewBag.ErrorCode as string ?? "PROJECT_ACCESS_DENIED";
+    bool isReadOnly = string.Equals(errorCode, "PROJECT_EXPIRED_READONLY", StringComparison.OrdinalIgnoreCase);
+}
+
+<div class="container-fluid py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-5">
+            <div class="card text-center" style="border-radius: 24px !important;">
+                <div class="card-body py-5 px-4 px-md-5">
+                    <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+                         style="width: 72px; height: 72px; background: @(isReadOnly ? "var(--md-sys-color-warning-container)" : "var(--md-sys-color-error-container)"); color: @(isReadOnly ? "var(--md-sys-color-warning)" : "var(--md-sys-color-error)");">
+                        <span class="material-symbols-rounded filled" style="font-size: 36px;">@(isReadOnly ? "lock" : "block")</span>
+                    </div>
+                    <h2 class="h4 fw-bold mb-2">@ViewBag.Title</h2>
+                    <div class="mb-3">
+                        <span class="md3-chip pill font-monospace">@errorCode</span>
+                    </div>
+                    <p class="text-muted mb-4">@ViewBag.Message</p>
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="button" onclick="history.back()" class="btn btn-outline-secondary px-4">
+                            <span class="material-symbols-rounded md-18 me-1">arrow_back</span>Quay lại
+                        </button>
+                        <a href="/Home/Index" class="btn btn-primary px-4">
+                            <span class="material-symbols-rounded md-18 me-1">home</span>Về Dashboard
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

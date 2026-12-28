@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -17,6 +17,11 @@ namespace Model.ModelExtend.Base
         public string Months { get; set; }
         public int? Year { get; set; }
         public string CityCodes { get; set; }
+        public string CityCode { get; set; }
         public string MaDuAn { get; set; }
+        public string CityMode { get; set; }
+        public string Status { get; set; }
+        public string RoleID { get; set; }
+        public bool? IsDeleted { get; set; }
     }
 }

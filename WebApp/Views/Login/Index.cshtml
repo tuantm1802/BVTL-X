@@ -1,92 +1,318 @@
 ﻿@model Model.ModelExtend.Base.LoginModel
 @{
     Layout = null;
+    var loginVer = global::Common.Common.AppVersionHelper.GetVersionInfo();
 }
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 <head>
-    <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="MobileOptimized" content="device-width" />
-    @*<link rel="shortcut icon" href="~/App_Assets/images/logo_login.svg" type="image/svg" />*@
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link href="~/App_Assets/fonts/font-awesome-4.7.0/css/font-awesome.css" rel="stylesheet" />
-    <link href="~/App_Assets/bootstrap/bootstrap.min.css" rel="stylesheet" />
-    <link href="~/App_Assets/animate_wow_js/animate.css" rel="stylesheet">
-    <link href="~/App_Assets/date_picker/datepicker.css" rel="stylesheet">
-    <link href="~/App_Assets/css/style.css" rel="stylesheet" />
-    <title>Đăng nhập</title>
+    <link rel="shortcut icon" href="~/Content/Images/logo.jpg" type="image/jpeg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=swap" rel="stylesheet" />
+    <link href="~/Content/md3-tokens.css?v=md3_3" rel="stylesheet" />
+    <title>Đăng nhập — Hệ thống Báo cáo DAS</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 16px;
+            background: var(--md-sys-color-surface-container);
+            color: var(--md-sys-color-on-surface);
+            font-family: var(--md-font-body);
+            -webkit-font-smoothing: antialiased;
+        }
+        .material-symbols-rounded {
+            font-family: 'Material Symbols Rounded';
+            font-weight: 400;
+            font-size: 20px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+        }
+        .md3-login-shell {
+            width: 100%;
+            max-width: 920px;
+            background: var(--md-sys-color-surface);
+            border: 1px solid var(--md-sys-color-outline-variant);
+            border-radius: 28px;
+            padding: 40px 44px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 44px;
+            align-items: center;
+            box-shadow: var(--md-elev-1);
+        }
+        .md3-login-brand {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .md3-login-logo {
+            height: 52px;
+            width: auto;
+            max-width: 180px;
+            align-self: flex-start;
+            border-radius: 12px;
+            object-fit: contain;
+            padding: 4px 10px;
+            border: 1px solid var(--md-sys-color-outline-variant);
+            background: #FFFFFF;
+        }
+        .md3-login-title {
+            font-family: var(--md-font-display);
+            font-size: 30px;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            line-height: 1.2;
+            margin: 0;
+            color: var(--md-sys-color-on-surface);
+        }
+        .md3-login-subtitle {
+            font-size: 14.5px;
+            line-height: 1.55;
+            color: var(--md-sys-color-on-surface-variant);
+            margin: 0;
+        }
+        .md3-login-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 6px;
+        }
+        .md3-login-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 9999px;
+            background: var(--md-sys-color-surface-container);
+            color: var(--md-sys-color-on-surface-variant);
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .md3-login-chip .material-symbols-rounded { font-size: 16px; color: var(--md-sys-color-primary); }
+
+        .md3-login-form {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+        .md3-field {
+            position: relative;
+        }
+        .md3-field-input {
+            width: 100%;
+            height: 52px;
+            padding: 14px 44px 14px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--md-sys-color-outline);
+            background: var(--md-sys-color-surface);
+            color: var(--md-sys-color-on-surface);
+            font-family: var(--md-font-body);
+            font-size: 15px;
+            outline: none;
+            transition: border-color var(--md-dur-short) var(--md-ease-standard),
+                        box-shadow var(--md-dur-short) var(--md-ease-standard);
+        }
+        .md3-field-input:hover:not(:focus) { border-color: var(--md-sys-color-on-surface); }
+        .md3-field-input:focus {
+            border-color: var(--md-sys-color-primary);
+            box-shadow: 0 0 0 1px var(--md-sys-color-primary);
+        }
+        .md3-field-label {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            padding: 0 5px;
+            background: var(--md-sys-color-surface);
+            color: var(--md-sys-color-on-surface-muted);
+            font-size: 14.5px;
+            pointer-events: none;
+            transition: all var(--md-dur-short) var(--md-ease-standard);
+        }
+        .md3-field-input:focus + .md3-field-label,
+        .md3-field-input:not(:placeholder-shown) + .md3-field-label {
+            top: 0;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--md-sys-color-primary);
+        }
+        .md3-field-input:not(:focus):not(:placeholder-shown) + .md3-field-label {
+            color: var(--md-sys-color-on-surface-variant);
+        }
+        .md3-pwd-toggle {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 36px;
+            height: 36px;
+            border: none;
+            border-radius: 9999px;
+            background: transparent;
+            color: var(--md-sys-color-on-surface-variant);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .md3-pwd-toggle:hover { background: var(--md-sys-color-surface-container); }
+
+        .md3-login-error,
+        .validation-summary-errors {
+            background: var(--md-sys-color-error-container);
+            color: var(--md-sys-color-on-error-container);
+            border: 1px solid #F1C4C1;
+            border-radius: 12px;
+            padding: 10px 14px;
+            font-size: 13px;
+            line-height: 1.45;
+        }
+        .validation-summary-errors ul {
+            margin: 0;
+            padding-left: 18px;
+        }
+        .validation-summary-valid { display: none; }
+
+        .md3-login-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            margin-top: 6px;
+        }
+        .md3-login-submit {
+            min-width: 148px;
+            height: 44px;
+            padding: 0 28px;
+            border: none;
+            border-radius: 9999px;
+            background: var(--md-sys-color-primary);
+            color: var(--md-sys-color-on-primary);
+            font-family: var(--md-font-display);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background-color var(--md-dur-short) var(--md-ease-standard),
+                        box-shadow var(--md-dur-short) var(--md-ease-standard);
+        }
+        .md3-login-submit:hover {
+            background: var(--md-sys-color-primary-hover);
+            box-shadow: var(--md-elev-1);
+        }
+        .md3-login-footer {
+            width: 100%;
+            max-width: 920px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 14px 12px 0;
+            font-size: 12px;
+            color: var(--md-sys-color-on-surface-muted);
+        }
+        .md3-ver-mono {
+            font-family: var(--md-font-mono);
+            font-weight: 500;
+            color: var(--md-sys-color-primary);
+        }
+        @@media (max-width: 767px) {
+            .md3-login-shell {
+                grid-template-columns: 1fr;
+                padding: 28px 22px;
+                gap: 28px;
+                border-radius: 24px;
+            }
+            .md3-login-title { font-size: 24px; }
+            .md3-login-submit { width: 100%; }
+        }
+    </style>
 </head>
 <body>
-
-
-    <main class="main-login">
-        <div class="login-box">
-            <div class="row">
-                <div class="col-12 col-md-6 align-self-center">
-                    <div class="logo mx-auto text-center">
-                        <img src="~/Content/Images/logo.jpg" alt="">
-                        @*<img src="~/App_Assets/images/Text_dang nhap.svg" alt="">*@
-                    </div>
-                </div>
-
-                <div class="col-12 col-md-6">
-                    <div class="content-box">
-                        <div class="text-uppercase h3 pb-3">
-                            @*<img src="~/App_Assets/images/text_login.svg" alt="">*@
-                            Hệ thống báo cáo
-                        </div>
-                        @using (Html.BeginForm("Login", "Login", FormMethod.Post, new { @class = "login100-form validate-form" }))
-                        {
-                            @Html.AntiForgeryToken()
-                            @Html.ValidationSummary(false, "", "error")
-                            <div class="form">
-                                <div class="row">
-                                    <div class="col-12">
-                                        <div class="input-group">
-                                            <div class="input-group-prepend">
-                                                <div class="input-group-text">
-                                                    <img src="~/App_Assets/images/user_lg.svg" alt="">
-                                                </div>
-                                            </div>
-                                            @Html.TextBoxFor(model => model.UserName, new { @class = "form-control", @autofocus = "autofocus", @placeholder = "Tên đăng nhập" })
-                                        </div>
-                                    </div>
-
-                                    <div class="col-12">
-                                        <div class="input-group">
-                                            <div class="input-group-prepend">
-                                                <div class="input-group-text">
-                                                    <img src="~/App_Assets/images/pass_lg.svg" alt="">
-                                                </div>
-                                            </div>
-                                            @Html.PasswordFor(model => model.Password, new { @class = "form-control", @autofocus = "autofocus", @placeholder = "Mật  khẩu" })
-                                        </div>
-                                    </div>
-
-                                    <div class="col-12">
-                                        <button type="submit" class="btn-login">Đăng nhập</button>
-                                    </div>
-                                </div>
-                            </div>
-                        }
-
-                    </div>
-                </div>
+    <main class="md3-login-shell">
+        <section class="md3-login-brand">
+            <img class="md3-login-logo" src="~/Content/Images/logo.jpg" alt="SCDI Logo" />
+            <h1 class="md3-login-title">Đăng nhập</h1>
+            <p class="md3-login-subtitle">
+                Tiếp tục vào <strong>Hệ thống Báo cáo Đa dự án (DAS)</strong> — Quản lý tập trung dữ liệu REDCap, phân tích chỉ số và báo cáo tổng hợp.
+            </p>
+            <div class="md3-login-chips">
+                <span class="md3-login-chip"><span class="material-symbols-rounded">verified_user</span>Phân quyền theo dự án</span>
+                <span class="md3-login-chip"><span class="material-symbols-rounded">sync</span>Tích hợp REDCap</span>
+                <span class="md3-login-chip"><span class="material-symbols-rounded">analytics</span>Báo cáo &amp; KPI</span>
             </div>
+        </section>
 
-            @*<div class="text-end">
-            </div>*@
-        </div>
+        <section>
+            @using (Html.BeginForm("Login", "Login", FormMethod.Post, new { @class = "md3-login-form", autocomplete = "on" }))
+            {
+                @Html.AntiForgeryToken()
+                @Html.ValidationSummary(false, "", new { @class = "md3-login-error" })
+
+                <div class="md3-field">
+                    @Html.TextBoxFor(model => model.UserName, new { @class = "md3-field-input", @autofocus = "autofocus", @placeholder = " ", autocomplete = "username" })
+                    <label class="md3-field-label" for="UserName">Tên đăng nhập</label>
+                </div>
+
+                <div class="md3-field">
+                    @Html.PasswordFor(model => model.Password, new { @class = "md3-field-input", @placeholder = " ", autocomplete = "current-password" })
+                    <label class="md3-field-label" for="Password">Mật khẩu</label>
+                    <button type="button" class="md3-pwd-toggle" id="togglePwdBtn" aria-label="Hiện/ẩn mật khẩu" title="Hiện/ẩn mật khẩu">
+                        <span class="material-symbols-rounded" id="togglePwdIcon">visibility</span>
+                    </button>
+                </div>
+
+                <div class="md3-login-actions">
+                    <button type="submit" class="md3-login-submit">
+                        <span>Đăng nhập</span>
+                        <span class="material-symbols-rounded">arrow_forward</span>
+                    </button>
+                </div>
+            }
+        </section>
     </main>
-    <script src="~/App_Assets/js/jquery.min.js"></script>
-    <script src="~/App_Assets/bootstrap/bootstrap.min.js"></script>
-    <script src="~/App_Assets/bootstrap/bootstrap.bundle.min.js"></script>
-    <script src="~/App_Assets/date_picker/bootstrap-datepicker.js"></script>
-    <script src="~/App_Assets/js/hc-offcanvas-nav.js"></script>
-    <script src="~/App_Assets/animate_wow_js/wow.min.js"></script>
-    <script src="~/App_Assets/js/main.js"></script>
+
+    <footer class="md3-login-footer">
+        <span>&copy; @DateTime.Now.Year SCDI — DAS Multi-Project Reporting</span>
+        <span>
+            Phiên bản: <span class="md3-ver-mono">@loginVer.DisplayVersion</span>
+            @if (!string.IsNullOrEmpty(loginVer.BuildDate))
+            {
+                <span title="Thời điểm đóng gói"> · @loginVer.BuildDate</span>
+            }
+        </span>
+    </footer>
+
+    <script>
+        (function () {
+            var btn = document.getElementById('togglePwdBtn');
+            var input = document.getElementById('Password');
+            var icon = document.getElementById('togglePwdIcon');
+            if (btn && input && icon) {
+                btn.addEventListener('click', function () {
+                    var showing = input.type === 'text';
+                    input.type = showing ? 'password' : 'text';
+                    icon.textContent = showing ? 'visibility' : 'visibility_off';
+                });
+            }
+        })();
+    </script>
 </body>
 </html>
-

@@ -1,4 +1,4 @@
-﻿################################################################################
+################################################################################
 # This .gitignore file was automatically created by Microsoft(R) Visual Studio.
 ################################################################################
 
@@ -20,3 +20,34 @@
 *.ide
 *.pdb
 *.cache
+
+# Secret/Configuration files
+*connectionStrings.config
+*appSettings.config
+
+# Test build artifacts & test results
+/BVTL.Tests/bin
+/BVTL.Tests/obj
+TestResults/
+[Tt]est[Rr]esult*
+
+# Logs & AutoSync logs
+*.log
+/WebApp/Log/
+
+# User-specific files
+*.csproj.user
+*.user
+
+# Local diagnostic / test datasets
+/TESTING/
+
+# Dynamically generated build metadata
+/WebApp/version.json
+
+# Exported report archives (keep folder structure via .gitkeep)
+/WebApp/App_Data/ExportedReports/*
+!/WebApp/App_Data/ExportedReports/.gitkeep
+
+# NuGet Package Archives
+*.nupkg

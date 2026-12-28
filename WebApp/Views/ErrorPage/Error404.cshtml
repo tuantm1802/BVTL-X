@@ -1,73 +1,102 @@
-﻿
+﻿@using Model.ModelExtend.Base
 @{
-    ViewBag.Title = "404 not found";
+    ViewBag.Title = "Thông báo phân quyền truy cập";
+    var user = Session["USER_SESSION"] as UserLogin;
 }
 
-<div class="page-content">
-    <div class="row">
-        <div class="col-xs-12">
-            <div class="error-container">
-                <div class="well">
-                    <h1 class="grey lighter smaller">
-                        <span class="blue bigger-125">
-                            <i class="ace-icon fa fa-sitemap"></i>
-                            404
+<div class="container-fluid py-4">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-10 col-lg-8 col-xl-7">
+            <div class="card text-center" style="border-radius: 24px !important;">
+                <div class="card-body px-4 py-5 px-md-5">
+                    <div class="d-inline-flex justify-content-center align-items-center mb-3 rounded-circle"
+                         style="width: 76px; height: 76px; background: var(--md-sys-color-info-container); color: var(--md-sys-color-info);">
+                        <span class="material-symbols-rounded filled" style="font-size: 38px;">admin_panel_settings</span>
+                    </div>
+
+                    <div class="mb-3">
+                        <span class="md3-chip pill danger fw-semibold">
+                            <span class="material-symbols-rounded md-16">lock</span>
+                            GIỚI HẠN QUYỀN TRUY CẬP (403)
                         </span>
-                        Không tìm thấy đường dẫn hoặc không có quyền
-                    </h1>
+                    </div>
 
-                    <hr />
-                    <h3 class="lighter smaller">Không tìm thấy đường dẫn hoặc không có quyền!</h3>
+                    <h3 class="fw-bold mb-2">Bạn chưa được phân quyền truy cập chức năng này</h3>
+                    <p class="text-muted mb-4 px-md-3">
+                        Đường dẫn hoặc tính năng bạn đang cố gắng truy cập yêu cầu vai trò quyền hạn đặc biệt.
+                        Tài khoản hiện tại của bạn chưa được cấp quyền để xem hoặc thao tác trên màn hình này.
+                    </p>
 
-                    @*<div>
-                        <form class="form-search">
-                            <span class="input-icon align-middle">
-                                <i class="ace-icon fa fa-search"></i>
+                    @if (user != null)
+                    {
+                        <div class="text-start p-3 mb-3 rounded-3"
+                             style="background: var(--md-sys-color-surface-container-low); border: 1px solid var(--md-sys-color-outline-variant); font-size: 13px;">
+                            <div class="d-flex align-items-center gap-2 mb-2 fw-semibold" style="color: var(--md-sys-color-on-surface-variant);">
+                                <span class="material-symbols-rounded md-18 text-primary">badge</span>
+                                Thông tin tài khoản của bạn
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-sm-6">
+                                    <span class="text-muted">Tài khoản:</span>
+                                    <strong class="ms-1">@user.UserName</strong>
+                                    @if (!string.IsNullOrEmpty(user.Name)) { <span class="text-muted">(@user.Name)</span> }
+                                </div>
+                                <div class="col-sm-6">
+                                    <span class="text-muted">Nhóm quyền:</span>
+                                    <span class="md3-chip pill info ms-1 py-0 px-2">@(string.IsNullOrEmpty(user.GroupId) ? "Chưa gán nhóm" : user.GroupId)</span>
+                                </div>
+                                <div class="col-12 mt-1">
+                                    <span class="text-muted me-1">Tỉnh/Thành phố phụ trách:</span>
+                                    @if (!string.IsNullOrEmpty(user.CityCodes))
+                                    {
+                                        var cities = user.CityCodes.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                                        foreach (var c in cities)
+                                        {
+                                            <span class="md3-chip pill success py-0 px-2 me-1">@c.Trim()</span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted fst-italic">Chưa phân quyền địa bàn</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
 
-                                <input type="text" class="search-query" placeholder="Give it a search..." />
-                            </span>
-                            <button class="btn btn-sm" type="button">Go!</button>
-                        </form>
+                    <div class="alert alert-warning d-flex align-items-center gap-2 text-start py-2 px-3 mb-4 small">
+                        <span class="material-symbols-rounded md-20 flex-shrink-0">lightbulb</span>
+                        <div>
+                            Nếu bạn cần truy cập chức năng này để thực hiện công việc, vui lòng liên hệ <strong>Quản trị viên hệ thống (Admin)</strong> để được kiểm tra và cấp quyền phù hợp.
+                        </div>
+                    </div>
 
-                        <div class="space"></div>
-                        <h4 class="smaller">Try one of the following:</h4>
-
-                        <ul class="list-unstyled spaced inline bigger-110 margin-15">
-                            <li>
-                                <i class="ace-icon fa fa-hand-o-right blue"></i>
-                                Re-check the url for typos
-                            </li>
-
-                            <li>
-                                <i class="ace-icon fa fa-hand-o-right blue"></i>
-                                Read the faq
-                            </li>
-
-                            <li>
-                                <i class="ace-icon fa fa-hand-o-right blue"></i>
-                                Tell us about it
-                            </li>
-                        </ul>
-                    </div>*@
-
-                    <hr />
-                    <div class="space"></div>
-
-                    <div class="center">
-                        <a href="javascript:history.back()" class="btn btn-grey">
-                            <i class="ace-icon fa fa-arrow-left"></i>
-                            Quay lại
+                    <div class="d-flex flex-wrap justify-content-center align-items-center gap-2">
+                        <button type="button" onclick="goBack()" class="btn btn-outline-secondary px-4">
+                            <span class="material-symbols-rounded md-18 me-1">arrow_back</span>Quay lại
+                        </button>
+                        <a href="~/Home" class="btn btn-primary px-4">
+                            <span class="material-symbols-rounded md-18 me-1">home</span>Về Bảng điều khiển
                         </a>
-
-                        <a href="~/Home" class="btn btn-primary">
-                            <i class="ace-icon fa fa-tachometer"></i>
-                            Trang chủ
+                        <a href="~/Login/Logout" class="btn btn-light px-4">
+                            <span class="material-symbols-rounded md-18 me-1">logout</span>Đổi tài khoản
                         </a>
                     </div>
                 </div>
+                <div class="card-footer py-2 text-muted small">
+                    Hệ thống Quản lý Báo cáo Dự án DAS &bull; Hỗ trợ kỹ thuật nội bộ
+                </div>
             </div>
+        </div>
+    </div>
+</div>
 
-            <!-- PAGE CONTENT ENDS -->
-        </div><!-- /.col -->
-    </div><!-- /.row -->
-</div><!-- /.page-content -->
+<script>
+    function goBack() {
+        if (window.history.length > 1) {
+            window.history.back();
+        } else {
+            window.location.href = '/Home';
+        }
+    }
+</script>

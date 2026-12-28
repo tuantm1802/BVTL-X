@@ -1,4 +1,5 @@
-﻿app.controller("UserController", function ($scope, $uibModal, $ngConfirm, showToast, hideLoading) {
+app.controller("UserController", function ($scope, $uibModal, $ngConfirm, showToast, hideLoading) {
+    window.$ngConfirm = $ngConfirm;
     $scope.modelSearch = {};
     $scope.modelSearch.totalItems = 0;
     $scope.modelSearch.currentPage = 1;
@@ -55,14 +56,15 @@
         $scope.LoadPage(0);
     };
 
-    $scope.ViewDetail = function () {
-
-        var seletedRow = dataTableUser.rows({ selected: true });
-        var count = seletedRow.count();
-        if (count > 0) {
-            $scope.UserIdSeleted = seletedRow.data()[0].ID;
-        } else {
-            $scope.UserIdSeleted = 0;
+    $scope.ViewDetail = function (itemId) {
+        if (itemId) {
+            $scope.UserIdSeleted = itemId;
+        } else if (dataTableUser) {
+            var seletedRow = dataTableUser.rows({ selected: true });
+            var count = seletedRow.count();
+            if (count > 0) {
+                $scope.UserIdSeleted = seletedRow.data()[0].ID;
+            }
         }
 
         if ($scope.UserIdSeleted > 0 && $scope.UserIdSeleted != undefined) {
@@ -112,7 +114,8 @@
         $scope.ListUser = [];
         if (genTable == 1) {
             dataTableUser = $('#dataTableUser').DataTable({
-                lengthMenu: [10, 20, 30, 50, 60, 100],
+                //lengthMenu: [10, 20, 30, 50, 60, 100],
+                lengthChange: false, // Bỏ tùy chọn số bản ghi hiển thị
                 serverSide: true,
                 ordering: false,
                 searching: false,
@@ -161,7 +164,7 @@
                 },
                 rowId: 'ID',
                 select: {
-                    info: false
+                    style: 'single'
                 },
                 "language": {
                     "emptyTable": "Không có dữ liệu trong bản",
@@ -230,13 +233,15 @@
             $scope.LoadPage(0);
         });
     };
-    $scope.edit = function () {
-        var seletedRow = dataTableUser.rows({ selected: true });
-        var count = seletedRow.count();
-        if (count > 0) {
-            $scope.UserIdSeleted = seletedRow.data()[0].ID;
-        } else {
-            $scope.UserIdSeleted = 0;
+    $scope.edit = function (itemId) {
+        if (itemId) {
+            $scope.UserIdSeleted = itemId;
+        } else if (dataTableUser) {
+            var seletedRow = dataTableUser.rows({ selected: true });
+            var count = seletedRow.count();
+            if (count > 0) {
+                $scope.UserIdSeleted = seletedRow.data()[0].ID;
+            }
         }
 
         if ($scope.UserIdSeleted > 0 && $scope.UserIdSeleted != undefined) {
@@ -262,13 +267,15 @@
         }
     };
 
-    $scope.resetPassword = function () {
-        var seletedRow = dataTableUser.rows({ selected: true });
-        var count = seletedRow.count();
-        if (count > 0) {
-            $scope.UserIdSeleted = seletedRow.data()[0].ID;
-        } else {
-            $scope.UserIdSeleted = 0;
+    $scope.resetPassword = function (itemId) {
+        if (itemId) {
+            $scope.UserIdSeleted = itemId;
+        } else if (dataTableUser) {
+            var seletedRow = dataTableUser.rows({ selected: true });
+            var count = seletedRow.count();
+            if (count > 0) {
+                $scope.UserIdSeleted = seletedRow.data()[0].ID;
+            }
         }
 
         if ($scope.UserIdSeleted > 0 && $scope.UserIdSeleted != undefined) {
@@ -299,18 +306,21 @@
     };
 
     $scope.delete = function (itemId) {
-        var seletedRow = dataTableUser.rows({ selected: true });
-        var count = seletedRow.count();
-        if (count > 0) {
-            $scope.UserIdSeleted = seletedRow.data()[0].ID;
-        } else {
-            $scope.UserIdSeleted = 0;
+        if (itemId) {
+            $scope.UserIdSeleted = itemId;
+        } else if (dataTableUser) {
+            var seletedRow = dataTableUser.rows({ selected: true });
+            var count = seletedRow.count();
+            if (count > 0) {
+                $scope.UserIdSeleted = seletedRow.data()[0].ID;
+            }
         }
 
         if ($scope.UserIdSeleted > 0 && $scope.UserIdSeleted != undefined) {
-            var Username = $scope.ListUser.filter(function (item) {
+            var userItem = ($scope.ListUser || []).filter(function (item) {
                 return item.ID === $scope.UserIdSeleted;
-            })[0].UserName;
+            })[0];
+            var Username = userItem ? userItem.UserName : 'người dùng này';
 
             $ngConfirm({
                 title: 'Thông báo',
@@ -353,18 +363,21 @@
     };
 
     $scope.activeUser = function (itemId) {
-        var seletedRow = dataTableUser.rows({ selected: true });
-        var count = seletedRow.count();
-        if (count > 0) {
-            $scope.UserIdSeleted = seletedRow.data()[0].ID;
-        } else {
-            $scope.UserIdSeleted = 0;
+        if (itemId) {
+            $scope.UserIdSeleted = itemId;
+        } else if (dataTableUser) {
+            var seletedRow = dataTableUser.rows({ selected: true });
+            var count = seletedRow.count();
+            if (count > 0) {
+                $scope.UserIdSeleted = seletedRow.data()[0].ID;
+            }
         }
 
         if ($scope.UserIdSeleted > 0 && $scope.UserIdSeleted != undefined) {
-            var Username = $scope.ListUser.filter(function (item) {
+            var userItem = ($scope.ListUser || []).filter(function (item) {
                 return item.ID === $scope.UserIdSeleted;
-            })[0].UserName;
+            })[0];
+            var Username = userItem ? userItem.UserName : 'người dùng này';
 
             $ngConfirm({
                 title: 'Thông báo',
@@ -415,11 +428,11 @@ app.controller('add', function ($scope, $uibModalInstance, $ngConfirm, showToast
     $scope.ListCity = [];
     $scope.ListCityCode = [];
     $scope.ListDuAn = [];
-    $scope.ListMaDuAn = [];
+    $scope.ListMaDuAn = ['CD45'];
     $scope.FileName = "";
     angular.element(document).ready(function () {
         $scope.ListTestGroupId = [];
-        $scope.ListMaDuAn = [];
+        $scope.ListMaDuAn = ['CD45'];
         showToast();
         GetDanhMuc();
     });
@@ -452,6 +465,7 @@ app.controller('add', function ($scope, $uibModalInstance, $ngConfirm, showToast
                     $scope.ListDuAn = data.DuAns;
                 }
 
+                $scope.ListMaDuAn = ['CD45'];
                 $scope.ListStatus = [{ ID: true, Name: 'Sử dụng' }, { ID: false, Name: 'Không sử dụng' }];
                 $scope.model.Status = true;
                 $scope.model.Gender = "M";
@@ -467,6 +481,7 @@ app.controller('add', function ($scope, $uibModalInstance, $ngConfirm, showToast
             toastr.error("Bạn chưa chọn Dự án quản lý");
             return false;
         } else {
+            $scope.model.MaDuAn = '';
             for (var i = 0; i < $scope.ListMaDuAn.length; i++) {
                 if ($scope.model.MaDuAn == null || $scope.model.MaDuAn == '')
                     $scope.model.MaDuAn = $scope.ListMaDuAn[i];
@@ -475,9 +490,31 @@ app.controller('add', function ($scope, $uibModalInstance, $ngConfirm, showToast
             }
         }
 
-        showToast();
+        if (!$scope.model.Name || $scope.model.Name.trim() === '') {
+            toastr.error("Vui lòng nhập Họ và tên người dùng.");
+            return false;
+        }
 
         $("#formSubmit").validate({
+            errorElement: "span",
+            errorClass: "form-error-msg",
+            errorPlacement: function (error, element) {
+                if (element.closest('.input-group').length) {
+                    error.insertAfter(element.closest('.input-group'));
+                } else if (element.hasClass('select2-hidden-accessible')) {
+                    error.insertAfter(element.next('.select2-container'));
+                } else {
+                    error.insertAfter(element);
+                }
+            },
+            highlight: function (element) {
+                $(element).addClass('is-invalid');
+                $(element).closest('.input-group').addClass('is-invalid');
+            },
+            unhighlight: function (element) {
+                $(element).removeClass('is-invalid');
+                $(element).closest('.input-group').removeClass('is-invalid');
+            },
             rules: {
                 UserName: {
                     required: true,
@@ -493,10 +530,6 @@ app.controller('add', function ($scope, $uibModalInstance, $ngConfirm, showToast
                     required: true,
                     maxlength: 250
                 }
-                //,
-                //MaDuAn: {
-                //    required: true
-                //}
             },
             messages: {
                 UserName: {
@@ -514,13 +547,10 @@ app.controller('add', function ($scope, $uibModalInstance, $ngConfirm, showToast
                     required: "Vui lòng nhập họ và tên",
                     maxlength: "Họ và tên không được vượt quá 250 ký tự"
                 }
-                //,
-                //MaDuAn: {
-                //    required: "Vui lòng chọn Dự án quản lý"
-                //}
             }
         });
         if ($("#formSubmit").valid()) {
+            showToast();
             $.ajax({
                 type: 'post',
                 url: '/User/Add',
@@ -533,8 +563,14 @@ app.controller('add', function ($scope, $uibModalInstance, $ngConfirm, showToast
                         $scope.cancel();
                     }
                     hideLoading();
+                },
+                error: function () {
+                    toastr.error("Có lỗi xảy ra khi lưu người dùng.");
+                    hideLoading();
                 }
             });
+        } else {
+            hideLoading();
         }
     };
 
@@ -580,6 +616,7 @@ app.controller('edit', function ($scope, $uibModalInstance, itemId, $ngConfirm, 
     angular.element(document).ready(function () {
         showToast();
         GetDanhMuc();
+        console.log('111111111111111111111');
         $.ajax({
             type: 'post',
             url: '/User/GetItemByID',
@@ -587,6 +624,7 @@ app.controller('edit', function ($scope, $uibModalInstance, itemId, $ngConfirm, 
             async: false,
             data: { Id: itemId },
             success: function (data) {
+                console.log(data);
                 if (data.Error) {
                     toastr.error(data.Title);
                 } else {
@@ -648,6 +686,25 @@ app.controller('edit', function ($scope, $uibModalInstance, itemId, $ngConfirm, 
         }
 
         $("#formSubmit").validate({
+            errorElement: "span",
+            errorClass: "form-error-msg",
+            errorPlacement: function (error, element) {
+                if (element.closest('.input-group').length) {
+                    error.insertAfter(element.closest('.input-group'));
+                } else if (element.hasClass('select2-hidden-accessible')) {
+                    error.insertAfter(element.next('.select2-container'));
+                } else {
+                    error.insertAfter(element);
+                }
+            },
+            highlight: function (element) {
+                $(element).addClass('is-invalid');
+                $(element).closest('.input-group').addClass('is-invalid');
+            },
+            unhighlight: function (element) {
+                $(element).removeClass('is-invalid');
+                $(element).closest('.input-group').removeClass('is-invalid');
+            },
             rules: {
                 UserName: {
                     required: true,
@@ -663,10 +720,6 @@ app.controller('edit', function ($scope, $uibModalInstance, itemId, $ngConfirm, 
                     required: true,
                     maxlength: 250
                 }
-                //,
-                //MaDuAn: {
-                //    required: true
-                //}
             },
             messages: {
                 UserName: {
@@ -684,13 +737,10 @@ app.controller('edit', function ($scope, $uibModalInstance, itemId, $ngConfirm, 
                     required: "Vui lòng nhập họ và tên",
                     maxlength: "Họ và tên không được vượt quá 250 ký tự"
                 }
-                //,
-                //MaDuAn: {
-                //    required: "Vui lòng chọn Dự án quản lý"
-                //}
             }
         });
         if ($("#formSubmit").valid()) {
+            showToast();
             $.ajax({
                 type: 'post',
                 url: '/User/Edit',
@@ -702,8 +752,15 @@ app.controller('edit', function ($scope, $uibModalInstance, itemId, $ngConfirm, 
                         toastr.success(data.Title);
                         $scope.cancel();
                     }
+                    hideLoading();
+                },
+                error: function () {
+                    toastr.error("Có lỗi xảy ra khi cập nhật người dùng.");
+                    hideLoading();
                 }
             });
+        } else {
+            hideLoading();
         }
     };
 

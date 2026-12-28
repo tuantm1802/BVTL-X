@@ -20,13 +20,15 @@ namespace Data.InterfaceDA.Admin
         List<BaoCaoModel> GetDataYearReportVIIV(ReportSearchModel modelSearch);
         List<BaoCaoModel> GetDataReportChiSo(ReportSearchModel modelSearch);
 
+        List<BaoCaoModel> GetDataReportCD43(ReportSearchModel modelSearch);
+        List<BaoCaoModel> GetDataReportCH07(ReportSearchModel modelSearch);
         /// <summary>
         /// Lấy dữ liệu báo cáo tổng hợp theo trang
         /// </summary>
         /// <param name="modelSearch"></param>
         /// <param name="pageSize"></param>
         /// <returns></returns>
-         List<BaoCaoTongHopPageModel> GetBaoCaoTongHopByPage(ModelSearch modelSearch);
+        List<BaoCaoTongHopPageModel> GetBaoCaoTongHopByPage(ModelSearch modelSearch);
 
         /// <summary>
         /// Lấy báo cáo tổng hợp theo id
@@ -49,6 +51,13 @@ namespace Data.InterfaceDA.Admin
             , ref List<KetQuaSangLocModel> SocMeths, ref List<CacChatGayNghienModel> CacLoaiChatGayNghiens, ref List<KetQuaSangLocModel> KetQuaQSTs, ref List<MucDoGapVanDeSKTTModel> MucDoGapVanDeSKTTs
             , ref List<SuDungMTDKhiQHTDModel> TuLamHaiBanThans, ref List<SuDungMTDKhiQHTDModel> CoTuSats, ref List<LoanThanModel> LoanThans);
 
+        void KetQuaSangLocCD43(ReportSearchModel modelSearch
+                                , ref List<BaoCaoSangLocModel> KetQuaTTCBHanhViNguyCos
+                                , ref List<CacChatGayNghienAssistModel> CacLoaiChatGayNghienAssists
+                                , ref List<KetQuaQSTModel> KetQuaQSTs
+                                , ref List<KetQuaQSTModel> KetQuaACEs
+            );
+
 
         /// <summary>
         /// Lấy dữ liệu báo cáo tổng hợp quý VIIV
@@ -57,5 +66,17 @@ namespace Data.InterfaceDA.Admin
         /// <param name="pageSize"></param>
         /// <returns></returns>
          List<BaoCaoTongHopQuyVIIVModel> LayDuLieuBaoCaoTongHopQuyVIIV(ReportSearchModel modelSearch);
+         List<BaoCaoTongHopQuyVIIVModel> LayDuLieuBaoCaoHoatDongCD43(ReportSearchModel modelSearch);
+         List<DashboardTanSuatSuDungTheoDoTuoi> GetTanSuatChemsex3ThangTheoDoTuoi(string maNhom, string maTinh);
+        List<DashboardTanSuatSuDungTheoDoTuoi> GetTanSuatChemsex3ThangTheoDiemAssist(string maNhom, string maTinh);
+        List<DashboardTanSuatSuDungTheoDoTuoi> GetTanSuatChemsex3ThangTheoDiemACE(string maNhom, string maTinh);
+        List<DashboardTanSuatSuDungTheoDoTuoi> GetSuDungDaChatTrongChemsexTheoDoTuoi(string maNhom, string maTinh);
+        List<DashboardTanSuatSuDungTheoDoTuoi> GetSuDungDaChatTrongChemsexTheoDoiTuongQHTD(string maNhom, string maTinh);
+        List<DashboardTanSuatSuDungTheoDoTuoi> GetSuDungDaChatTrongChemsexTheoQHTDTT(string maNhom, string maTinh);
+        List<DashboardTanSuatSuDungTheoDoTuoi> GetSuDungDaChatTrongChemsexTheoBanDam(string maNhom, string maTinh);
+        List<DashboardTanSuatSuDungTheoDoTuoi> GetSuDungDaChatTrongChemsexTheoDiemAssistMaTuyDa(string maNhom, string maTinh);
+        List<DashboardTanSuatSuDungTheoDoTuoi> GetSuDungDaChatTrongChemsexTheoDiemACE(string maNhom, string maTinh);
+        List<DashboardTanSuatSuDungTheoDoTuoi> GetSuDungDaChatTrongChemsexTheoDiemQST(string maNhom, string maTinh);
+        List<DashboardTanSuatSuDungTheoDoTuoi> GetTanSuatChemsexTrong3ThangTheoDiemQST(string maNhom, string maTinh);
     }
 }

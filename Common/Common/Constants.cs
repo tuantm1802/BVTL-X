@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -9,7 +9,16 @@ namespace Common.Common
     public static class Constants
     {
         public const string Cache_DM_DonviKey = "Cache_DM_DonviKey";
-        public static readonly string[] ActionsAllowAcess = { "MyProfile", "GetUserInfo", "UpdateMyProfile"};
+        public static readonly string[] ActionsAllowAcess = { 
+            "MyProfile", 
+            "GetProfile", 
+            "GetUserInfo", 
+            "UpdateMyProfile", 
+            "ChangePassword", 
+            "PostChangePassword", 
+            "ChangePassWord",
+            "GetItemByID" 
+        };
         public const string GetDataFromAPI = "GetDataFromAPI";
 
         #region Tên các store procedures
@@ -37,7 +46,8 @@ namespace Common.Common
         public const string SP_KetQuaASSIST_Get_By_Id = "KetQuaASSIST_Get_By_Id";
         public const string SP_KetQuaACE_Get_By_Id = "KetQuaACE_Get_By_Id";
         public const string SP_User_Get_By_Page = "User_Get_By_Page";
-        public const string SP_Report_Get_All_Data = "Report_Get_All_Data"; 
+        public const string SP_Report_Get_All_Data = "Report_Get_All_Data";
+        public const string SP_Report_Get_All_Data_Year_BVTL = "Report_Get_All_Data_Year_BVTL";
         public const string SP_Report_Get_All_Data_VIIV = "Report_Get_All_Data_VIIV"; 
         public const string SP_Report_Get_All_Data_Year_VIIV = "Report_Get_All_Data_Year_VIIV"; 
         public const string SP_Report_Get_Data_Chi_So = "Report_Get_Data_Chi_So"; 
@@ -64,9 +74,15 @@ namespace Common.Common
         public const string SP_PhieuTuVan_Get_By_Page = "PhieuTuVan_Get_By_Page";
         public const string SP_PhieuTuVan_Get_By_Id = "PhieuTuVan_Get_By_Id";
         public const string SP_Report_Ket_Qua_Sang_Loc = "Report_Ket_Qua_Sang_Loc";
+        public const string SP_Report_Ket_Qua_Sang_Loc_CD43 = "Report_Bao_Cao_Sang_Loc_CD43";
         public const string SP_DuAn_Get_By_Page = "DuAn_Get_By_Page";
         public const string SP_Report_BC_Tong_Hop_Quy_VIIV = "Report_BC_Tong_Hop_Quy_VIIV";
+        
         public const string SP_Notification_Search_Data = "Notification_Search_Data";
+
+        public const string SP_Report_Get_All_Data_CD43 = "Report_Get_All_Data_CD43";
+        public const string SP_Report_BC_Tong_Hop_Quy_CD43 = "Report_BC_Tong_Hop_Quy_CD43";
+        public const string SP_Report_Get_All_Data_CH07 = "Report_Get_All_Data_CH07_LIVE";
         #endregion
     }
 }

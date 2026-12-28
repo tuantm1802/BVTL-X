@@ -1,0 +1,14 @@
+{
+  "slug": "bvtl-x",
+  "name": "Bảo vệ tương lai (BVTL-X)",
+  "meta_dir": ".crosspact",
+  "stack_tags": [
+    "dotnet-framework",
+    "ef6"
+  ],
+  "package_manager": "nuget",
+  "default_base_branch": "staging",
+  "prod_branch": "main",
+  "solution_path": "WebApp.sln",
+  "git_host": "github"
+}
